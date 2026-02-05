@@ -28,6 +28,21 @@ tiempo real (Socket.IO/FCM).
 
 ---
 
+## Apple Human Interface Guidelines (iOS/macOS)
+Principios clave: **claridad**, **deferencia** y **profundidad**.
+
+Guía práctica para Flutter:
+- UI adaptativa: en Apple usar `Cupertino*` (controles, listas, navegación); en Android usar Material.
+- Navegación iOS: preferir títulos grandes (`CupertinoSliverNavigationBar`) y transiciones/gestos nativos (`CupertinoPageRoute`).
+- Formularios iOS: `CupertinoFormSection.insetGrouped` + `CupertinoTextFormFieldRow` (labels en `prefix`, sin bordes pesados).
+- Listas iOS: `CupertinoListSection.insetGrouped` + `CupertinoListTile` (chevron con `CupertinoListTileChevron`).
+- Feedback iOS: `CupertinoActivityIndicator` para carga; errores con mensajes claros (evitar `SnackBar` en iOS).
+- Colores/tema: preferir `CupertinoColors` (dynamic) y soportar dark mode; no “hardcodear” colores de texto.
+- Accesibilidad: respetar Dynamic Type (evitar tamaños fijos), targets táctiles >= 44pt, `Semantics` para botones críticos.
+- Safe Areas: no dibujar contenido bajo notch/home indicator; usar `CupertinoPageScaffold`/`SafeArea`.
+
+---
+
 ## Servicios a consumir (DEV local)
 Base URLs por defecto (docker-compose + colección Postman):
 - `AUTH_BASE_URL`: `http://localhost:3001/api/v1`

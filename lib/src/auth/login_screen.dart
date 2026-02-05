@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'session_controller.dart';
+import '../ui/platform.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.sessionController});
@@ -63,6 +65,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (isApplePlatform) {
+      return _buildCupertino(context);
+    }
+    return _buildMaterial(context);
+  }
+
+  Widget _buildMaterial(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Iniciar sesión')),
@@ -154,5 +163,112 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
-}
 
+  Widget _buildCupertino(BuildContext context) {
+    final errorColor = CupertinoColors.systemRed.resolveFrom(context);
+    final secondaryLabel = CupertinoColors.secondaryLabel.resolveFrom(context);
+    final captionStyle = CupertinoTheme.of(context).textTheme.textStyle.copyWith(
+          color: secondaryLabel,
+          fontSize: 13,
+        );
+
+    return CupertinoPageScaffold(
+      navigationBar: const CupertinoNavigationBar(
+        middle: Text('Iniciar sesión'),
+      ),
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const SizedBox(height: 24),
+                Text(
+                  'Bienvenido a Y4Pido',
+                  textAlign: TextAlign.center,
+                  style: CupertinoTheme.of(context)
+                      .textTheme
+                      .navLargeTitleTextStyle,
+                ),
+                const SizedBox(height: 20),
+                Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      CupertinoFormSection.insetGrouped(
+                        header: const Text('Acceso'),
+                        children: [
+                          CupertinoTextFormFieldRow(
+                            key: const ValueKey('login_email'),
+                            controller: _emailController,
+                            prefix: const Text('Email'),
+                            placeholder: 'usuario@correo.com',
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            textInputAction: TextInputAction.next,
+                            enabled: !_isSubmitting,
+                            validator: (value) {
+                              final v = value?.trim() ?? '';
+                              if (v.isEmpty) return 'Ingresa tu email.';
+                              if (!v.contains('@')) return 'Email inválido.';
+                              return null;
+                            },
+                          ),
+                          CupertinoTextFormFieldRow(
+                            key: const ValueKey('login_password'),
+                            controller: _passwordController,
+                            prefix: const Text('Contraseña'),
+                            placeholder: '••••',
+                            obscureText: true,
+                            autofillHints: const [AutofillHints.password],
+                            textInputAction: TextInputAction.done,
+                            enabled: !_isSubmitting,
+                            validator: (value) {
+                              final v = value ?? '';
+                              if (v.isEmpty) return 'Ingresa tu contraseña.';
+                              if (v.length < 4) return 'Mínimo 4 caracteres.';
+                              return null;
+                            },
+                            onFieldSubmitted: (_) => _submit(),
+                          ),
+                        ],
+                      ),
+                      if (_errorMessage != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: errorColor),
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: CupertinoButton.filled(
+                          key: const ValueKey('login_button'),
+                          onPressed: _isSubmitting ? null : _submit,
+                          child: _isSubmitting
+                              ? const CupertinoActivityIndicator()
+                              : const Text('Entrar'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Demo: cualquier email válido y contraseña (>=4).',
+                        textAlign: TextAlign.center,
+                        style: captionStyle,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

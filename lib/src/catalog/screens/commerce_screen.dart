@@ -1,5 +1,7 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../ui/platform.dart';
 import '../models/commerce.dart';
 import '../models/product.dart';
 import '../repository/catalog_repository.dart';
@@ -28,9 +30,24 @@ class _CommerceScreenState extends State<CommerceScreen> {
         widget.catalogRepository.listProducts(commerceId: widget.commerce.id);
   }
 
+  Future<void> _refresh() async {
+    setState(() {
+      _future =
+          widget.catalogRepository.listProducts(commerceId: widget.commerce.id);
+    });
+    await _future;
+  }
+
   @override
   Widget build(BuildContext context) {
     final commerce = widget.commerce;
+    if (isApplePlatform) {
+      return _buildCupertino(context, commerce: commerce);
+    }
+    return _buildMaterial(context, commerce: commerce);
+  }
+
+  Widget _buildMaterial(BuildContext context, {required Commerce commerce}) {
     return Scaffold(
       appBar: AppBar(title: Text(commerce.name)),
       body: SafeArea(
@@ -93,6 +110,86 @@ class _CommerceScreenState extends State<CommerceScreen> {
           },
         ),
       ),
+    );
+  }
+
+  Widget _buildCupertino(BuildContext context, {required Commerce commerce}) {
+    return FutureBuilder<List<Product>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final slivers = <Widget>[
+          CupertinoSliverNavigationBar(
+            largeTitle: Text(commerce.name),
+            previousPageTitle: 'Comercios',
+          ),
+          CupertinoSliverRefreshControl(onRefresh: _refresh),
+        ];
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          slivers.add(
+            const SliverFillRemaining(
+              child: Center(child: CupertinoActivityIndicator()),
+            ),
+          );
+        } else if (snapshot.hasError) {
+          slivers.add(
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child:
+                  Center(child: Text('Ocurrió un error al cargar productos.')),
+            ),
+          );
+        } else {
+          final products = snapshot.data ?? const <Product>[];
+          slivers.addAll([
+            SliverToBoxAdapter(
+              child: CupertinoListSection.insetGrouped(
+                hasLeading: false,
+                header: const Text('Información'),
+                children: [
+                  CupertinoListTile(
+                    title: const Text('Categoría'),
+                    additionalInfo: Text(commerce.category),
+                  ),
+                  CupertinoListTile(
+                    title: const Text('Entrega'),
+                    additionalInfo: Text('~${commerce.deliveryMinutes} min'),
+                  ),
+                  CupertinoListTile(
+                    title: const Text('Rating'),
+                    additionalInfo: Text(commerce.rating.toStringAsFixed(1)),
+                  ),
+                ],
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: CupertinoListSection.insetGrouped(
+                key: const ValueKey('commerce_product_list'),
+                hasLeading: false,
+                header: const Text('Productos'),
+                children: [
+                  for (final product in products)
+                    CupertinoListTile(
+                      title: Text(product.name),
+                      subtitle: Text(product.description),
+                      additionalInfo:
+                          Text('S/ ${product.price.toStringAsFixed(2)}'),
+                    ),
+                ],
+              ),
+            ),
+          ]);
+        }
+
+        return CupertinoPageScaffold(
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            slivers: slivers,
+          ),
+        );
+      },
     );
   }
 }

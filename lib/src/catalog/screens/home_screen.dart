@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../auth/session_controller.dart';
+import '../../ui/platform.dart';
 import '../models/commerce.dart';
 import '../repository/catalog_repository.dart';
 import 'commerce_screen.dart';
@@ -38,6 +40,13 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final userEmail = widget.sessionController.currentUser?.email ?? '';
+    if (isApplePlatform) {
+      return _buildCupertino(context, userEmail: userEmail);
+    }
+    return _buildMaterial(context, userEmail: userEmail);
+  }
+
+  Widget _buildMaterial(BuildContext context, {required String userEmail}) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Comercios'),
@@ -148,6 +157,116 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildCupertino(BuildContext context, {required String userEmail}) {
+    final secondaryLabel = CupertinoColors.secondaryLabel.resolveFrom(context);
+    final destructive = CupertinoColors.systemRed.resolveFrom(context);
+
+    return FutureBuilder<List<Commerce>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final slivers = <Widget>[
+          CupertinoSliverNavigationBar(
+            largeTitle: const Text('Comercios'),
+            trailing: CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: widget.sessionController.logout,
+              child: Text(
+                'Salir',
+                style: TextStyle(color: destructive),
+              ),
+            ),
+          ),
+          CupertinoSliverRefreshControl(onRefresh: _refresh),
+          if (userEmail.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Row(
+                  children: [
+                    Icon(CupertinoIcons.person, color: secondaryLabel),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        userEmail,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: secondaryLabel),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ];
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          slivers.add(
+            const SliverFillRemaining(
+              child: Center(child: CupertinoActivityIndicator()),
+            ),
+          );
+        } else if (snapshot.hasError) {
+          slivers.add(
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: Text('Ocurrió un error al cargar comercios.')),
+            ),
+          );
+        } else {
+          final commerces = snapshot.data ?? const <Commerce>[];
+          if (commerces.isEmpty) {
+            slivers.add(
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(child: Text('No hay comercios disponibles.')),
+              ),
+            );
+          } else {
+            slivers.add(
+              SliverToBoxAdapter(
+                child: CupertinoListSection.insetGrouped(
+                  key: const ValueKey('home_commerce_list'),
+                  hasLeading: false,
+                  children: [
+                    for (final commerce in commerces)
+                      CupertinoListTile(
+                        key: ValueKey('commerce_${commerce.id}'),
+                        title: Text(commerce.name),
+                        subtitle: Text(
+                          '${commerce.category} • ${commerce.rating.toStringAsFixed(1)}',
+                        ),
+                        additionalInfo: Text('${commerce.deliveryMinutes} min'),
+                        trailing: const CupertinoListTileChevron(),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            CupertinoPageRoute<void>(
+                              builder: (_) => CommerceScreen(
+                                commerce: commerce,
+                                catalogRepository: widget.catalogRepository,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }
+        }
+
+        return CupertinoPageScaffold(
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            slivers: slivers,
+          ),
+        );
+      },
     );
   }
 }
