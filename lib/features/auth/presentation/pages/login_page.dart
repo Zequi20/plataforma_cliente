@@ -1,8 +1,6 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/platform.dart';
 import '../viewmodels/auth_viewmodel.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -54,14 +52,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final authState = ref.watch(authViewModelProvider);
     final isSubmitting = authState.isSubmitting;
     final errorMessage = authState.errorMessage;
-
-    if (isApplePlatform) {
-      return _buildCupertino(
-        context,
-        isSubmitting: isSubmitting,
-        errorMessage: errorMessage,
-      );
-    }
 
     return _buildMaterial(
       context,
@@ -126,58 +116,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     );
   }
 
-  Widget _buildCupertino(
-    BuildContext context, {
-    required bool isSubmitting,
-    required String? errorMessage,
-  }) {
-    final errorColor = CupertinoColors.systemRed.resolveFrom(context);
-    final secondaryLabel = CupertinoColors.secondaryLabel.resolveFrom(context);
-    final captionStyle = CupertinoTheme.of(context).textTheme.textStyle.copyWith(
-          color: secondaryLabel,
-          fontSize: 13,
-        );
-
-    return CupertinoPageScaffold(
-      navigationBar: const CupertinoNavigationBar(
-        middle: Text('Iniciar sesión'),
-      ),
-      child: SafeArea(
-        child: _buildCenteredBody(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              const SizedBox(height: 24),
-              _buildTitle(
-                CupertinoTheme.of(context).textTheme.navLargeTitleTextStyle,
-              ),
-              const SizedBox(height: 20),
-              Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildCupertinoFormSection(isSubmitting: isSubmitting),
-                    if (errorMessage != null)
-                      _buildErrorText(
-                        message: errorMessage,
-                        style: TextStyle(color: errorColor),
-                        padding: const EdgeInsets.only(top: 8),
-                      ),
-                    const SizedBox(height: 12),
-                    _buildCupertinoSubmitButton(isSubmitting: isSubmitting),
-                    const SizedBox(height: 12),
-                    _buildDemoCaption(captionStyle),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildCenteredBody({required Widget child}) {
     return Center(
       child: ConstrainedBox(
@@ -206,15 +144,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Widget _buildErrorText({
     required String message,
     required TextStyle style,
-    EdgeInsets? padding,
   }) {
-    final text = Text(
+    return Text(
       message,
       textAlign: TextAlign.center,
       style: style,
     );
-    if (padding == null) return text;
-    return Padding(padding: padding, child: text);
   }
 
   Widget _buildMaterialEmailField({required bool isSubmitting}) {
@@ -259,58 +194,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : const Text('Entrar'),
-    );
-  }
-
-  Widget _buildCupertinoFormSection({required bool isSubmitting}) {
-    return CupertinoFormSection.insetGrouped(
-      header: const Text('Acceso'),
-      children: [
-        _buildCupertinoEmailField(isSubmitting: isSubmitting),
-        _buildCupertinoPasswordField(isSubmitting: isSubmitting),
-      ],
-    );
-  }
-
-  Widget _buildCupertinoEmailField({required bool isSubmitting}) {
-    return CupertinoTextFormFieldRow(
-      key: const ValueKey('login_email'),
-      controller: _emailController,
-      prefix: const Text('Email'),
-      placeholder: 'usuario@correo.com',
-      keyboardType: TextInputType.emailAddress,
-      autofillHints: const [AutofillHints.email],
-      textInputAction: TextInputAction.next,
-      enabled: !isSubmitting,
-      validator: _validateEmail,
-    );
-  }
-
-  Widget _buildCupertinoPasswordField({required bool isSubmitting}) {
-    return CupertinoTextFormFieldRow(
-      key: const ValueKey('login_password'),
-      controller: _passwordController,
-      prefix: const Text('Contraseña'),
-      placeholder: '••••',
-      obscureText: true,
-      autofillHints: const [AutofillHints.password],
-      textInputAction: TextInputAction.done,
-      enabled: !isSubmitting,
-      validator: _validatePassword,
-      onFieldSubmitted: (_) => _submit(),
-    );
-  }
-
-  Widget _buildCupertinoSubmitButton({required bool isSubmitting}) {
-    return SizedBox(
-      width: double.infinity,
-      child: CupertinoButton.filled(
-        key: const ValueKey('login_button'),
-        onPressed: isSubmitting ? null : _submit,
-        child: isSubmitting
-            ? const CupertinoActivityIndicator()
-            : const Text('Entrar'),
-      ),
     );
   }
 }

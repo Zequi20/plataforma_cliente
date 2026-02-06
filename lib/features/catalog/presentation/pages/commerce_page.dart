@@ -1,8 +1,6 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/platform.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
 import '../viewmodels/commerce_products_viewmodel.dart';
@@ -17,10 +15,6 @@ class CommercePage extends ConsumerWidget {
     final productsState = ref.watch(
       commerceProductsViewModelProvider(commerce.id),
     );
-
-    if (isApplePlatform) {
-      return _buildCupertino(context, ref, productsState, commerce: commerce);
-    }
 
     return _buildMaterial(context, ref, productsState, commerce: commerce);
   }
@@ -124,96 +118,6 @@ class CommercePage extends ConsumerWidget {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildCupertino(
-    BuildContext context,
-    WidgetRef ref,
-    AsyncValue<List<Product>> productsState, {
-    required Commerce commerce,
-  }) {
-    final slivers = <Widget>[
-      CupertinoSliverNavigationBar(
-        largeTitle: Text(commerce.name),
-        previousPageTitle: 'Comercios',
-      ),
-      CupertinoSliverRefreshControl(
-        onRefresh: () => ref
-            .read(commerceProductsViewModelProvider(commerce.id).notifier)
-            .refresh(),
-      ),
-    ];
-
-    productsState.when(
-      loading: () {
-        slivers.add(
-          const SliverFillRemaining(
-            child: Center(child: CupertinoActivityIndicator()),
-          ),
-        );
-      },
-      error: (_, _) {
-        slivers.add(
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(child: Text('Ocurrió un error al cargar productos.')),
-          ),
-        );
-      },
-      data: (products) {
-        slivers.addAll([
-          SliverToBoxAdapter(
-            child: CupertinoListSection.insetGrouped(
-              hasLeading: false,
-              header: const Text('Información'),
-              children: [
-                CupertinoListTile(
-                  title: const Text('Categoría'),
-                  additionalInfo: Text(commerce.category),
-                ),
-                CupertinoListTile(
-                  title: const Text('Entrega'),
-                  additionalInfo: Text('~${commerce.deliveryMinutes} min'),
-                ),
-                CupertinoListTile(
-                  title: const Text('Rating'),
-                  additionalInfo: Text(commerce.rating.toStringAsFixed(1)),
-                ),
-              ],
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: CupertinoListSection.insetGrouped(
-              key: const ValueKey('commerce_product_list'),
-              hasLeading: false,
-              header: const Text('Productos'),
-              children: [
-                for (final product in products)
-                  CupertinoListTile(
-                    title: Text(product.name),
-                    subtitle: Text(product.description),
-                    additionalInfo: Text(
-                      'S/ ${product.price.toStringAsFixed(2)}',
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ]);
-      },
-    );
-
-    return CupertinoPageScaffold(
-      child: SafeArea(
-        top: false,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
-          slivers: slivers,
-        ),
-      ),
     );
   }
 }
