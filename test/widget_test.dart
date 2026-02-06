@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:y4pido_app/main.dart';
+import 'package:y4pido_app/app/y4pido_app.dart';
 
 void main() {
-  testWidgets('Login -> Home -> Commerce products flow',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(const Y4PidoApp());
+  testWidgets('Login -> Home -> Commerce products flow', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const ProviderScope(child: Y4PidoApp()));
 
     expect(find.text('Iniciar sesión'), findsOneWidget);
 

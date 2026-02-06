@@ -1,6 +1,6 @@
-import '../models/commerce.dart';
-import '../models/product.dart';
-import 'catalog_repository.dart';
+import '../../domain/entities/commerce.dart';
+import '../../domain/entities/product.dart';
+import '../../domain/repositories/catalog_repository.dart';
 
 class FakeCatalogRepository implements CatalogRepository {
   const FakeCatalogRepository({
@@ -90,4 +90,3 @@ class FakeCatalogRepository implements CatalogRepository {
     return _products.where((p) => p.commerceId == commerceId).toList();
   }
 }
-
