@@ -26,6 +26,12 @@ tiempo real (Socket.IO/FCM).
 - Preferir tipos explícitos en APIs públicas y `sealed/unions` para estados de UI.
 - Errores de red/API deben mapearse a un tipo propio (`AppFailure`/`ApiFailure`) consumible por UI.
 
+## Legibilidad de UI
+- Mantener `build` del page/widget principal delgado; extraer secciones en widgets privados (`_Header`, `_Body`, `_ListItem`).
+- Evitar anidamiento “cebolla”: preferir composición con widgets pequeños y callbacks en lugar de bloques largos inline.
+- Separar estado/side-effects del layout: pasar datos y `VoidCallback`/`Future<void> Function()` a widgets de layout.
+- Usar `const` donde aplique para reducir ruido y mejorar rendimiento.
+
 ---
 
 ## Apple Human Interface Guidelines (iOS/macOS)

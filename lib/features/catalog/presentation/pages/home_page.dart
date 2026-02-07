@@ -16,52 +16,41 @@ class HomePage extends ConsumerWidget {
     );
     final catalogState = ref.watch(catalogViewModelProvider);
 
-    return _buildMaterial(context, ref, catalogState, userEmail: userEmail);
+    return _HomeScaffold(
+      userEmail: userEmail,
+      catalogState: catalogState,
+      onLogout: () => ref.read(authViewModelProvider.notifier).logout(),
+      onRefresh: () => ref.read(catalogViewModelProvider.notifier).refresh(),
+    );
   }
+}
 
-  Widget _buildMaterial(
-    BuildContext context,
-    WidgetRef ref,
-    AsyncValue<List<Commerce>> catalogState, {
-    required String userEmail,
-  }) {
+class _HomeScaffold extends StatelessWidget {
+  const _HomeScaffold({
+    required this.userEmail,
+    required this.catalogState,
+    required this.onLogout,
+    required this.onRefresh,
+  });
+
+  final String userEmail;
+  final AsyncValue<List<Commerce>> catalogState;
+  final VoidCallback onLogout;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Comercios'),
-        actions: [
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            onPressed: () => ref.read(authViewModelProvider.notifier).logout(),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
+      appBar: _HomeAppBar(onLogout: onLogout),
       body: SafeArea(
         child: Column(
           children: [
-            if (userEmail.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Row(
-                  children: [
-                    const Icon(Icons.person_outline),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        userEmail,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            if (userEmail.isNotEmpty) _UserHeader(email: userEmail),
             const SizedBox(height: 8),
             Expanded(
               child: RefreshIndicator(
-                onRefresh: () =>
-                    ref.read(catalogViewModelProvider.notifier).refresh(),
-                child: _buildMaterialCatalogBody(context, catalogState),
+                onRefresh: onRefresh,
+                child: _CatalogBody(catalogState: catalogState),
               ),
             ),
           ],
@@ -69,25 +58,79 @@ class HomePage extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Widget _buildMaterialCatalogBody(
-    BuildContext context,
-    AsyncValue<List<Commerce>> catalogState,
-  ) {
-    return catalogState.when(
-      loading: () => _buildLoadingList(),
-      error: (_, _) =>
-          _buildMessageList(context, 'Ocurrió un error al cargar comercios.'),
-      data: (commerces) {
-        if (commerces.isEmpty) {
-          return _buildMessageList(context, 'No hay comercios disponibles.');
-        }
-        return _buildCommerceList(context, commerces);
-      },
+class _HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _HomeAppBar({required this.onLogout});
+
+  final VoidCallback onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      title: const Text('Comercios'),
+      actions: [
+        IconButton(
+          tooltip: 'Cerrar sesión',
+          onPressed: onLogout,
+          icon: const Icon(Icons.logout),
+        ),
+      ],
     );
   }
 
-  Widget _buildLoadingList() {
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+}
+
+class _UserHeader extends StatelessWidget {
+  const _UserHeader({required this.email});
+
+  final String email;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Row(
+        children: [
+          const Icon(Icons.person_outline),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(email, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CatalogBody extends StatelessWidget {
+  const _CatalogBody({required this.catalogState});
+
+  final AsyncValue<List<Commerce>> catalogState;
+
+  @override
+  Widget build(BuildContext context) {
+    return catalogState.when(
+      loading: () => const _LoadingList(),
+      error: (_, _) =>
+          const _MessageList(message: 'Ocurrió un error al cargar comercios.'),
+      data: (commerces) {
+        if (commerces.isEmpty) {
+          return const _MessageList(message: 'No hay comercios disponibles.');
+        }
+        return _CommerceList(commerces: commerces);
+      },
+    );
+  }
+}
+
+class _LoadingList extends StatelessWidget {
+  const _LoadingList();
+
+  @override
+  Widget build(BuildContext context) {
     return ListView(
       physics: AlwaysScrollableScrollPhysics(),
       children: [
@@ -96,8 +139,15 @@ class HomePage extends ConsumerWidget {
       ],
     );
   }
+}
 
-  Widget _buildMessageList(BuildContext context, String message) {
+class _MessageList extends StatelessWidget {
+  const _MessageList({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
@@ -108,8 +158,15 @@ class HomePage extends ConsumerWidget {
       ],
     );
   }
+}
 
-  Widget _buildCommerceList(BuildContext context, List<Commerce> commerces) {
+class _CommerceList extends StatelessWidget {
+  const _CommerceList({required this.commerces});
+
+  final List<Commerce> commerces;
+
+  @override
+  Widget build(BuildContext context) {
     return ListView.separated(
       key: const ValueKey('home_commerce_list'),
       padding: const EdgeInsets.all(16),
@@ -117,30 +174,41 @@ class HomePage extends ConsumerWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final commerce = commerces[index];
-        return Card(
-          child: ListTile(
-            key: ValueKey('commerce_${commerce.id}'),
-            leading: CircleAvatar(
-              child: Icon(
-                Icons.storefront,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-            title: Text(commerce.name),
-            subtitle: Text(
-              '${commerce.category} • ${commerce.deliveryMinutes} min • ${commerce.rating.toStringAsFixed(1)}',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => CommercePage(commerce: commerce),
-                ),
-              );
-            },
-          ),
-        );
+        return _CommerceListItem(commerce: commerce);
       },
+    );
+  }
+}
+
+class _CommerceListItem extends StatelessWidget {
+  const _CommerceListItem({required this.commerce});
+
+  final Commerce commerce;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        key: ValueKey('commerce_${commerce.id}'),
+        leading: CircleAvatar(
+          child: Icon(
+            Icons.storefront,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+        title: Text(commerce.name),
+        subtitle: Text(
+          '${commerce.category} • ${commerce.deliveryMinutes} min • ${commerce.rating.toStringAsFixed(1)}',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => CommercePage(commerce: commerce),
+            ),
+          );
+        },
+      ),
     );
   }
 }
