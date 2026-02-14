@@ -2,12 +2,21 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:y4pido_app/app/y4pido_app.dart';
+import 'package:y4pido_app/features/auth/data/repositories/fake_auth_repository.dart';
+import 'package:y4pido_app/features/auth/presentation/viewmodels/auth_viewmodel.dart';
 
 void main() {
   testWidgets('Login -> Home -> Commerce products flow', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: Y4PidoApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(const FakeAuthRepository()),
+        ],
+        child: const Y4PidoApp(),
+      ),
+    );
 
     expect(find.text('Iniciar sesión'), findsOneWidget);
 

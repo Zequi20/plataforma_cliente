@@ -1,12 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
 
-import '../../data/repositories/fake_auth_repository.dart';
+import '../../../../core/network/dio_provider.dart';
+import '../../data/repositories/api_auth_repository.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return const FakeAuthRepository();
+  return ApiAuthRepository(dio: ref.read(dioProvider));
 });
 
 final authViewModelProvider = NotifierProvider<AuthViewModel, AuthState>(
@@ -17,24 +19,30 @@ final authViewModelProvider = NotifierProvider<AuthViewModel, AuthState>(
 class AuthState {
   const AuthState({
     this.user,
+    this.accessToken,
     this.isSubmitting = false,
     this.errorMessage,
   });
 
   final AppUser? user;
+  final String? accessToken;
   final bool isSubmitting;
   final String? errorMessage;
 
-  bool get isAuthenticated => user != null;
+  bool get isAuthenticated => user != null && accessToken != null;
 
   AuthState copyWith({
     AppUser? user,
+    String? accessToken,
     bool? isSubmitting,
     String? errorMessage,
     bool clearError = false,
+    bool clearUser = false,
+    bool clearToken = false,
   }) {
     return AuthState(
-      user: user ?? this.user,
+      user: clearUser ? null : (user ?? this.user),
+      accessToken: clearToken ? null : (accessToken ?? this.accessToken),
       isSubmitting: isSubmitting ?? this.isSubmitting,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
@@ -47,30 +55,51 @@ class AuthViewModel extends Notifier<AuthState> {
     return const AuthState();
   }
 
-  Future<void> login({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> login({required String email, required String password}) async {
     if (state.isSubmitting) return;
 
     state = state.copyWith(isSubmitting: true, clearError: true);
 
     final repo = ref.read(authRepositoryProvider);
-    final user = await repo.login(email: email, password: password);
+    try {
+      final session = await repo.login(email: email, password: password);
+      if (session == null) {
+        state = state.copyWith(
+          isSubmitting: false,
+          errorMessage: 'Usuario o contraseña inválidos.',
+        );
+        return;
+      }
 
-    if (user == null) {
+      state = state.copyWith(
+        user: session.user,
+        accessToken: session.accessToken,
+        isSubmitting: false,
+        clearError: true,
+      );
+    } catch (error) {
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: 'Usuario o contraseña inválidos.',
+        errorMessage: _resolveLoginError(error),
       );
-      return;
     }
-
-    state = state.copyWith(user: user, isSubmitting: false, clearError: true);
   }
 
   Future<void> logout() async {
     await ref.read(authRepositoryProvider).logout();
     state = const AuthState();
+  }
+
+  String _resolveLoginError(Object error) {
+    if (error is DioException) {
+      final statusCode = error.response?.statusCode;
+      if (statusCode == null) {
+        return 'No se pudo conectar con el servidor.';
+      }
+      if (statusCode >= 500) {
+        return 'El servidor no responde correctamente.';
+      }
+    }
+    return 'No se pudo iniciar sesión. Intenta nuevamente.';
   }
 }

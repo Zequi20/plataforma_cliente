@@ -1,4 +1,5 @@
 import '../../domain/entities/app_user.dart';
+import '../../domain/entities/auth_session.dart';
 import '../../domain/repositories/auth_repository.dart';
 
 class FakeAuthRepository implements AuthRepository {
@@ -9,7 +10,10 @@ class FakeAuthRepository implements AuthRepository {
   final Duration artificialDelay;
 
   @override
-  Future<AppUser?> login({
+  String? get accessToken => null;
+
+  @override
+  Future<AuthSession?> login({
     required String email,
     required String password,
   }) async {
@@ -20,7 +24,10 @@ class FakeAuthRepository implements AuthRepository {
       return null;
     }
 
-    return AppUser(email: normalizedEmail);
+    return AuthSession(
+      user: AppUser(email: normalizedEmail),
+      accessToken: 'fake-access-token',
+    );
   }
 
   @override

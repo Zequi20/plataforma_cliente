@@ -1,10 +1,9 @@
-import '../entities/app_user.dart';
+import '../entities/auth_session.dart';
 
 abstract class AuthRepository {
-  Future<AppUser?> login({
-    required String email,
-    required String password,
-  });
+  String? get accessToken;
+
+  Future<AuthSession?> login({required String email, required String password});
 
   Future<void> logout();
 }

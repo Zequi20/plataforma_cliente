@@ -41,7 +41,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     if (formState == null) return;
     if (!formState.validate()) return;
 
-    await ref.read(authViewModelProvider.notifier).login(
+    await ref
+        .read(authViewModelProvider.notifier)
+        .login(
           email: _emailController.text,
           password: _passwordController.text,
         );
@@ -135,21 +137,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   Widget _buildDemoCaption(TextStyle? style) {
     return Text(
-      'Demo: cualquier email válido y contraseña (>=4).',
+      'Ingresa las credenciales de tu API.',
       textAlign: TextAlign.center,
       style: style,
     );
   }
 
-  Widget _buildErrorText({
-    required String message,
-    required TextStyle style,
-  }) {
-    return Text(
-      message,
-      textAlign: TextAlign.center,
-      style: style,
-    );
+  Widget _buildErrorText({required String message, required TextStyle style}) {
+    return Text(message, textAlign: TextAlign.center, style: style);
   }
 
   Widget _buildMaterialEmailField({required bool isSubmitting}) {
