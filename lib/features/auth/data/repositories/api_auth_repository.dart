@@ -1,17 +1,13 @@
 import 'package:dio/dio.dart';
 
+import '../../../../core/config/app_env.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/auth_session.dart';
 import '../../domain/repositories/auth_repository.dart';
 
 class ApiAuthRepository implements AuthRepository {
-  ApiAuthRepository({required Dio dio, this.baseUrl = _defaultAuthBaseUrl})
+  ApiAuthRepository({required Dio dio, this.baseUrl = AppEnv.authBaseUrl})
     : _dio = dio;
-
-  static const String _defaultAuthBaseUrl = String.fromEnvironment(
-    'AUTH_BASE_URL',
-    defaultValue: 'http://localhost:3001/api/v1',
-  );
 
   final Dio _dio;
   final String baseUrl;
