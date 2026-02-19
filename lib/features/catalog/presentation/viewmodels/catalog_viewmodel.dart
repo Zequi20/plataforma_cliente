@@ -1,17 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/repositories/fake_catalog_repository.dart';
+import '../../../../core/network/dio_provider.dart';
+import '../../data/repositories/api_catalog_repository.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/repositories/catalog_repository.dart';
 
 final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
-  return const FakeCatalogRepository();
+  return ApiCatalogRepository(dio: ref.read(dioProvider));
 });
 
 final catalogViewModelProvider =
     AsyncNotifierProvider<CatalogViewModel, List<Commerce>>(
-  CatalogViewModel.new,
-);
+      CatalogViewModel.new,
+    );
 
 class CatalogViewModel extends AsyncNotifier<List<Commerce>> {
   @override

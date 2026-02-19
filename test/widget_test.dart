@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:y4pido_app/app/y4pido_app.dart';
 import 'package:y4pido_app/features/auth/data/repositories/fake_auth_repository.dart';
 import 'package:y4pido_app/features/auth/presentation/viewmodels/auth_viewmodel.dart';
+import 'package:y4pido_app/features/catalog/data/repositories/fake_catalog_repository.dart';
+import 'package:y4pido_app/features/catalog/presentation/viewmodels/catalog_viewmodel.dart';
 
 void main() {
   testWidgets('Login -> Home -> Commerce products flow', (
@@ -13,6 +15,9 @@ void main() {
       ProviderScope(
         overrides: [
           authRepositoryProvider.overrideWithValue(const FakeAuthRepository()),
+          catalogRepositoryProvider.overrideWithValue(
+            const FakeCatalogRepository(),
+          ),
         ],
         child: const Y4PidoApp(),
       ),

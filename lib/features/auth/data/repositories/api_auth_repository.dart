@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../../core/config/app_env.dart';
 import '../../domain/entities/app_user.dart';
@@ -24,12 +25,12 @@ class ApiAuthRepository implements AuthRepository {
     required String password,
   }) async {
     try {
+      debugPrint('BASE URL: $baseUrl');
       final response = await _dio.post<Object?>(
         '$baseUrl/auth/login',
         data: {'email': email.trim(), 'password': password},
         options: Options(headers: const {'Content-Type': 'application/json'}),
       );
-
       final data = _asMap(response.data);
       if (data == null) return null;
 
