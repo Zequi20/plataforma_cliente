@@ -1,22 +1,165 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
 import '../viewmodels/commerce_products_viewmodel.dart';
 
-class CommercePage extends ConsumerWidget {
+class CommercePage extends ConsumerStatefulWidget {
   const CommercePage({super.key, required this.commerce});
 
   final Commerce commerce;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final productsState = ref.watch(
-      commerceProductsViewModelProvider(commerce.id),
+  ConsumerState<CommercePage> createState() => _CommercePageState();
+}
+
+class _CommercePageState extends ConsumerState<CommercePage> {
+  final Map<String, int> _selectedQuantities = <String, int>{};
+
+  int _quantityFor(Product product) => _selectedQuantities[product.id] ?? 0;
+
+  int get _selectedUnitsCount =>
+      _selectedQuantities.values.fold(0, (sum, quantity) => sum + quantity);
+
+  double _selectedTotal(List<Product> products) {
+    final priceByProduct = <String, double>{
+      for (final product in products) product.id: product.price,
+    };
+    var total = 0.0;
+    for (final entry in _selectedQuantities.entries) {
+      total += (priceByProduct[entry.key] ?? 0) * entry.value;
+    }
+    return total;
+  }
+
+  List<_OrderLine> _orderLines(List<Product> products) {
+    final productById = <String, Product>{
+      for (final product in products) product.id: product,
+    };
+    final lines = <_OrderLine>[];
+    for (final entry in _selectedQuantities.entries) {
+      final product = productById[entry.key];
+      if (product == null || entry.value <= 0) continue;
+      lines.add(_OrderLine(product: product, quantity: entry.value));
+    }
+    return lines;
+  }
+
+  void _addProduct(Product product) {
+    setState(() {
+      final currentQuantity = _selectedQuantities[product.id] ?? 0;
+      _selectedQuantities[product.id] = currentQuantity + 1;
+    });
+  }
+
+  void _removeProduct(Product product) {
+    setState(() {
+      final currentQuantity = _selectedQuantities[product.id] ?? 0;
+      if (currentQuantity <= 1) {
+        _selectedQuantities.remove(product.id);
+        return;
+      }
+      _selectedQuantities[product.id] = currentQuantity - 1;
+    });
+  }
+
+  Future<void> _confirmOrder(
+    BuildContext context,
+    List<Product> products,
+  ) async {
+    final lines = _orderLines(products);
+    if (lines.isEmpty) return;
+
+    final total = lines.fold<double>(
+      0,
+      (sum, line) => sum + line.product.price * line.quantity,
     );
 
-    return _buildMaterial(context, ref, productsState, commerce: commerce);
+    final isConfirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Confirmar pedido'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final line in lines)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${line.quantity} x ${line.product.name}',
+                            ),
+                          ),
+                          Text(
+                            CurrencyFormatter.formatGuarani(
+                              line.product.price * line.quantity,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const Divider(),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      'Total: ${CurrencyFormatter.formatGuarani(total)}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              key: const ValueKey('confirm_order_button'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Confirmar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || isConfirmed != true) return;
+
+    setState(_selectedQuantities.clear);
+    ScaffoldMessenger.of(
+      this.context,
+    ).showSnackBar(const SnackBar(content: Text('Pedido enviado (simulado).')));
+  }
+
+  String _selectedProductsLabel(int count) {
+    final productWord = count == 1 ? 'producto' : 'productos';
+    final selectedWord = count == 1 ? 'seleccionado' : 'seleccionados';
+    return '$count $productWord $selectedWord';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final productsState = ref.watch(
+      commerceProductsViewModelProvider(widget.commerce.id),
+    );
+
+    return _buildMaterial(
+      context,
+      ref,
+      productsState,
+      commerce: widget.commerce,
+    );
   }
 
   Widget _buildMaterial(
@@ -25,6 +168,10 @@ class CommercePage extends ConsumerWidget {
     AsyncValue<List<Product>> productsState, {
     required Commerce commerce,
   }) {
+    final products = productsState.valueOrNull;
+    final selectedUnits = _selectedUnitsCount;
+    final selectedTotal = products == null ? 0.0 : _selectedTotal(products);
+
     return Scaffold(
       appBar: AppBar(title: Text(commerce.name)),
       body: SafeArea(
@@ -35,6 +182,41 @@ class CommercePage extends ConsumerWidget {
           child: _buildMaterialBody(context, productsState, commerce: commerce),
         ),
       ),
+      bottomNavigationBar: products == null || selectedUnits == 0
+          ? null
+          : SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _selectedProductsLabel(selectedUnits),
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Text(
+                              'Total: ${CurrencyFormatter.formatGuarani(selectedTotal)}',
+                            ),
+                          ],
+                        ),
+                      ),
+                      FilledButton(
+                        key: const ValueKey('place_order_button'),
+                        onPressed: () => _confirmOrder(context, products),
+                        child: const Text('Hacer pedido'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
     );
   }
 
@@ -107,17 +289,75 @@ class CommercePage extends ConsumerWidget {
         }
 
         final product = products[index - 1];
+        final quantity = _quantityFor(product);
         return Card(
-          child: ListTile(
-            title: Text(product.name),
-            subtitle: Text(product.description),
-            trailing: Text(
-              'S/ ${product.price.toStringAsFixed(2)}',
-              style: Theme.of(context).textTheme.titleMedium,
+          color: quantity > 0
+              ? Theme.of(context).colorScheme.secondaryContainer
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  product.name,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                if (product.description.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(product.description),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text(
+                      CurrencyFormatter.formatGuarani(product.price),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const Spacer(),
+                    if (quantity == 0)
+                      FilledButton.tonal(
+                        key: ValueKey('add_product_${product.id}'),
+                        onPressed: () => _addProduct(product),
+                        child: const Text('Agregar'),
+                      )
+                    else
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: ValueKey('decrease_product_${product.id}'),
+                            tooltip: 'Quitar ${product.name}',
+                            onPressed: () => _removeProduct(product),
+                            icon: const Icon(Icons.remove_circle_outline),
+                          ),
+                          Text(
+                            '$quantity',
+                            key: ValueKey('quantity_product_${product.id}'),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          IconButton(
+                            key: ValueKey('increase_product_${product.id}'),
+                            tooltip: 'Agregar ${product.name}',
+                            onPressed: () => _addProduct(product),
+                            icon: const Icon(Icons.add_circle_outline),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         );
       },
     );
   }
+}
+
+class _OrderLine {
+  const _OrderLine({required this.product, required this.quantity});
+
+  final Product product;
+  final int quantity;
 }
