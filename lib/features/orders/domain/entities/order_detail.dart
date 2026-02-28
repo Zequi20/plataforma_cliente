@@ -1,0 +1,47 @@
+import 'package:flutter/foundation.dart';
+
+@immutable
+class OrderDetail {
+  const OrderDetail({
+    required this.id,
+    required this.status,
+    required this.items,
+    this.totalAmount,
+    this.currency,
+    this.merchantName,
+    this.merchantId,
+    this.address,
+    this.notes,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  final String id;
+  final String status;
+  final List<OrderDetailItem> items;
+  final double? totalAmount;
+  final String? currency;
+  final String? merchantName;
+  final String? merchantId;
+  final String? address;
+  final String? notes;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+}
+
+@immutable
+class OrderDetailItem {
+  const OrderDetailItem({
+    required this.productId,
+    required this.productName,
+    required this.quantity,
+    this.unitPrice,
+    this.lineTotal,
+  });
+
+  final String productId;
+  final String productName;
+  final int quantity;
+  final double? unitPrice;
+  final double? lineTotal;
+}

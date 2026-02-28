@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import '../../../orders/presentation/pages/order_history_page.dart';
 import '../../domain/entities/commerce.dart';
 import '../viewmodels/catalog_viewmodel.dart';
 import 'commerce_page.dart';
@@ -21,6 +22,11 @@ class HomePage extends ConsumerWidget {
       catalogState: catalogState,
       onLogout: () => ref.read(authViewModelProvider.notifier).logout(),
       onRefresh: () => ref.read(catalogViewModelProvider.notifier).refresh(),
+      onOpenOrderHistory: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const OrderHistoryPage()),
+        );
+      },
     );
   }
 }
@@ -31,17 +37,22 @@ class _HomeScaffold extends StatelessWidget {
     required this.catalogState,
     required this.onLogout,
     required this.onRefresh,
+    required this.onOpenOrderHistory,
   });
 
   final String userEmail;
   final AsyncValue<List<Commerce>> catalogState;
   final VoidCallback onLogout;
   final Future<void> Function() onRefresh;
+  final VoidCallback onOpenOrderHistory;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: _HomeAppBar(onLogout: onLogout),
+      appBar: _HomeAppBar(
+        onLogout: onLogout,
+        onOpenOrderHistory: onOpenOrderHistory,
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -61,15 +72,22 @@ class _HomeScaffold extends StatelessWidget {
 }
 
 class _HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _HomeAppBar({required this.onLogout});
+  const _HomeAppBar({required this.onLogout, required this.onOpenOrderHistory});
 
   final VoidCallback onLogout;
+  final VoidCallback onOpenOrderHistory;
 
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: const Text('Comercios'),
+      title: const Text('Inicio'),
       actions: [
+        IconButton(
+          key: const ValueKey('open_order_history_button'),
+          tooltip: 'Pedidos',
+          onPressed: onOpenOrderHistory,
+          icon: const Icon(Icons.receipt_long_outlined),
+        ),
         IconButton(
           tooltip: 'Cerrar sesión',
           onPressed: onLogout,

@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
+import '../../../orders/domain/entities/order_item_input.dart';
+import '../../../orders/domain/repositories/orders_repository.dart';
+import '../../../orders/presentation/viewmodels/orders_viewmodel.dart';
 import '../viewmodels/commerce_products_viewmodel.dart';
 
 class CommercePage extends ConsumerStatefulWidget {
@@ -17,6 +20,7 @@ class CommercePage extends ConsumerStatefulWidget {
 
 class _CommercePageState extends ConsumerState<CommercePage> {
   final Map<String, int> _selectedQuantities = <String, int>{};
+  bool _isSubmittingOrder = false;
 
   int _quantityFor(Product product) => _selectedQuantities[product.id] ?? 0;
 
@@ -69,6 +73,8 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     BuildContext context,
     List<Product> products,
   ) async {
+    if (_isSubmittingOrder) return;
+
     final lines = _orderLines(products);
     if (lines.isEmpty) return;
 
@@ -136,10 +142,51 @@ class _CommercePageState extends ConsumerState<CommercePage> {
 
     if (!mounted || isConfirmed != true) return;
 
-    setState(_selectedQuantities.clear);
-    ScaffoldMessenger.of(
-      this.context,
-    ).showSnackBar(const SnackBar(content: Text('Pedido enviado (simulado).')));
+    await _createOrder(lines);
+  }
+
+  Future<void> _createOrder(List<_OrderLine> lines) async {
+    setState(() {
+      _isSubmittingOrder = true;
+    });
+
+    try {
+      await ref
+          .read(ordersRepositoryProvider)
+          .createOrder(
+            merchantId: widget.commerce.id,
+            items: <OrderItemInput>[
+              for (final line in lines)
+                OrderItemInput(
+                  productId: line.product.id,
+                  quantity: line.quantity,
+                ),
+            ],
+          );
+      if (!mounted) return;
+
+      setState(() {
+        _selectedQuantities.clear();
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Pedido enviado.')));
+    } catch (error) {
+      if (!mounted) return;
+
+      final errorMessage = error is OrderCreationException
+          ? error.message
+          : 'No se pudo enviar el pedido. Intenta nuevamente.';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(errorMessage)));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmittingOrder = false;
+        });
+      }
+    }
   }
 
   String _selectedProductsLabel(int count) {
@@ -209,8 +256,17 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                       ),
                       FilledButton(
                         key: const ValueKey('place_order_button'),
-                        onPressed: () => _confirmOrder(context, products),
-                        child: const Text('Hacer pedido'),
+                        onPressed: _isSubmittingOrder
+                            ? null
+                            : () => _confirmOrder(context, products),
+                        child: _isSubmittingOrder
+                            ? const SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Hacer pedido'),
                       ),
                     ],
                   ),

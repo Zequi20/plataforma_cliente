@@ -1,0 +1,404 @@
+import 'dart:math';
+
+import 'package:dio/dio.dart';
+
+import '../../../../core/config/app_env.dart';
+import '../../domain/entities/order_detail.dart';
+import '../../domain/entities/order_item_input.dart';
+import '../../domain/entities/order_summary.dart';
+import '../../domain/repositories/orders_repository.dart';
+
+class ApiOrdersRepository implements OrdersRepository {
+  ApiOrdersRepository({required Dio dio, this.baseUrl = AppEnv.ordersBaseUrl})
+    : _dio = dio;
+
+  final Dio _dio;
+  final String baseUrl;
+
+  @override
+  Future<void> createOrder({
+    required String merchantId,
+    required List<OrderItemInput> items,
+    String? address,
+    String? notes,
+  }) async {
+    if (items.isEmpty) {
+      throw const OrderCreationException('Selecciona al menos un producto.');
+    }
+
+    final payload = <String, Object?>{
+      'merchantId': _intOrString(merchantId),
+      'address': _resolvedAddress(address),
+      'items': <Map<String, Object?>>[
+        for (final item in items)
+          {
+            'productId': _intOrString(item.productId),
+            'quantity': item.quantity,
+          },
+      ],
+    };
+    final normalizedNotes = notes?.trim();
+    if (normalizedNotes != null && normalizedNotes.isNotEmpty) {
+      payload['notes'] = normalizedNotes;
+    }
+
+    try {
+      await _dio.post<Object?>(
+        '$baseUrl/orders',
+        data: payload,
+        options: Options(
+          headers: <String, String>{
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            'Idempotency-Key': _idempotencyKey(),
+          },
+        ),
+      );
+    } on DioException catch (error) {
+      throw OrderCreationException(_resolveCreateOrderError(error));
+    }
+  }
+
+  @override
+  Future<List<OrderSummary>> listOrders({int limit = 20}) async {
+    try {
+      final response = await _dio.get<Object?>(
+        '$baseUrl/orders',
+        queryParameters: <String, Object>{'limit': limit},
+        options: Options(headers: const {'Accept': 'application/json'}),
+      );
+
+      final items = _extractItems(response.data);
+      return items
+          .map(_mapOrderSummary)
+          .whereType<OrderSummary>()
+          .toList(growable: false);
+    } on DioException catch (error) {
+      throw OrderHistoryException(_resolveOrderHistoryError(error));
+    }
+  }
+
+  @override
+  Future<OrderDetail> getOrderDetail({required String orderId}) async {
+    try {
+      final response = await _dio.get<Object?>(
+        '$baseUrl/orders/$orderId',
+        options: Options(headers: const {'Accept': 'application/json'}),
+      );
+
+      final orderJson = _extractObject(response.data);
+      final detail = _mapOrderDetail(orderJson);
+      if (detail == null) {
+        throw const OrderHistoryException(
+          'No se pudo leer el detalle del pedido.',
+        );
+      }
+      return detail;
+    } on DioException catch (error) {
+      throw OrderHistoryException(_resolveOrderHistoryError(error));
+    } on OrderHistoryException {
+      rethrow;
+    } catch (_) {
+      throw const OrderHistoryException(
+        'No se pudo leer el detalle del pedido.',
+      );
+    }
+  }
+
+  Object _intOrString(String value) {
+    final trimmedValue = value.trim();
+    return int.tryParse(trimmedValue) ?? trimmedValue;
+  }
+
+  OrderSummary? _mapOrderSummary(Object? value) {
+    final json = _asMap(value);
+    if (json == null) return null;
+
+    final id = _readString(json, const ['id', 'orderId', 'order_id']);
+    if (id == null) return null;
+
+    final items = _readItems(json);
+    final itemsCount =
+        _readInt(json, const ['itemsCount', 'itemCount', 'totalItems']) ??
+        items.length;
+
+    return OrderSummary(
+      id: id,
+      status: _readString(json, const ['status', 'orderStatus']) ?? 'PENDING',
+      itemsCount: itemsCount,
+      totalAmount: _readDouble(json, const [
+        'total',
+        'totalAmount',
+        'amount',
+        'orderTotal',
+      ]),
+      currency: _readString(json, const ['currency', 'orderCurrency']),
+      merchantName: _readString(json, const [
+        'merchantName',
+        'commerceName',
+        'storeName',
+      ]),
+      createdAt: _readDateTime(json, const [
+        'createdAt',
+        'created_at',
+        'createdOn',
+        'date',
+      ]),
+    );
+  }
+
+  OrderDetail? _mapOrderDetail(Object? value) {
+    final json = _asMap(value);
+    if (json == null) return null;
+
+    final id = _readString(json, const ['id', 'orderId', 'order_id']);
+    if (id == null) return null;
+
+    final items = _readItems(
+      json,
+    ).map(_mapOrderItem).whereType<OrderDetailItem>().toList(growable: false);
+    final total =
+        _readDouble(json, const [
+          'total',
+          'totalAmount',
+          'amount',
+          'orderTotal',
+        ]) ??
+        _calculateTotal(items);
+
+    return OrderDetail(
+      id: id,
+      status: _readString(json, const ['status', 'orderStatus']) ?? 'PENDING',
+      items: items,
+      totalAmount: total,
+      currency: _readString(json, const ['currency', 'orderCurrency']),
+      merchantName: _readString(json, const [
+        'merchantName',
+        'commerceName',
+        'storeName',
+      ]),
+      merchantId: _readString(json, const ['merchantId', 'commerceId']),
+      address: _readString(json, const ['address', 'deliveryAddress']),
+      notes: _readString(json, const ['notes', 'note', 'comment']),
+      createdAt: _readDateTime(json, const [
+        'createdAt',
+        'created_at',
+        'createdOn',
+        'date',
+      ]),
+      updatedAt: _readDateTime(json, const ['updatedAt', 'updated_at']),
+    );
+  }
+
+  OrderDetailItem? _mapOrderItem(Object? value) {
+    final json = _asMap(value);
+    if (json == null) return null;
+
+    final productId = _readString(json, const [
+      'productId',
+      'product_id',
+      'id',
+    ]);
+    if (productId == null) return null;
+
+    final quantity = _readInt(json, const ['quantity', 'qty', 'count']) ?? 1;
+    final unitPrice = _readDouble(json, const [
+      'unitPrice',
+      'price',
+      'unit_amount',
+    ]);
+    final lineTotal =
+        _readDouble(json, const ['lineTotal', 'total', 'subtotal', 'amount']) ??
+        (unitPrice == null ? null : unitPrice * quantity);
+
+    return OrderDetailItem(
+      productId: productId,
+      productName:
+          _readString(json, const ['productName', 'name', 'title']) ??
+          productId,
+      quantity: quantity,
+      unitPrice: unitPrice,
+      lineTotal: lineTotal,
+    );
+  }
+
+  double? _calculateTotal(List<OrderDetailItem> items) {
+    double total = 0;
+    bool hasAmount = false;
+    for (final item in items) {
+      final lineTotal = item.lineTotal;
+      if (lineTotal == null) continue;
+      hasAmount = true;
+      total += lineTotal;
+    }
+    if (!hasAmount) return null;
+    return total;
+  }
+
+  String _resolvedAddress(String? address) {
+    final trimmedAddress = address?.trim();
+    if (trimmedAddress == null || trimmedAddress.isEmpty) {
+      return 'Direccion pendiente de confirmacion';
+    }
+    return trimmedAddress;
+  }
+
+  String _idempotencyKey() {
+    final random = Random.secure();
+    String hex(int length) => List<String>.generate(
+      length,
+      (_) => random.nextInt(16).toRadixString(16),
+    ).join();
+    const variantChars = <String>['8', '9', 'a', 'b'];
+    final variant = variantChars[random.nextInt(variantChars.length)];
+    return '${hex(8)}-${hex(4)}-4${hex(3)}-$variant${hex(3)}-${hex(12)}';
+  }
+
+  String _resolveCreateOrderError(DioException error) {
+    final data = _asMap(error.response?.data);
+    final detail = data?['detail']?.toString().trim();
+    if (detail != null && detail.isNotEmpty) {
+      return detail;
+    }
+
+    final statusCode = error.response?.statusCode;
+    if (statusCode == null) {
+      return 'No se pudo conectar con el servidor de pedidos.';
+    }
+    if (statusCode == 400) {
+      return 'Los datos del pedido no son validos.';
+    }
+    if (statusCode == 401 || statusCode == 403) {
+      return 'No tienes permisos para crear pedidos.';
+    }
+    if (statusCode == 409) {
+      return 'Hubo un conflicto al crear el pedido. Intenta nuevamente.';
+    }
+    if (statusCode >= 500) {
+      return 'El servidor de pedidos no responde correctamente.';
+    }
+    return 'No se pudo enviar el pedido. Intenta nuevamente.';
+  }
+
+  String _resolveOrderHistoryError(DioException error) {
+    final data = _asMap(error.response?.data);
+    final detail = data?['detail']?.toString().trim();
+    if (detail != null && detail.isNotEmpty) {
+      return detail;
+    }
+
+    final statusCode = error.response?.statusCode;
+    if (statusCode == null) {
+      return 'No se pudo conectar con el servidor de pedidos.';
+    }
+    if (statusCode == 401 || statusCode == 403) {
+      return 'No tienes permisos para ver pedidos.';
+    }
+    if (statusCode == 404) {
+      return 'No se encontro el pedido solicitado.';
+    }
+    if (statusCode >= 500) {
+      return 'El servidor de pedidos no responde correctamente.';
+    }
+    return 'No se pudo consultar el historial de pedidos.';
+  }
+
+  Map<String, dynamic>? _extractObject(Object? payload) {
+    final map = _asMap(payload);
+    if (map == null) return null;
+
+    final dataObject = _asMap(map['data']);
+    if (dataObject != null) return dataObject;
+
+    return map;
+  }
+
+  List<Object?> _extractItems(Object? payload) {
+    final list = _asList(payload);
+    if (list != null) return list;
+
+    final map = _asMap(payload);
+    if (map == null) return const <Object?>[];
+
+    for (final key in const ['data', 'items', 'results', 'orders']) {
+      final items = _asList(map[key]);
+      if (items != null) return items;
+    }
+
+    return const <Object?>[];
+  }
+
+  List<Object?> _readItems(Map<String, dynamic> json) {
+    for (final key in const ['items', 'orderItems', 'lines']) {
+      final items = _asList(json[key]);
+      if (items != null) return items;
+    }
+    return const <Object?>[];
+  }
+
+  Map<String, dynamic>? _asMap(Object? value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) {
+      return value.map((key, dynamic item) => MapEntry(key.toString(), item));
+    }
+    return null;
+  }
+
+  List<Object?>? _asList(Object? value) {
+    if (value is List<Object?>) return value;
+    if (value is List) return value.cast<Object?>();
+    return null;
+  }
+
+  String? _readString(Map<String, dynamic> json, List<String> keys) {
+    for (final key in keys) {
+      final raw = json[key];
+      if (raw == null) continue;
+      final value = raw.toString().trim();
+      if (value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  int? _readInt(Map<String, dynamic> json, List<String> keys) {
+    for (final key in keys) {
+      final raw = json[key];
+      if (raw == null) continue;
+      if (raw is int) return raw;
+      if (raw is num) return raw.round();
+      if (raw is String) {
+        final intValue = int.tryParse(raw.trim());
+        if (intValue != null) return intValue;
+        final doubleValue = double.tryParse(raw.trim());
+        if (doubleValue != null) return doubleValue.round();
+      }
+    }
+    return null;
+  }
+
+  double? _readDouble(Map<String, dynamic> json, List<String> keys) {
+    for (final key in keys) {
+      final raw = json[key];
+      if (raw == null) continue;
+      if (raw is double) return raw;
+      if (raw is num) return raw.toDouble();
+      if (raw is String) {
+        final value = double.tryParse(raw.trim());
+        if (value != null) return value;
+      }
+    }
+    return null;
+  }
+
+  DateTime? _readDateTime(Map<String, dynamic> json, List<String> keys) {
+    for (final key in keys) {
+      final raw = json[key];
+      if (raw == null) continue;
+      final value = raw.toString().trim();
+      if (value.isEmpty) continue;
+      final parsed = DateTime.tryParse(value);
+      if (parsed != null) return parsed;
+    }
+    return null;
+  }
+}
