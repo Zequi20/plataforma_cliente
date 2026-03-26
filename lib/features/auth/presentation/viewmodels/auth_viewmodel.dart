@@ -93,6 +93,11 @@ class AuthViewModel extends Notifier<AuthState> {
     state = const AuthState();
   }
 
+  void clearError() {
+    if (state.errorMessage == null) return;
+    state = state.copyWith(clearError: true);
+  }
+
   String _resolveLoginError(Object error) {
     if (error is DioException) {
       final statusCode = error.response?.statusCode;

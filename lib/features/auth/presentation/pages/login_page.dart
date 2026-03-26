@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/generic_error_dialog.dart';
 import '../viewmodels/auth_viewmodel.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -14,6 +15,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  bool _isShowingErrorDialog = false;
 
   @override
   void dispose() {
@@ -51,33 +53,44 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AuthState>(authViewModelProvider, (previous, next) {
+      final nextError = next.errorMessage;
+      if (nextError == null) return;
+      if (nextError == previous?.errorMessage) return;
+      if (_isShowingErrorDialog) return;
+
+      _isShowingErrorDialog = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        try {
+          if (!mounted) return;
+          await showGenericErrorDialog(
+            context,
+            title: 'Error',
+            details: nextError,
+          );
+        } finally {
+          _isShowingErrorDialog = false;
+        }
+
+        if (!mounted) return;
+        ref.read(authViewModelProvider.notifier).clearError();
+      });
+    });
+
     final authState = ref.watch(authViewModelProvider);
     final isSubmitting = authState.isSubmitting;
-    final errorMessage = authState.errorMessage;
 
-    return _buildMaterial(
-      context,
-      isSubmitting: isSubmitting,
-      errorMessage: errorMessage,
-    );
+    return _buildMaterial(context, isSubmitting: isSubmitting);
   }
 
-  Widget _buildMaterial(
-    BuildContext context, {
-    required bool isSubmitting,
-    required String? errorMessage,
-  }) {
+  Widget _buildMaterial(BuildContext context, {required bool isSubmitting}) {
     return Scaffold(
       appBar: AppBar(title: const Text('Iniciar sesión')),
       body: SafeArea(
         child: _buildCenteredBody(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: _buildMaterialForm(
-              context,
-              isSubmitting: isSubmitting,
-              errorMessage: errorMessage,
-            ),
+            child: _buildMaterialForm(context, isSubmitting: isSubmitting),
           ),
         ),
       ),
@@ -87,10 +100,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Widget _buildMaterialForm(
     BuildContext context, {
     required bool isSubmitting,
-    required String? errorMessage,
   }) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
     return Form(
       key: _formKey,
@@ -103,12 +114,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           _buildMaterialEmailField(isSubmitting: isSubmitting),
           const SizedBox(height: 12),
           _buildMaterialPasswordField(isSubmitting: isSubmitting),
-          const SizedBox(height: 16),
-          if (errorMessage != null)
-            _buildErrorText(
-              message: errorMessage,
-              style: TextStyle(color: colorScheme.error),
-            ),
           const SizedBox(height: 12),
           _buildMaterialSubmitButton(isSubmitting: isSubmitting),
           const SizedBox(height: 12),
@@ -141,10 +146,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       textAlign: TextAlign.center,
       style: style,
     );
-  }
-
-  Widget _buildErrorText({required String message, required TextStyle style}) {
-    return Text(message, textAlign: TextAlign.center, style: style);
   }
 
   Widget _buildMaterialEmailField({required bool isSubmitting}) {

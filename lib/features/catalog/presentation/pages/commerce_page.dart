@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/generic_error_dialog.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
 import '../../../orders/domain/entities/order_item_input.dart';
@@ -177,9 +178,11 @@ class _CommercePageState extends ConsumerState<CommercePage> {
       final errorMessage = error is OrderCreationException
           ? error.message
           : 'No se pudo enviar el pedido. Intenta nuevamente.';
-      ScaffoldMessenger.of(
+      await showGenericErrorDialog(
         context,
-      ).showSnackBar(SnackBar(content: Text(errorMessage)));
+        title: 'Error',
+        details: errorMessage,
+      );
     } finally {
       if (mounted) {
         setState(() {
