@@ -32,12 +32,18 @@ class ApiAuthRepository implements AuthRepository {
     if (data == null) return null;
 
     final tokens = _asMap(data['tokens']);
-    final accessToken = tokens?['accessToken']?.toString();
+    final accessToken =
+        _readString(tokens, const ['accessToken', 'access_token', 'token']) ??
+        _readString(data, const ['accessToken', 'access_token', 'token']);
     if (accessToken == null || accessToken.isEmpty) return null;
 
-    final refreshToken = tokens?['refreshToken']?.toString();
+    final refreshToken =
+        _readString(tokens, const ['refreshToken', 'refresh_token']) ??
+        _readString(data, const ['refreshToken', 'refresh_token']);
     final userData = _asMap(data['user']);
-    final userEmail = userData?['email']?.toString().trim();
+    final userEmail =
+        _readString(userData, const ['email']) ??
+        _readString(data, const ['email']);
     final resolvedEmail = (userEmail != null && userEmail.isNotEmpty)
         ? userEmail
         : email.trim();
@@ -101,6 +107,17 @@ class ApiAuthRepository implements AuthRepository {
     if (value is Map<String, dynamic>) return value;
     if (value is Map) {
       return value.map((key, dynamic item) => MapEntry(key.toString(), item));
+    }
+    return null;
+  }
+
+  String? _readString(Map<String, dynamic>? json, List<String> keys) {
+    if (json == null) return null;
+    for (final key in keys) {
+      final raw = json[key];
+      if (raw == null) continue;
+      final value = raw.toString().trim();
+      if (value.isNotEmpty) return value;
     }
     return null;
   }

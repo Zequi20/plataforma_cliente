@@ -16,7 +16,7 @@ class ApiOrdersRepository implements OrdersRepository {
   final String baseUrl;
 
   @override
-  Future<void> createOrder({
+  Future<OrderCreationResult> createOrder({
     required String merchantId,
     required List<OrderItemInput> items,
     String? address,
@@ -43,7 +43,7 @@ class ApiOrdersRepository implements OrdersRepository {
     }
 
     try {
-      await _dio.post<Object?>(
+      final response = await _dio.post<Object?>(
         '$baseUrl/orders',
         data: payload,
         options: Options(
@@ -54,6 +54,7 @@ class ApiOrdersRepository implements OrdersRepository {
           },
         ),
       );
+      return _mapOrderCreationResult(response.data);
     } on DioException catch (error) {
       throw OrderCreationException(_resolveCreateOrderError(error));
     }
@@ -108,6 +109,18 @@ class ApiOrdersRepository implements OrdersRepository {
   Object _intOrString(String value) {
     final trimmedValue = value.trim();
     return int.tryParse(trimmedValue) ?? trimmedValue;
+  }
+
+  OrderCreationResult _mapOrderCreationResult(Object? payload) {
+    final json = _extractObject(payload);
+    if (json == null) {
+      return const OrderCreationResult();
+    }
+
+    return OrderCreationResult(
+      orderId: _readString(json, const ['id', 'orderId', 'order_id']),
+      status: _readString(json, const ['status', 'orderStatus']),
+    );
   }
 
   OrderSummary? _mapOrderSummary(Object? value) {

@@ -11,7 +11,7 @@ import 'package:y4pido_app/features/orders/data/repositories/fake_orders_reposit
 import 'package:y4pido_app/features/orders/presentation/viewmodels/orders_viewmodel.dart';
 
 void main() {
-  testWidgets('Login -> Home -> Commerce products flow', (
+  testWidgets('Login -> Commerce -> Checkout -> Tracking flow', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -61,15 +61,23 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('place_order_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Confirmar pedido'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('confirm_order_button')));
+    expect(find.text('Checkout'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('checkout_address')),
+      'Av. Santa Teresa 2450',
+    );
+    await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pedido enviado.'), findsOneWidget);
-    expect(find.byKey(const ValueKey('place_order_button')), findsNothing);
+    expect(find.text('Pedido #o_2000'), findsOneWidget);
+    expect(find.text('Estado del pedido'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('order_tracking_content')),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('Open orders history and view detail modal', (
+  testWidgets('Open orders history and navigate to tracking page', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -108,7 +116,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('order_history_item_o_1001')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Detalle del pedido #o_1001'), findsOneWidget);
+    expect(find.text('Pedido #o_1001'), findsOneWidget);
+    expect(find.text('Estado del pedido'), findsOneWidget);
     expect(find.text('2 x Pizza Margarita'), findsOneWidget);
     expect(
       find.text('Total: ${CurrencyFormatter.formatGuarani(49.8)}'),

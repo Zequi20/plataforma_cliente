@@ -37,7 +37,7 @@ class FakeOrdersRepository implements OrdersRepository {
   ];
 
   @override
-  Future<void> createOrder({
+  Future<OrderCreationResult> createOrder({
     required String merchantId,
     required List<OrderItemInput> items,
     String? address,
@@ -70,6 +70,7 @@ class FakeOrdersRepository implements OrdersRepository {
         items: orderItems,
       ),
     );
+    return OrderCreationResult(orderId: orderId, status: 'CREATED');
   }
 
   @override

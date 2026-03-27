@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/currency_formatter.dart';
-import '../../../../core/widgets/generic_error_dialog.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
-import '../../../orders/domain/entities/order_item_input.dart';
 import '../../../orders/domain/repositories/orders_repository.dart';
-import '../../../orders/presentation/viewmodels/orders_viewmodel.dart';
+import '../../../orders/presentation/pages/checkout_page.dart';
+import '../../../orders/presentation/pages/order_tracking_page.dart';
+import '../../../orders/presentation/viewmodels/orders_history_viewmodel.dart';
 import '../viewmodels/commerce_products_viewmodel.dart';
 
 class CommercePage extends ConsumerStatefulWidget {
@@ -21,7 +21,7 @@ class CommercePage extends ConsumerStatefulWidget {
 
 class _CommercePageState extends ConsumerState<CommercePage> {
   final Map<String, int> _selectedQuantities = <String, int>{};
-  bool _isSubmittingOrder = false;
+  bool _isNavigatingToCheckout = false;
 
   int _quantityFor(Product product) => _selectedQuantities[product.id] ?? 0;
 
@@ -39,15 +39,15 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     return total;
   }
 
-  List<_OrderLine> _orderLines(List<Product> products) {
+  List<CheckoutLine> _checkoutLines(List<Product> products) {
     final productById = <String, Product>{
       for (final product in products) product.id: product,
     };
-    final lines = <_OrderLine>[];
+    final lines = <CheckoutLine>[];
     for (final entry in _selectedQuantities.entries) {
       final product = productById[entry.key];
       if (product == null || entry.value <= 0) continue;
-      lines.add(_OrderLine(product: product, quantity: entry.value));
+      lines.add(CheckoutLine(product: product, quantity: entry.value));
     }
     return lines;
   }
@@ -70,123 +70,46 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     });
   }
 
-  Future<void> _confirmOrder(
-    BuildContext context,
-    List<Product> products,
-  ) async {
-    if (_isSubmittingOrder) return;
-
-    final lines = _orderLines(products);
+  Future<void> _openCheckout(List<Product> products) async {
+    if (_isNavigatingToCheckout) return;
+    final lines = _checkoutLines(products);
     if (lines.isEmpty) return;
 
-    final total = lines.fold<double>(
-      0,
-      (sum, line) => sum + line.product.price * line.quantity,
-    );
-
-    final isConfirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Confirmar pedido'),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final line in lines)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${line.quantity} x ${line.product.name}',
-                            ),
-                          ),
-                          Text(
-                            CurrencyFormatter.formatGuarani(
-                              line.product.price * line.quantity,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  const Divider(),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      'Total: ${CurrencyFormatter.formatGuarani(total)}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              key: const ValueKey('confirm_order_button'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Confirmar'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (!mounted || isConfirmed != true) return;
-
-    await _createOrder(lines);
-  }
-
-  Future<void> _createOrder(List<_OrderLine> lines) async {
     setState(() {
-      _isSubmittingOrder = true;
+      _isNavigatingToCheckout = true;
     });
 
     try {
-      await ref
-          .read(ordersRepositoryProvider)
-          .createOrder(
-            merchantId: widget.commerce.id,
-            items: <OrderItemInput>[
-              for (final line in lines)
-                OrderItemInput(
-                  productId: line.product.id,
-                  quantity: line.quantity,
-                ),
-            ],
-          );
-      if (!mounted) return;
+      final result = await Navigator.of(context).push<OrderCreationResult>(
+        MaterialPageRoute<OrderCreationResult>(
+          builder: (_) => CheckoutPage(commerce: widget.commerce, lines: lines),
+        ),
+      );
+      if (!mounted || result == null) return;
 
       setState(() {
         _selectedQuantities.clear();
       });
+
+      ref.invalidate(ordersHistoryViewModelProvider);
+
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Pedido enviado.')));
-    } catch (error) {
-      if (!mounted) return;
+      ).showSnackBar(const SnackBar(content: Text('Pedido confirmado.')));
 
-      final errorMessage = error is OrderCreationException
-          ? error.message
-          : 'No se pudo enviar el pedido. Intenta nuevamente.';
-      await showGenericErrorDialog(
-        context,
-        title: 'Error',
-        details: errorMessage,
+      final orderId = result.orderId?.trim();
+      if (orderId == null || orderId.isEmpty) return;
+
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => OrderTrackingPage(orderId: orderId),
+        ),
       );
     } finally {
       if (mounted) {
         setState(() {
-          _isSubmittingOrder = false;
+          _isNavigatingToCheckout = false;
         });
       }
     }
@@ -259,17 +182,17 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                       ),
                       FilledButton(
                         key: const ValueKey('place_order_button'),
-                        onPressed: _isSubmittingOrder
+                        onPressed: _isNavigatingToCheckout
                             ? null
-                            : () => _confirmOrder(context, products),
-                        child: _isSubmittingOrder
+                            : () => _openCheckout(products),
+                        child: _isNavigatingToCheckout
                             ? const SizedBox.square(
                                 dimension: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Text('Hacer pedido'),
+                            : const Text('Ir al checkout'),
                       ),
                     ],
                   ),
@@ -412,11 +335,4 @@ class _CommercePageState extends ConsumerState<CommercePage> {
       },
     );
   }
-}
-
-class _OrderLine {
-  const _OrderLine({required this.product, required this.quantity});
-
-  final Product product;
-  final int quantity;
 }

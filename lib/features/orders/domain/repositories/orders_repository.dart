@@ -3,7 +3,7 @@ import '../entities/order_detail.dart';
 import '../entities/order_summary.dart';
 
 abstract class OrdersRepository {
-  Future<void> createOrder({
+  Future<OrderCreationResult> createOrder({
     required String merchantId,
     required List<OrderItemInput> items,
     String? address,
@@ -13,6 +13,13 @@ abstract class OrdersRepository {
   Future<List<OrderSummary>> listOrders({int limit = 20});
 
   Future<OrderDetail> getOrderDetail({required String orderId});
+}
+
+class OrderCreationResult {
+  const OrderCreationResult({this.orderId, this.status});
+
+  final String? orderId;
+  final String? status;
 }
 
 class OrderCreationException implements Exception {
