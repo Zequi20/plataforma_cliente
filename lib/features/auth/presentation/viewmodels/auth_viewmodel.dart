@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
 
 import '../../../../core/network/dio_provider.dart';
+import '../../../../core/network/problem_details.dart';
 import '../../data/repositories/api_auth_repository.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -100,71 +101,37 @@ class AuthViewModel extends Notifier<AuthState> {
 
   String _resolveLoginError(Object error) {
     if (error is DioException) {
-      final statusCode = error.response?.statusCode;
-      final statusMessage = error.response?.statusMessage?.trim();
-      final apiMessage = _extractApiMessage(error.response?.data);
-      final dioMessage = error.message?.trim();
-
-      final details = <String>[
-        if (statusMessage != null && statusMessage.isNotEmpty) statusMessage,
-        if (apiMessage != null && apiMessage.isNotEmpty) apiMessage,
-        if (statusCode == null && dioMessage != null && dioMessage.isNotEmpty)
-          dioMessage,
-      ];
-
+      final problem = error.problemDetails;
+      final statusCode = resolveErrorStatusCode(error, details: problem);
+      final problemMessage = problem?.message(
+        preferViolation: statusCode == 400,
+      );
       if (statusCode == null) {
-        if (details.isEmpty) {
-          return 'No se pudo conectar con el servidor.';
-        }
-        return 'Error de red: ${details.join(' - ')}';
+        return problemMessage ?? 'No se pudo conectar con el servidor.';
       }
 
-      if (details.isEmpty) {
-        return 'HTTP $statusCode al iniciar sesión.';
+      if (problemMessage != null) {
+        return problemMessage;
       }
-      return 'HTTP $statusCode: ${details.join(' - ')}';
+
+      if (statusCode == 400) {
+        return 'Los datos de inicio de sesión no son válidos.';
+      }
+      if (statusCode == 401) {
+        return 'Usuario o contraseña inválidos.';
+      }
+      if (statusCode == 403) {
+        return 'No tienes permisos para iniciar sesión.';
+      }
+      if (statusCode == 429) {
+        return 'Demasiados intentos. Intenta más tarde.';
+      }
+      if (statusCode >= 500) {
+        return 'El servidor de autenticación no responde correctamente.';
+      }
+
+      return 'No se pudo iniciar sesión. Intenta nuevamente.';
     }
     return 'No se pudo iniciar sesión. Intenta nuevamente.';
-  }
-
-  String? _extractApiMessage(Object? data) {
-    if (data is String) {
-      final text = data.trim();
-      return text.isEmpty ? null : text;
-    }
-    if (data is Map) {
-      final normalized = data.map(
-        (key, value) => MapEntry(key.toString(), value),
-      );
-      final candidates = <Object?>[
-        normalized['message'],
-        normalized['error'],
-        normalized['detail'],
-      ];
-      for (final candidate in candidates) {
-        final text = _toReadableText(candidate);
-        if (text != null) return text;
-      }
-    }
-    return null;
-  }
-
-  String? _toReadableText(Object? value) {
-    if (value == null) return null;
-    if (value is String) {
-      final text = value.trim();
-      return text.isEmpty ? null : text;
-    }
-    if (value is List) {
-      final parts = value
-          .map(_toReadableText)
-          .whereType<String>()
-          .where((part) => part.isNotEmpty)
-          .toList();
-      if (parts.isEmpty) return null;
-      return parts.join(', ');
-    }
-    final text = value.toString().trim();
-    return text.isEmpty ? null : text;
   }
 }

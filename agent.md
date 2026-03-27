@@ -208,7 +208,7 @@ Reglas:
 
 ---
 
-## Manejo de errores (RFC7807)
+## Manejo de errores (RFC9457)
 Los servicios responden `application/problem+json` con estructura:
 - `type`, `title`, `status`, `detail`, `instance`
 - Validaciones: `violations: [{ path, message, code }]`

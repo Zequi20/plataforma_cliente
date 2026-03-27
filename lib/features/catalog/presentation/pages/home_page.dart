@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../orders/presentation/pages/order_history_page.dart';
 import '../../domain/entities/commerce.dart';
+import '../../domain/repositories/catalog_repository.dart';
 import '../viewmodels/catalog_viewmodel.dart';
 import 'commerce_page.dart';
 
@@ -132,8 +133,12 @@ class _CatalogBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return catalogState.when(
       loading: () => const _LoadingList(),
-      error: (_, _) =>
-          const _MessageList(message: 'Ocurrió un error al cargar comercios.'),
+      error: (error, _) => _MessageList(
+        message: _resolveCatalogErrorMessage(
+          error,
+          fallbackMessage: 'Ocurrió un error al cargar comercios.',
+        ),
+      ),
       data: (commerces) {
         if (commerces.isEmpty) {
           return const _MessageList(message: 'No hay comercios disponibles.');
@@ -142,6 +147,17 @@ class _CatalogBody extends StatelessWidget {
       },
     );
   }
+}
+
+String _resolveCatalogErrorMessage(
+  Object error, {
+  required String fallbackMessage,
+}) {
+  if (error is CatalogException) {
+    final message = error.message.trim();
+    if (message.isNotEmpty) return message;
+  }
+  return fallbackMessage;
 }
 
 class _LoadingList extends StatelessWidget {

@@ -6,3 +6,9 @@ abstract class CatalogRepository {
 
   Future<List<Product>> listProducts({required String commerceId});
 }
+
+class CatalogException implements Exception {
+  const CatalogException(this.message);
+
+  final String message;
+}

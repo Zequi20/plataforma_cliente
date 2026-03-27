@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 
 import '../../../../core/config/app_env.dart';
+import '../../../../core/network/problem_details.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/auth_session.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -67,7 +68,12 @@ class ApiAuthRepository implements AuthRepository {
       return await _dio.post<Object?>(
         loginUrl,
         data: payload,
-        options: Options(headers: const {'Content-Type': 'application/json'}),
+        options: Options(
+          headers: const {
+            'Accept': apiAcceptHeader,
+            'Content-Type': apiJsonMediaType,
+          },
+        ),
       );
     } on DioException catch (error) {
       debugPrint(
@@ -96,7 +102,12 @@ class ApiAuthRepository implements AuthRepository {
       await _dio.post<Object?>(
         '$baseUrl/auth/logout',
         data: {'refreshToken': refreshToken},
-        options: Options(headers: const {'Content-Type': 'application/json'}),
+        options: Options(
+          headers: const {
+            'Accept': apiAcceptHeader,
+            'Content-Type': apiJsonMediaType,
+          },
+        ),
       );
     } on DioException {
       // Local logout should still succeed even if server call fails.

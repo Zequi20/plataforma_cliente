@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/order_summary.dart';
+import '../../domain/repositories/orders_repository.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
 import '../widgets/order_status_chip.dart';
 import 'order_tracking_page.dart';
@@ -22,9 +23,9 @@ class OrderHistoryPage extends ConsumerWidget {
               ref.read(ordersHistoryViewModelProvider.notifier).refresh(),
           child: ordersState.when(
             loading: _buildLoadingList,
-            error: (_, _) => _buildMessageList(
+            error: (error, _) => _buildMessageList(
               context,
-              'No se pudo cargar el historial de pedidos.',
+              _resolveOrderHistoryErrorMessage(error),
             ),
             data: (orders) {
               if (orders.isEmpty) {
@@ -61,6 +62,14 @@ class OrderHistoryPage extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  String _resolveOrderHistoryErrorMessage(Object error) {
+    if (error is OrderHistoryException) {
+      final message = error.message.trim();
+      if (message.isNotEmpty) return message;
+    }
+    return 'No se pudo cargar el historial de pedidos.';
   }
 
   Widget _buildLoadingList() {

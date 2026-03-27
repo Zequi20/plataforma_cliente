@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 
 import '../../../../core/config/app_env.dart';
+import '../../../../core/network/problem_details.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_item_input.dart';
 import '../../domain/entities/order_summary.dart';
@@ -48,8 +49,8 @@ class ApiOrdersRepository implements OrdersRepository {
         data: payload,
         options: Options(
           headers: <String, String>{
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
+            'Accept': apiAcceptHeader,
+            'Content-Type': apiJsonMediaType,
             'Idempotency-Key': _idempotencyKey(),
           },
         ),
@@ -66,7 +67,7 @@ class ApiOrdersRepository implements OrdersRepository {
       final response = await _dio.get<Object?>(
         '$baseUrl/orders',
         queryParameters: <String, Object>{'limit': limit},
-        options: Options(headers: const {'Accept': 'application/json'}),
+        options: Options(headers: const {'Accept': apiAcceptHeader}),
       );
 
       final items = _extractItems(response.data);
@@ -84,7 +85,7 @@ class ApiOrdersRepository implements OrdersRepository {
     try {
       final response = await _dio.get<Object?>(
         '$baseUrl/orders/$orderId',
-        options: Options(headers: const {'Accept': 'application/json'}),
+        options: Options(headers: const {'Accept': apiAcceptHeader}),
       );
 
       final orderJson = _extractObject(response.data);
@@ -268,13 +269,13 @@ class ApiOrdersRepository implements OrdersRepository {
   }
 
   String _resolveCreateOrderError(DioException error) {
-    final data = _asMap(error.response?.data);
-    final detail = data?['detail']?.toString().trim();
-    if (detail != null && detail.isNotEmpty) {
-      return detail;
+    final problem = error.problemDetails;
+    final statusCode = resolveErrorStatusCode(error, details: problem);
+    final problemMessage = problem?.message(preferViolation: statusCode == 400);
+    if (problemMessage != null) {
+      return problemMessage;
     }
 
-    final statusCode = error.response?.statusCode;
     if (statusCode == null) {
       return 'No se pudo conectar con el servidor de pedidos.';
     }
@@ -294,21 +295,27 @@ class ApiOrdersRepository implements OrdersRepository {
   }
 
   String _resolveOrderHistoryError(DioException error) {
-    final data = _asMap(error.response?.data);
-    final detail = data?['detail']?.toString().trim();
-    if (detail != null && detail.isNotEmpty) {
-      return detail;
+    final problem = error.problemDetails;
+    final statusCode = resolveErrorStatusCode(error, details: problem);
+    final problemMessage = problem?.message(preferViolation: statusCode == 400);
+    if (problemMessage != null) {
+      return problemMessage;
     }
 
-    final statusCode = error.response?.statusCode;
     if (statusCode == null) {
       return 'No se pudo conectar con el servidor de pedidos.';
+    }
+    if (statusCode == 400) {
+      return 'La solicitud para consultar pedidos no es valida.';
     }
     if (statusCode == 401 || statusCode == 403) {
       return 'No tienes permisos para ver pedidos.';
     }
     if (statusCode == 404) {
       return 'No se encontro el pedido solicitado.';
+    }
+    if (statusCode == 429) {
+      return 'Demasiadas solicitudes. Intenta mas tarde.';
     }
     if (statusCode >= 500) {
       return 'El servidor de pedidos no responde correctamente.';

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/order_detail.dart';
+import '../../domain/repositories/orders_repository.dart';
 import '../utils/order_status_presenter.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
 import '../widgets/order_status_chip.dart';
@@ -26,7 +27,8 @@ class OrderTrackingPage extends ConsumerWidget {
           },
           child: detailState.when(
             loading: _buildLoadingState,
-            error: (_, _) => _ErrorState(
+            error: (error, _) => _ErrorState(
+              message: _resolveTrackingErrorMessage(error),
               onRetry: () {
                 ref.invalidate(orderDetailProvider(orderId));
               },
@@ -36,6 +38,14 @@ class OrderTrackingPage extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  String _resolveTrackingErrorMessage(Object error) {
+    if (error is OrderHistoryException) {
+      final message = error.message.trim();
+      if (message.isNotEmpty) return message;
+    }
+    return 'No se pudo cargar el estado del pedido.';
   }
 
   Widget _buildLoadingState() {
@@ -50,8 +60,9 @@ class OrderTrackingPage extends ConsumerWidget {
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.onRetry});
+  const _ErrorState({required this.message, required this.onRetry});
 
+  final String message;
   final VoidCallback onRetry;
 
   @override
@@ -65,10 +76,7 @@ class _ErrorState extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
               children: [
-                const Text(
-                  'No se pudo cargar el estado del pedido.',
-                  textAlign: TextAlign.center,
-                ),
+                Text(message, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 FilledButton(
                   key: const ValueKey('tracking_retry_button'),

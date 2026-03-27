@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
+import '../../domain/repositories/catalog_repository.dart';
 import '../../../orders/domain/repositories/orders_repository.dart';
 import '../../../orders/presentation/pages/checkout_page.dart';
 import '../../../orders/presentation/pages/order_tracking_page.dart';
@@ -121,6 +122,14 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     return '$count $productWord $selectedWord';
   }
 
+  String _resolveCatalogErrorMessage(Object error, String fallbackMessage) {
+    if (error is CatalogException) {
+      final message = error.message.trim();
+      if (message.isNotEmpty) return message;
+    }
+    return fallbackMessage;
+  }
+
   @override
   Widget build(BuildContext context) {
     final productsState = ref.watch(
@@ -209,8 +218,13 @@ class _CommercePageState extends ConsumerState<CommercePage> {
   }) {
     return productsState.when(
       loading: () => _buildLoadingList(),
-      error: (_, _) =>
-          _buildMessageList(context, 'Ocurrió un error al cargar productos.'),
+      error: (error, _) => _buildMessageList(
+        context,
+        _resolveCatalogErrorMessage(
+          error,
+          'Ocurrió un error al cargar productos.',
+        ),
+      ),
       data: (products) =>
           _buildProductList(context, commerce: commerce, products: products),
     );

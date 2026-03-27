@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/config/app_env.dart';
+import '../../../../core/network/problem_details.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/repositories/catalog_repository.dart';
@@ -18,32 +19,40 @@ class ApiCatalogRepository implements CatalogRepository {
 
   @override
   Future<List<Commerce>> listCommerces() async {
-    final response = await _dio.get<Object?>(
-      '$authBaseUrl/merchants',
-      queryParameters: const {'limit': 20},
-      options: Options(headers: const {'Accept': 'application/json'}),
-    );
+    try {
+      final response = await _dio.get<Object?>(
+        '$authBaseUrl/merchants',
+        queryParameters: const {'limit': 20},
+        options: Options(headers: const {'Accept': apiAcceptHeader}),
+      );
 
-    final items = _extractItems(response.data);
-    return items
-        .map(_mapCommerce)
-        .whereType<Commerce>()
-        .toList(growable: false);
+      final items = _extractItems(response.data);
+      return items
+          .map(_mapCommerce)
+          .whereType<Commerce>()
+          .toList(growable: false);
+    } on DioException catch (error) {
+      throw CatalogException(_resolveCatalogError(error));
+    }
   }
 
   @override
   Future<List<Product>> listProducts({required String commerceId}) async {
-    final response = await _dio.get<Object?>(
-      '$productsBaseUrl/products',
-      queryParameters: {'merchantId': commerceId, 'limit': 50},
-      options: Options(headers: const {'Accept': 'application/json'}),
-    );
+    try {
+      final response = await _dio.get<Object?>(
+        '$productsBaseUrl/products',
+        queryParameters: {'merchantId': commerceId, 'limit': 50},
+        options: Options(headers: const {'Accept': apiAcceptHeader}),
+      );
 
-    final items = _extractItems(response.data);
-    return items
-        .map((item) => _mapProduct(item, fallbackCommerceId: commerceId))
-        .whereType<Product>()
-        .toList(growable: false);
+      final items = _extractItems(response.data);
+      return items
+          .map((item) => _mapProduct(item, fallbackCommerceId: commerceId))
+          .whereType<Product>()
+          .toList(growable: false);
+    } on DioException catch (error) {
+      throw CatalogException(_resolveCatalogError(error));
+    }
   }
 
   Commerce? _mapCommerce(Object? value) {
@@ -173,5 +182,34 @@ class ApiCatalogRepository implements CatalogRepository {
       }
     }
     return null;
+  }
+
+  String _resolveCatalogError(DioException error) {
+    final problem = error.problemDetails;
+    final statusCode = resolveErrorStatusCode(error, details: problem);
+    final problemMessage = problem?.message(preferViolation: statusCode == 400);
+    if (problemMessage != null) {
+      return problemMessage;
+    }
+
+    if (statusCode == null) {
+      return 'No se pudo conectar con el servidor de catalogo.';
+    }
+    if (statusCode == 400) {
+      return 'La solicitud para consultar el catalogo no es valida.';
+    }
+    if (statusCode == 401 || statusCode == 403) {
+      return 'No tienes permisos para consultar el catalogo.';
+    }
+    if (statusCode == 404) {
+      return 'No se encontraron recursos en el catalogo.';
+    }
+    if (statusCode == 429) {
+      return 'Demasiadas solicitudes. Intenta mas tarde.';
+    }
+    if (statusCode >= 500) {
+      return 'El servidor de catalogo no responde correctamente.';
+    }
+    return 'No se pudo consultar el catalogo.';
   }
 }
