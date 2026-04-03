@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/ui/app_tokens.dart';
+import '../../../../core/widgets/app_gradient_surface.dart';
+import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -17,91 +20,82 @@ class OrderHistoryPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pedidos')),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: <Color>[Color(0xFFFAFBFF), Color(0xFFF3F5FB)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: () =>
-                ref.read(ordersHistoryViewModelProvider.notifier).refresh(),
-            child: ordersState.when(
-              loading: _buildLoadingList,
-              error: (error, _) => _buildMessageList(
-                context,
-                _resolveOrderHistoryErrorMessage(error),
-              ),
-              data: (orders) {
-                if (orders.isEmpty) {
-                  return _buildMessageList(context, 'Aún no hay pedidos.');
-                }
+      body: AppGradientSurface(
+        child: RefreshIndicator(
+          onRefresh: () =>
+              ref.read(ordersHistoryViewModelProvider.notifier).refresh(),
+          child: ordersState.when(
+            loading: _buildLoadingList,
+            error: (error, _) => _buildMessageList(
+              context,
+              _resolveOrderHistoryErrorMessage(error),
+            ),
+            data: (orders) {
+              if (orders.isEmpty) {
+                return _buildMessageList(context, 'Aún no hay pedidos.');
+              }
 
-                return ListView.separated(
-                  key: const ValueKey('orders_history_list'),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  itemCount: orders.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final order = orders[index];
-                    return Card(
-                      child: InkWell(
-                        key: ValueKey('order_history_item_${order.id}'),
-                        borderRadius: BorderRadius.circular(24),
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  OrderTrackingPage(orderId: order.id),
-                            ),
-                          );
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFFEAE8),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Icon(
-                                  Icons.receipt_long_outlined,
-                                  color: Color(0xFFFF3B30),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _summaryTitle(order),
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(_summarySubtitle(order)),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              OrderStatusChip(status: order.status),
-                            ],
+              return ListView.separated(
+                key: const ValueKey('orders_history_list'),
+                padding: AppInsets.listPage,
+                itemCount: orders.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final order = orders[index];
+                  return Card(
+                    child: InkWell(
+                      key: ValueKey('order_history_item_${order.id}'),
+                      borderRadius: BorderRadius.circular(24),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                OrderTrackingPage(orderId: order.id),
                           ),
+                        );
+                      },
+                      child: Padding(
+                        padding: AppInsets.cardCompact,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFEAE8),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(
+                                Icons.receipt_long_outlined,
+                                color: Color(0xFFFF3B30),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _summaryTitle(order),
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(_summarySubtitle(order)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OrderStatusChip(status: order.status),
+                          ],
                         ),
                       ),
-                    );
-                  },
-                );
-              },
-            ),
+                    ),
+                  );
+                },
+              );
+            },
           ),
         ),
       ),
@@ -117,24 +111,16 @@ class OrderHistoryPage extends ConsumerWidget {
   }
 
   Widget _buildLoadingList() {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: const [
-        SizedBox(height: 96),
-        Center(child: CircularProgressIndicator()),
-      ],
+    return const AppScrollableState(
+      topSpacing: 96,
+      child: CircularProgressIndicator(),
     );
   }
 
   Widget _buildMessageList(BuildContext context, String message) {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        const SizedBox(height: 96),
-        Center(
-          child: Text(message, style: Theme.of(context).textTheme.bodyLarge),
-        ),
-      ],
+    return AppScrollableState(
+      topSpacing: 96,
+      child: Text(message, style: Theme.of(context).textTheme.bodyLarge),
     );
   }
 

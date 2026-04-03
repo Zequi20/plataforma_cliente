@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/ui/app_tokens.dart';
+import '../../../../core/widgets/app_bottom_action_bar.dart';
+import '../../../../core/widgets/app_gradient_surface.dart';
+import '../../../../core/widgets/app_pill.dart';
+import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
@@ -156,90 +161,55 @@ class _CommercePageState extends ConsumerState<CommercePage> {
 
     return Scaffold(
       appBar: AppBar(title: Text(commerce.name)),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: <Color>[Color(0xFFFAFBFF), Color(0xFFF3F5FB)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: () => ref
-                .read(commerceProductsViewModelProvider(commerce.id).notifier)
-                .refresh(),
-            child: _buildMaterialBody(
-              context,
-              productsState,
-              commerce: commerce,
-            ),
-          ),
+      body: AppGradientSurface(
+        child: RefreshIndicator(
+          onRefresh: () => ref
+              .read(commerceProductsViewModelProvider(commerce.id).notifier)
+              .refresh(),
+          child: _buildMaterialBody(context, productsState, commerce: commerce),
         ),
       ),
       bottomNavigationBar: products == null || selectedUnits == 0
           ? null
-          : SafeArea(
-              top: false,
-              minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xFF10131A),
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x2910131A),
-                      blurRadius: 24,
-                      offset: Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _selectedProductsLabel(selectedUnits),
-                              style: Theme.of(context).textTheme.titleSmall
-                                  ?.copyWith(color: Colors.white),
-                            ),
-                            Text(
-                              'Total: ${CurrencyFormatter.formatGuarani(selectedTotal)}',
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(color: const Color(0xFFE4E8F2)),
-                            ),
-                          ],
-                        ),
-                      ),
-                      FilledButton(
-                        key: const ValueKey('place_order_button'),
-                        onPressed: _isNavigatingToCheckout
-                            ? null
-                            : () => _openCheckout(products),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFFF3B30),
-                          foregroundColor: Colors.white,
-                        ),
-                        child: _isNavigatingToCheckout
-                            ? const SizedBox.square(
-                                dimension: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.white,
-                                  ),
-                                ),
-                              )
-                            : const Text('Ir al checkout'),
-                      ),
-                    ],
+          : AppBottomActionBar(
+              leading: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _selectedProductsLabel(selectedUnits),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleSmall?.copyWith(color: Colors.white),
                   ),
+                  Text(
+                    'Total: ${CurrencyFormatter.formatGuarani(selectedTotal)}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.bottomBarSecondaryText,
+                    ),
+                  ),
+                ],
+              ),
+              trailing: FilledButton(
+                key: const ValueKey('place_order_button'),
+                onPressed: _isNavigatingToCheckout
+                    ? null
+                    : () => _openCheckout(products),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white,
                 ),
+                child: _isNavigatingToCheckout
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                        ),
+                      )
+                    : const Text('Ir al checkout'),
               ),
             ),
     );
@@ -265,29 +235,17 @@ class _CommercePageState extends ConsumerState<CommercePage> {
   }
 
   Widget _buildLoadingList() {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: const [
-        SizedBox(height: 120),
-        Center(child: CircularProgressIndicator()),
-      ],
-    );
+    return const AppScrollableState(child: CircularProgressIndicator());
   }
 
   Widget _buildMessageList(BuildContext context, String message) {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        const SizedBox(height: 120),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Text(
-            message,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-        ),
-      ],
+    return AppScrollableState(
+      horizontalPadding: AppInsets.messageHorizontal,
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
     );
   }
 
@@ -299,29 +257,29 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     final theme = Theme.of(context);
     return ListView.separated(
       key: const ValueKey('commerce_product_list'),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: AppInsets.listPage,
       itemCount: products.length + 1,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
       itemBuilder: (context, index) {
         if (index == 0) {
           return Card(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: AppInsets.card,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(commerce.name, style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(commerce.category, style: theme.textTheme.bodyMedium),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.lg),
                   Row(
                     children: [
-                      _StatPill(
+                      AppIconLabelPill(
                         icon: Icons.schedule_rounded,
                         label: '~${commerce.deliveryMinutes} min',
                       ),
-                      const SizedBox(width: 8),
-                      _StatPill(
+                      const SizedBox(width: AppSpacing.md),
+                      AppIconLabelPill(
                         icon: Icons.star_rounded,
                         label: commerce.rating.toStringAsFixed(1),
                       ),
@@ -338,7 +296,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
         return Card(
           color: quantity > 0 ? const Color(0xFFFFF1EF) : Colors.white,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: AppInsets.cardCompact,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -350,29 +308,21 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                         style: theme.textTheme.titleMedium,
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F4FA),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
+                    AppPill(
                       child: Text(
                         CurrencyFormatter.formatGuarani(product.price),
                         style: theme.textTheme.titleSmall?.copyWith(
-                          color: const Color(0xFF10131A),
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ),
                   ],
                 ),
                 if (product.description.isNotEmpty) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(product.description, style: theme.textTheme.bodyMedium),
                 ],
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpacing.xl),
                 Row(
                   children: [
                     const Spacer(),
@@ -383,14 +333,11 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                         child: const Text('Agregar'),
                       )
                     else
-                      Container(
+                      AppPill(
+                        color: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFF3B30),
-                          borderRadius: BorderRadius.circular(999),
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -440,41 +387,6 @@ class _CommercePageState extends ConsumerState<CommercePage> {
           ),
         );
       },
-    );
-  }
-}
-
-class _StatPill extends StatelessWidget {
-  const _StatPill({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F4FA),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: const Color(0xFF5B6B84)),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF5B6B84),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

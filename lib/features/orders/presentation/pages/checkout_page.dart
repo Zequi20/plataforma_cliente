@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/ui/app_tokens.dart';
+import '../../../../core/widgets/app_bottom_action_bar.dart';
+import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/generic_error_dialog.dart';
 import '../../../catalog/domain/entities/commerce.dart';
@@ -107,146 +110,111 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: <Color>[Color(0xFFFAFBFF), Color(0xFFF3F5FB)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: [
-                _CommerceCard(commerce: widget.commerce),
-                const SizedBox(height: 12),
-                _CheckoutItemsCard(lines: widget.lines),
-                const SizedBox(height: 12),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFEAE8),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(
-                                Icons.location_on_outlined,
-                                color: Color(0xFFFF3B30),
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              'Entrega',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          key: const ValueKey('checkout_address'),
-                          controller: _addressController,
-                          decoration: const InputDecoration(
-                            labelText: 'Dirección',
-                            hintText: 'Ej: Av. Santa Teresa 2450',
-                          ),
-                          validator: _validateAddress,
-                          enabled: !_isSubmitting,
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          key: const ValueKey('checkout_notes'),
-                          controller: _notesController,
-                          minLines: 2,
-                          maxLines: 3,
-                          decoration: const InputDecoration(
-                            labelText: 'Notas (opcional)',
-                            hintText: 'Ej: tocar timbre, dejar en portería',
-                          ),
-                          enabled: !_isSubmitting,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-            ),
-          ),
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: const Color(0xFF10131A),
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x2910131A),
-                blurRadius: 24,
-                offset: Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            child: Row(
-              children: [
-                Expanded(
+      body: AppGradientSurface(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: AppInsets.listPage,
+            children: [
+              _CommerceCard(commerce: widget.commerce),
+              const SizedBox(height: 12),
+              _CheckoutItemsCard(lines: widget.lines),
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: AppInsets.card,
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Total',
-                        style: Theme.of(
-                          context,
-                        ).textTheme.titleSmall?.copyWith(color: Colors.white),
+                      Row(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFEAE8),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.location_on_outlined,
+                              color: Color(0xFFFF3B30),
+                              size: 18,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Entrega',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ],
                       ),
-                      Text(
-                        CurrencyFormatter.formatGuarani(_total),
-                        style: Theme.of(
-                          context,
-                        ).textTheme.titleMedium?.copyWith(color: Colors.white),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const ValueKey('checkout_address'),
+                        controller: _addressController,
+                        decoration: const InputDecoration(
+                          labelText: 'Dirección',
+                          hintText: 'Ej: Av. Santa Teresa 2450',
+                        ),
+                        validator: _validateAddress,
+                        enabled: !_isSubmitting,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const ValueKey('checkout_notes'),
+                        controller: _notesController,
+                        minLines: 2,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Notas (opcional)',
+                          hintText: 'Ej: tocar timbre, dejar en portería',
+                        ),
+                        enabled: !_isSubmitting,
                       ),
                     ],
                   ),
                 ),
-                FilledButton(
-                  key: const ValueKey('checkout_confirm_button'),
-                  onPressed: _isSubmitting ? null : _submit,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFFF3B30),
-                    foregroundColor: Colors.white,
-                  ),
-                  child: _isSubmitting
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
-                          ),
-                        )
-                      : const Text('Confirmar pedido'),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 12),
+            ],
           ),
+        ),
+      ),
+      bottomNavigationBar: AppBottomActionBar(
+        leading: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Total',
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(color: Colors.white),
+            ),
+            Text(
+              CurrencyFormatter.formatGuarani(_total),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: Colors.white),
+            ),
+          ],
+        ),
+        trailing: FilledButton(
+          key: const ValueKey('checkout_confirm_button'),
+          onPressed: _isSubmitting ? null : _submit,
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            foregroundColor: Colors.white,
+          ),
+          child: _isSubmitting
+              ? const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+              : const Text('Confirmar pedido'),
         ),
       ),
     );
@@ -262,7 +230,7 @@ class _CommerceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: AppInsets.card,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -320,7 +288,7 @@ class _CheckoutItemsCard extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: AppInsets.card,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

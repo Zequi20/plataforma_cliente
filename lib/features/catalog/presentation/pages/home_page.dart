@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/ui/app_tokens.dart';
+import '../../../../core/widgets/app_gradient_surface.dart';
+import '../../../../core/widgets/app_pill.dart';
+import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../orders/presentation/pages/order_history_page.dart';
 import '../../domain/entities/commerce.dart';
@@ -54,26 +58,17 @@ class _HomeScaffold extends StatelessWidget {
         onLogout: onLogout,
         onOpenOrderHistory: onOpenOrderHistory,
       ),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: <Color>[Color(0xFFFAFBFF), Color(0xFFF3F5FB)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _WelcomeBlock(email: userEmail),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: onRefresh,
-                  child: _CatalogBody(catalogState: catalogState),
-                ),
+      body: AppGradientSurface(
+        child: Column(
+          children: [
+            _WelcomeBlock(email: userEmail),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: onRefresh,
+                child: _CatalogBody(catalogState: catalogState),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -153,11 +148,8 @@ class _WelcomeBlock extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
-                Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFEAE8),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
+                AppPill(
+                  color: const Color(0xFFFFEAE8),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 5,
@@ -293,13 +285,7 @@ class _LoadingList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: const [
-        SizedBox(height: 120),
-        Center(child: CircularProgressIndicator()),
-      ],
-    );
+    return const AppScrollableState(child: CircularProgressIndicator());
   }
 }
 
@@ -310,19 +296,13 @@ class _MessageList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        const SizedBox(height: 120),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Text(
-            message,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-        ),
-      ],
+    return AppScrollableState(
+      horizontalPadding: AppInsets.messageHorizontal,
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
     );
   }
 }
@@ -399,14 +379,18 @@ class _CommerceListItem extends StatelessWidget {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        _InfoPill(
+                        AppIconLabelPill(
                           icon: Icons.schedule_rounded,
                           label: '${commerce.deliveryMinutes} min',
+                          padding: AppInsets.pillCompact,
+                          gap: AppSpacing.xs,
                         ),
                         const SizedBox(width: 6),
-                        _InfoPill(
+                        AppIconLabelPill(
                           icon: Icons.star_rounded,
                           label: commerce.rating.toStringAsFixed(1),
+                          padding: AppInsets.pillCompact,
+                          gap: AppSpacing.xs,
                         ),
                       ],
                     ),
@@ -416,41 +400,6 @@ class _CommerceListItem extends StatelessWidget {
               const Icon(Icons.chevron_right_rounded),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoPill extends StatelessWidget {
-  const _InfoPill({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F4FA),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: const Color(0xFF5B6B84)),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF5B6B84),
-              ),
-            ),
-          ],
         ),
       ),
     );

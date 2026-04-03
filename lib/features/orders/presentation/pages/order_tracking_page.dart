@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/ui/app_tokens.dart';
+import '../../../../core/widgets/app_gradient_surface.dart';
+import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -19,30 +22,21 @@ class OrderTrackingPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text('Pedido #$orderId')),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: <Color>[Color(0xFFFAFBFF), Color(0xFFF3F5FB)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: () async {
-              ref.invalidate(orderDetailProvider(orderId));
-              await ref.read(orderDetailProvider(orderId).future);
-            },
-            child: detailState.when(
-              loading: _buildLoadingState,
-              error: (error, _) => _ErrorState(
-                message: _resolveTrackingErrorMessage(error),
-                onRetry: () {
-                  ref.invalidate(orderDetailProvider(orderId));
-                },
-              ),
-              data: (order) => _OrderTrackingContent(order: order),
+      body: AppGradientSurface(
+        child: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(orderDetailProvider(orderId));
+            await ref.read(orderDetailProvider(orderId).future);
+          },
+          child: detailState.when(
+            loading: _buildLoadingState,
+            error: (error, _) => _ErrorState(
+              message: _resolveTrackingErrorMessage(error),
+              onRetry: () {
+                ref.invalidate(orderDetailProvider(orderId));
+              },
             ),
+            data: (order) => _OrderTrackingContent(order: order),
           ),
         ),
       ),
@@ -58,12 +52,9 @@ class OrderTrackingPage extends ConsumerWidget {
   }
 
   Widget _buildLoadingState() {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: const [
-        SizedBox(height: 140),
-        Center(child: CircularProgressIndicator()),
-      ],
+    return const AppScrollableState(
+      topSpacing: 140,
+      child: CircularProgressIndicator(),
     );
   }
 }
@@ -76,27 +67,20 @@ class _ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        const SizedBox(height: 140),
-        Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              children: [
-                Text(message, textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                FilledButton(
-                  key: const ValueKey('tracking_retry_button'),
-                  onPressed: onRetry,
-                  child: const Text('Reintentar'),
-                ),
-              ],
-            ),
+    return AppScrollableState(
+      topSpacing: 140,
+      horizontalPadding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        children: [
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          FilledButton(
+            key: const ValueKey('tracking_retry_button'),
+            onPressed: onRetry,
+            child: const Text('Reintentar'),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -112,12 +96,12 @@ class _OrderTrackingContent extends StatelessWidget {
 
     return ListView(
       key: const ValueKey('order_tracking_content'),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: AppInsets.listPage,
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: AppInsets.card,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -152,7 +136,7 @@ class _OrderTrackingContent extends StatelessWidget {
         const SizedBox(height: 12),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: AppInsets.card,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -175,7 +159,7 @@ class _OrderTrackingContent extends StatelessWidget {
         const SizedBox(height: 12),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: AppInsets.card,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
