@@ -107,66 +107,102 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _CommerceCard(commerce: widget.commerce),
-              const SizedBox(height: 16),
-              _CheckoutItemsCard(lines: widget.lines),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Entrega',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        key: const ValueKey('checkout_address'),
-                        controller: _addressController,
-                        decoration: const InputDecoration(
-                          labelText: 'Dirección',
-                          hintText: 'Ej: Av. Santa Teresa 2450',
-                          border: OutlineInputBorder(),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: <Color>[Color(0xFFFAFBFF), Color(0xFFF3F5FB)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: SafeArea(
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                _CommerceCard(commerce: widget.commerce),
+                const SizedBox(height: 12),
+                _CheckoutItemsCard(lines: widget.lines),
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFEAE8),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.location_on_outlined,
+                                color: Color(0xFFFF3B30),
+                                size: 18,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'Entrega',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ],
                         ),
-                        validator: _validateAddress,
-                        enabled: !_isSubmitting,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        key: const ValueKey('checkout_notes'),
-                        controller: _notesController,
-                        minLines: 2,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'Notas (opcional)',
-                          hintText: 'Ej: tocar timbre, dejar en portería',
-                          border: OutlineInputBorder(),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          key: const ValueKey('checkout_address'),
+                          controller: _addressController,
+                          decoration: const InputDecoration(
+                            labelText: 'Dirección',
+                            hintText: 'Ej: Av. Santa Teresa 2450',
+                          ),
+                          validator: _validateAddress,
+                          enabled: !_isSubmitting,
                         ),
-                        enabled: !_isSubmitting,
-                      ),
-                    ],
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          key: const ValueKey('checkout_notes'),
+                          controller: _notesController,
+                          minLines: 2,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            labelText: 'Notas (opcional)',
+                            hintText: 'Ej: tocar timbre, dejar en portería',
+                          ),
+                          enabled: !_isSubmitting,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 24),
-            ],
+                const SizedBox(height: 12),
+              ],
+            ),
           ),
         ),
       ),
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: Card(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFF10131A),
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x2910131A),
+                blurRadius: 24,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Row(
               children: [
                 Expanded(
@@ -176,11 +212,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     children: [
                       Text(
                         'Total',
-                        style: Theme.of(context).textTheme.titleSmall,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.titleSmall?.copyWith(color: Colors.white),
                       ),
                       Text(
                         CurrencyFormatter.formatGuarani(_total),
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.titleMedium?.copyWith(color: Colors.white),
                       ),
                     ],
                   ),
@@ -188,10 +228,19 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 FilledButton(
                   key: const ValueKey('checkout_confirm_button'),
                   onPressed: _isSubmitting ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF3B30),
+                    foregroundColor: Colors.white,
+                  ),
                   child: _isSubmitting
                       ? const SizedBox.square(
                           dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.white,
+                            ),
+                          ),
                         )
                       : const Text('Confirmar pedido'),
                 ),
@@ -217,7 +266,30 @@ class _CommerceCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(commerce.name, style: Theme.of(context).textTheme.titleMedium),
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFEAE8),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.storefront_rounded,
+                    size: 20,
+                    color: Color(0xFFFF3B30),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    commerce.name,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
             Text(
               '${commerce.category} • ~${commerce.deliveryMinutes} min',
@@ -239,6 +311,7 @@ class _CheckoutItemsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final subtotal = lines.fold<double>(
       0,
       (sum, line) => sum + (line.product.price * line.quantity),
@@ -251,7 +324,25 @@ class _CheckoutItemsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Tu pedido', style: Theme.of(context).textTheme.titleMedium),
+            Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF3FF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.receipt_long_outlined,
+                    color: Color(0xFF3C5DD8),
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text('Tu pedido', style: theme.textTheme.titleMedium),
+              ],
+            ),
             const SizedBox(height: 12),
             for (final line in lines)
               Padding(
@@ -261,7 +352,10 @@ class _CheckoutItemsCard extends StatelessWidget {
                     Expanded(
                       child: Text('${line.quantity} x ${line.product.name}'),
                     ),
-                    Text(CurrencyFormatter.formatGuarani(line.lineTotal)),
+                    Text(
+                      CurrencyFormatter.formatGuarani(line.lineTotal),
+                      style: theme.textTheme.titleSmall,
+                    ),
                   ],
                 ),
               ),

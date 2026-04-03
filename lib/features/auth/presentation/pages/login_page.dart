@@ -80,116 +80,240 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final authState = ref.watch(authViewModelProvider);
     final isSubmitting = authState.isSubmitting;
 
-    return _buildMaterial(context, isSubmitting: isSubmitting);
-  }
-
-  Widget _buildMaterial(BuildContext context, {required bool isSubmitting}) {
     return Scaffold(
       appBar: AppBar(title: const Text('Iniciar sesión')),
       body: SafeArea(
-        child: _buildCenteredBody(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: _buildMaterialForm(context, isSubmitting: isSubmitting),
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompact = constraints.maxHeight < 640;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 430),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (isCompact)
+                        const _CompactHero()
+                      else
+                        const _HeroBanner(),
+                      const SizedBox(height: 16),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'Bienvenido a Y4Pido',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.headlineSmall,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Entregas rápidas, seguimiento en vivo y checkout simple.',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                const SizedBox(height: 20),
+                                TextFormField(
+                                  key: const ValueKey('login_email'),
+                                  controller: _emailController,
+                                  keyboardType: TextInputType.emailAddress,
+                                  autofillHints: const [AutofillHints.email],
+                                  decoration: const InputDecoration(
+                                    labelText: 'Email',
+                                    hintText: 'tu@email.com',
+                                  ),
+                                  validator: _validateEmail,
+                                  enabled: !isSubmitting,
+                                ),
+                                const SizedBox(height: 12),
+                                TextFormField(
+                                  key: const ValueKey('login_password'),
+                                  controller: _passwordController,
+                                  obscureText: true,
+                                  autofillHints: const [AutofillHints.password],
+                                  decoration: const InputDecoration(
+                                    labelText: 'Contraseña',
+                                    hintText: '••••••••',
+                                  ),
+                                  validator: _validatePassword,
+                                  enabled: !isSubmitting,
+                                  onFieldSubmitted: (_) => _submit(),
+                                ),
+                                const SizedBox(height: 16),
+                                FilledButton(
+                                  key: const ValueKey('login_button'),
+                                  onPressed: isSubmitting ? null : _submit,
+                                  child: isSubmitting
+                                      ? const SizedBox(
+                                          height: 18,
+                                          width: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                                  Colors.white,
+                                                ),
+                                          ),
+                                        )
+                                      : const Text('Entrar'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
   }
+}
 
-  Widget _buildMaterialForm(
-    BuildContext context, {
-    required bool isSubmitting,
-  }) {
+class _CompactHero extends StatelessWidget {
+  const _CompactHero();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          colors: <Color>[Color(0xFFFF5A4F), Color(0xFFFF3B30)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Icon(Icons.delivery_dining_rounded, color: Colors.white, size: 22),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Pide fácil, rápido y con tracking en vivo',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroBanner extends StatelessWidget {
+  const _HeroBanner();
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    return Form(
-      key: _formKey,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildTitle(theme.textTheme.headlineSmall),
-          const SizedBox(height: 24),
-          _buildMaterialEmailField(isSubmitting: isSubmitting),
-          const SizedBox(height: 12),
-          _buildMaterialPasswordField(isSubmitting: isSubmitting),
-          const SizedBox(height: 12),
-          _buildMaterialSubmitButton(isSubmitting: isSubmitting),
-          const SizedBox(height: 12),
-          _buildDemoCaption(theme.textTheme.bodySmall),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: const LinearGradient(
+          colors: <Color>[Color(0xFFFF5A4F), Color(0xFFFF3B30)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33FF3B30),
+            blurRadius: 24,
+            offset: Offset(0, 12),
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildCenteredBody({required Widget child}) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: child,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                color: Color(0x33FFFFFF),
+                shape: BoxShape.circle,
+              ),
+              padding: const EdgeInsets.all(10),
+              child: const Icon(
+                Icons.delivery_dining_rounded,
+                color: Colors.white,
+                size: 30,
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Tu comida favorita en minutos',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Explora comercios, arma tu carrito y sigue tu pedido en tiempo real.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: const Color(0xE6FFFFFF),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _HeroTag(label: 'Entrega rápida'),
+                _HeroTag(label: 'Pago seguro'),
+                _HeroTag(label: 'Tracking live'),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildTitle(TextStyle? style) {
-    return Text(
-      'Bienvenido a Y4Pido',
-      textAlign: TextAlign.center,
-      style: style,
-    );
-  }
+class _HeroTag extends StatelessWidget {
+  const _HeroTag({required this.label});
 
-  Widget _buildDemoCaption(TextStyle? style) {
-    return Text(
-      'Ingresa las credenciales de tu API.',
-      textAlign: TextAlign.center,
-      style: style,
-    );
-  }
+  final String label;
 
-  Widget _buildMaterialEmailField({required bool isSubmitting}) {
-    return TextFormField(
-      key: const ValueKey('login_email'),
-      controller: _emailController,
-      keyboardType: TextInputType.emailAddress,
-      autofillHints: const [AutofillHints.email],
-      decoration: const InputDecoration(
-        labelText: 'Email',
-        border: OutlineInputBorder(),
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0x2EFFFFFF),
+        borderRadius: BorderRadius.circular(999),
       ),
-      validator: _validateEmail,
-      enabled: !isSubmitting,
-    );
-  }
-
-  Widget _buildMaterialPasswordField({required bool isSubmitting}) {
-    return TextFormField(
-      key: const ValueKey('login_password'),
-      controller: _passwordController,
-      obscureText: true,
-      autofillHints: const [AutofillHints.password],
-      decoration: const InputDecoration(
-        labelText: 'Contraseña',
-        border: OutlineInputBorder(),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
-      validator: _validatePassword,
-      enabled: !isSubmitting,
-      onFieldSubmitted: (_) => _submit(),
-    );
-  }
-
-  Widget _buildMaterialSubmitButton({required bool isSubmitting}) {
-    return FilledButton(
-      key: const ValueKey('login_button'),
-      onPressed: isSubmitting ? null : _submit,
-      child: isSubmitting
-          ? const SizedBox(
-              height: 18,
-              width: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Text('Entrar'),
     );
   }
 }

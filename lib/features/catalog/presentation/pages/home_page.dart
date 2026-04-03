@@ -54,18 +54,26 @@ class _HomeScaffold extends StatelessWidget {
         onLogout: onLogout,
         onOpenOrderHistory: onOpenOrderHistory,
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (userEmail.isNotEmpty) _UserHeader(email: userEmail),
-            const SizedBox(height: 8),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: onRefresh,
-                child: _CatalogBody(catalogState: catalogState),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: <Color>[Color(0xFFFAFBFF), Color(0xFFF3F5FB)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              _WelcomeBlock(email: userEmail),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: onRefresh,
+                  child: _CatalogBody(catalogState: catalogState),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -102,25 +110,145 @@ class _HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }
 
-class _UserHeader extends StatelessWidget {
-  const _UserHeader({required this.email});
+class _WelcomeBlock extends StatelessWidget {
+  const _WelcomeBlock({required this.email});
 
   final String email;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final firstName = _firstNameFromEmail(email);
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.person_outline),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(email, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (email.isNotEmpty)
+            Text(
+              'Hola ${firstName.isEmpty ? 'de nuevo' : firstName}',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          if (email.isNotEmpty) const SizedBox(height: 4),
+          Text(
+            '¿Qué vas a pedir hoy?',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 14),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE4E9F2)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(Icons.search, color: scheme.secondary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Buscar restaurantes o comidas',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFEAE8),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  child: const Text(
+                    'HOT',
+                    style: TextStyle(
+                      color: Color(0xFFFF3B30),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: const LinearGradient(
+                colors: <Color>[Color(0xFFFF655B), Color(0xFFFF3B30)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x33FF3B30),
+                  blurRadius: 20,
+                  offset: Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Envío gratis en tu primer pedido',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Válido en comercios seleccionados hoy.',
+                          style: TextStyle(
+                            color: Color(0xE6FFFFFF),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: Color(0x2EFFFFFF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.local_shipping_outlined,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
     );
+  }
+
+  String _firstNameFromEmail(String email) {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty) return '';
+    final prefix = trimmed.split('@').first;
+    if (prefix.isEmpty) return '';
+    final normalized = prefix.replaceAll(RegExp(r'[^a-zA-Z0-9]'), ' ').trim();
+    if (normalized.isEmpty) return '';
+    return normalized.split(' ').first;
   }
 }
 
@@ -166,9 +294,9 @@ class _LoadingList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      physics: AlwaysScrollableScrollPhysics(),
-      children: [
-        SizedBox(height: 96),
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: const [
+        SizedBox(height: 120),
         Center(child: CircularProgressIndicator()),
       ],
     );
@@ -185,9 +313,14 @@ class _MessageList extends StatelessWidget {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        const SizedBox(height: 96),
-        Center(
-          child: Text(message, style: Theme.of(context).textTheme.bodyLarge),
+        const SizedBox(height: 120),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
         ),
       ],
     );
@@ -203,7 +336,7 @@ class _CommerceList extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.separated(
       key: const ValueKey('home_commerce_list'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
       itemCount: commerces.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
@@ -221,20 +354,12 @@ class _CommerceListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Card(
-      child: ListTile(
+      child: InkWell(
         key: ValueKey('commerce_${commerce.id}'),
-        leading: CircleAvatar(
-          child: Icon(
-            Icons.storefront,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
-        title: Text(commerce.name),
-        subtitle: Text(
-          '${commerce.category} • ${commerce.deliveryMinutes} min • ${commerce.rating.toStringAsFixed(1)}',
-        ),
-        trailing: const Icon(Icons.chevron_right),
+        borderRadius: BorderRadius.circular(24),
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -242,6 +367,91 @@ class _CommerceListItem extends StatelessWidget {
             ),
           );
         },
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: const LinearGradient(
+                    colors: <Color>[Color(0xFFFFF0EE), Color(0xFFFFDCD8)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: const Icon(
+                  Icons.storefront_rounded,
+                  color: Color(0xFFFF3B30),
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(commerce.name, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    Text(commerce.category, style: theme.textTheme.bodyMedium),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _InfoPill(
+                          icon: Icons.schedule_rounded,
+                          label: '${commerce.deliveryMinutes} min',
+                        ),
+                        const SizedBox(width: 6),
+                        _InfoPill(
+                          icon: Icons.star_rounded,
+                          label: commerce.rating.toStringAsFixed(1),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoPill extends StatelessWidget {
+  const _InfoPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F4FA),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: const Color(0xFF5B6B84)),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF5B6B84),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

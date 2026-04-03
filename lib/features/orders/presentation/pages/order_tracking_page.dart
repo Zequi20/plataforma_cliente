@@ -19,21 +19,30 @@ class OrderTrackingPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text('Pedido #$orderId')),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(orderDetailProvider(orderId));
-            await ref.read(orderDetailProvider(orderId).future);
-          },
-          child: detailState.when(
-            loading: _buildLoadingState,
-            error: (error, _) => _ErrorState(
-              message: _resolveTrackingErrorMessage(error),
-              onRetry: () {
-                ref.invalidate(orderDetailProvider(orderId));
-              },
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: <Color>[Color(0xFFFAFBFF), Color(0xFFF3F5FB)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: SafeArea(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(orderDetailProvider(orderId));
+              await ref.read(orderDetailProvider(orderId).future);
+            },
+            child: detailState.when(
+              loading: _buildLoadingState,
+              error: (error, _) => _ErrorState(
+                message: _resolveTrackingErrorMessage(error),
+                onRetry: () {
+                  ref.invalidate(orderDetailProvider(orderId));
+                },
+              ),
+              data: (order) => _OrderTrackingContent(order: order),
             ),
-            data: (order) => _OrderTrackingContent(order: order),
           ),
         ),
       ),
@@ -52,7 +61,7 @@ class OrderTrackingPage extends ConsumerWidget {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: const [
-        SizedBox(height: 120),
+        SizedBox(height: 140),
         Center(child: CircularProgressIndicator()),
       ],
     );
@@ -70,7 +79,7 @@ class _ErrorState extends StatelessWidget {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        const SizedBox(height: 120),
+        const SizedBox(height: 140),
         Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -103,7 +112,7 @@ class _OrderTrackingContent extends StatelessWidget {
 
     return ListView(
       key: const ValueKey('order_tracking_content'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
         Card(
