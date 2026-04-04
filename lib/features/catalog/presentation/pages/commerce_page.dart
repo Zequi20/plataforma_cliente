@@ -309,96 +309,169 @@ class _CommercePageState extends ConsumerState<CommercePage> {
           color: quantity > 0 ? const Color(0xFFFFF1EF) : Colors.white,
           child: Padding(
             padding: AppInsets.cardCompact,
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        product.name,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ),
-                    AppPill(
-                      child: Text(
-                        CurrencyFormatter.formatGuarani(product.price),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (product.description.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(product.description, style: theme.textTheme.bodyMedium),
-                ],
-                const SizedBox(height: AppSpacing.xl),
-                Row(
-                  children: [
-                    const Spacer(),
-                    if (quantity == 0)
-                      FilledButton.tonal(
-                        key: ValueKey('add_product_${product.id}'),
-                        onPressed: () => _addProduct(product),
-                        child: const Text('Agregar'),
-                      )
-                    else
-                      AppPill(
-                        color: Theme.of(context).colorScheme.primary,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: AppSpacing.xs,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              key: ValueKey('decrease_product_${product.id}'),
-                              tooltip: 'Quitar ${product.name}',
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints(
-                                minWidth: 30,
-                                minHeight: 30,
-                              ),
-                              onPressed: () => _removeProduct(product),
-                              color: Colors.white,
-                              icon: const Icon(Icons.remove_rounded, size: 18),
+                _ProductImageThumbnail(imageUrl: product.imageUrl),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              product.name,
+                              style: theme.textTheme.titleMedium,
                             ),
-                            SizedBox(
-                              width: 24,
-                              child: Text(
-                                '$quantity',
-                                key: ValueKey('quantity_product_${product.id}'),
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  color: Colors.white,
-                                ),
+                          ),
+                          AppPill(
+                            child: Text(
+                              CurrencyFormatter.formatGuarani(product.price),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
-                            IconButton(
-                              key: ValueKey('increase_product_${product.id}'),
-                              tooltip: 'Agregar ${product.name}',
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints(
-                                minWidth: 30,
-                                minHeight: 30,
-                              ),
+                          ),
+                        ],
+                      ),
+                      if (product.description.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          product.description,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.xl),
+                      Row(
+                        children: [
+                          const Spacer(),
+                          if (quantity == 0)
+                            FilledButton.tonal(
+                              key: ValueKey('add_product_${product.id}'),
                               onPressed: () => _addProduct(product),
-                              color: Colors.white,
-                              icon: const Icon(Icons.add_rounded, size: 18),
+                              child: const Text('Agregar'),
+                            )
+                          else
+                            AppPill(
+                              color: Theme.of(context).colorScheme.primary,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    key: ValueKey(
+                                      'decrease_product_${product.id}',
+                                    ),
+                                    tooltip: 'Quitar ${product.name}',
+                                    visualDensity: VisualDensity.compact,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 30,
+                                      minHeight: 30,
+                                    ),
+                                    onPressed: () => _removeProduct(product),
+                                    color: Colors.white,
+                                    icon: const Icon(
+                                      Icons.remove_rounded,
+                                      size: 18,
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: 24,
+                                    child: Text(
+                                      '$quantity',
+                                      key: ValueKey(
+                                        'quantity_product_${product.id}',
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(color: Colors.white),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    key: ValueKey(
+                                      'increase_product_${product.id}',
+                                    ),
+                                    tooltip: 'Agregar ${product.name}',
+                                    visualDensity: VisualDensity.compact,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 30,
+                                      minHeight: 30,
+                                    ),
+                                    onPressed: () => _addProduct(product),
+                                    color: Colors.white,
+                                    icon: const Icon(
+                                      Icons.add_rounded,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
-                        ),
+                        ],
                       ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _ProductImageThumbnail extends StatelessWidget {
+  const _ProductImageThumbnail({this.imageUrl});
+
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmedImageUrl = imageUrl?.trim();
+    if (trimmedImageUrl == null || trimmedImageUrl.isEmpty) {
+      return const _ProductImageThumbnailFallback();
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Image.network(
+        trimmedImageUrl,
+        width: 72,
+        height: 72,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const _ProductImageThumbnailFallback(),
+      ),
+    );
+  }
+}
+
+class _ProductImageThumbnailFallback extends StatelessWidget {
+  const _ProductImageThumbnailFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: const LinearGradient(
+          colors: <Color>[Color(0xFFFFF0EE), Color(0xFFFFDCD8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: const Icon(
+        Icons.fastfood_rounded,
+        color: Color(0xFFFF3B30),
+        size: 30,
+      ),
     );
   }
 }

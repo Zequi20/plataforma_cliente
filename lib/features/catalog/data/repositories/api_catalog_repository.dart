@@ -103,6 +103,7 @@ class ApiCatalogRepository implements CatalogRepository {
     final id = _readString(json, const ['id', 'productId', 'product_id']);
     final name = _readString(json, const ['name', 'title']);
     if (id == null || name == null) return null;
+    final metadata = _asJsonMap(json['metadata']);
 
     return Product(
       id: id,
@@ -113,6 +114,11 @@ class ApiCatalogRepository implements CatalogRepository {
       description:
           _readString(json, const ['description', 'details', 'summary']) ?? '',
       price: _readDouble(json, const ['price', 'unitPrice']) ?? 0,
+      imageUrl:
+          (metadata == null
+              ? null
+              : _readString(metadata, const ['imageUrl', 'image_url'])) ??
+          _readString(json, const ['imageUrl', 'image_url']),
     );
   }
 
