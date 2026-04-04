@@ -58,17 +58,8 @@ class OrderHistoryPage extends ConsumerWidget {
                         padding: AppInsets.cardCompact,
                         child: Row(
                           children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFEAE8),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: const Icon(
-                                Icons.receipt_long_outlined,
-                                color: Color(0xFFFF3B30),
-                              ),
+                            _OrderMerchantAvatar(
+                              imageUrl: order.merchantImageUrl,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -158,5 +149,49 @@ class OrderHistoryPage extends ConsumerWidget {
     final hour = d.hour.toString().padLeft(2, '0');
     final minute = d.minute.toString().padLeft(2, '0');
     return '$day/$month/$year $hour:$minute';
+  }
+}
+
+class _OrderMerchantAvatar extends StatelessWidget {
+  const _OrderMerchantAvatar({this.imageUrl});
+
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmedImageUrl = imageUrl?.trim();
+    if (trimmedImageUrl == null || trimmedImageUrl.isEmpty) {
+      return const _OrderMerchantAvatarFallback();
+    }
+
+    return SizedBox(
+      width: 44,
+      height: 44,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Image.network(
+          trimmedImageUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const _OrderMerchantAvatarFallback(),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderMerchantAvatarFallback extends StatelessWidget {
+  const _OrderMerchantAvatarFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFEAE8),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: const Icon(Icons.storefront_rounded, color: Color(0xFFFF3B30)),
+    );
   }
 }

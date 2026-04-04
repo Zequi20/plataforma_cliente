@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import '../../../../core/config/app_env.dart';
@@ -68,6 +70,8 @@ class ApiCatalogRepository implements CatalogRepository {
     ]);
     if (id == null || name == null) return null;
 
+    final metadata = _asJsonMap(json['metadata']);
+
     return Commerce(
       id: id,
       name: name,
@@ -84,6 +88,11 @@ class ApiCatalogRepository implements CatalogRepository {
       rating:
           _readDouble(json, const ['rating', 'avgRating', 'averageRating']) ??
           0,
+      imageUrl:
+          (metadata == null
+              ? null
+              : _readString(metadata, const ['imageUrl'])) ??
+          _readString(json, const ['imageUrl']),
     );
   }
 
@@ -134,6 +143,21 @@ class ApiCatalogRepository implements CatalogRepository {
       return value.map((key, dynamic item) => MapEntry(key.toString(), item));
     }
     return null;
+  }
+
+  Map<String, dynamic>? _asJsonMap(Object? value) {
+    final mapValue = _asMap(value);
+    if (mapValue != null) return mapValue;
+
+    if (value is! String) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+
+    try {
+      return _asMap(jsonDecode(trimmed));
+    } on FormatException {
+      return null;
+    }
   }
 
   List<Object?>? _asList(Object? value) {

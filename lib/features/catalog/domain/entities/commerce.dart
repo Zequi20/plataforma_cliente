@@ -8,6 +8,7 @@ class Commerce {
     required this.category,
     required this.deliveryMinutes,
     required this.rating,
+    this.imageUrl,
   });
 
   final String id;
@@ -15,5 +16,5 @@ class Commerce {
   final String category;
   final int deliveryMinutes;
   final double rating;
+  final String? imageUrl;
 }
-

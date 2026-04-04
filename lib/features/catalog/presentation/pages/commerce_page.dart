@@ -265,25 +265,37 @@ class _CommercePageState extends ConsumerState<CommercePage> {
           return Card(
             child: Padding(
               padding: AppInsets.card,
-              child: Column(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(commerce.name, style: theme.textTheme.titleLarge),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(commerce.category, style: theme.textTheme.bodyMedium),
-                  const SizedBox(height: AppSpacing.lg),
-                  Row(
-                    children: [
-                      AppIconLabelPill(
-                        icon: Icons.schedule_rounded,
-                        label: '~${commerce.deliveryMinutes} min',
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      AppIconLabelPill(
-                        icon: Icons.star_rounded,
-                        label: commerce.rating.toStringAsFixed(1),
-                      ),
-                    ],
+                  _CommerceSummaryLogo(imageUrl: commerce.imageUrl),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(commerce.name, style: theme.textTheme.titleLarge),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          commerce.category,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        Row(
+                          children: [
+                            AppIconLabelPill(
+                              icon: Icons.schedule_rounded,
+                              label: '~${commerce.deliveryMinutes} min',
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            AppIconLabelPill(
+                              icon: Icons.star_rounded,
+                              label: commerce.rating.toStringAsFixed(1),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -387,6 +399,56 @@ class _CommercePageState extends ConsumerState<CommercePage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _CommerceSummaryLogo extends StatelessWidget {
+  const _CommerceSummaryLogo({this.imageUrl});
+
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmedImageUrl = imageUrl?.trim();
+    if (trimmedImageUrl == null || trimmedImageUrl.isEmpty) {
+      return const _CommerceSummaryLogoFallback();
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Image.network(
+        trimmedImageUrl,
+        width: 56,
+        height: 56,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const _CommerceSummaryLogoFallback(),
+      ),
+    );
+  }
+}
+
+class _CommerceSummaryLogoFallback extends StatelessWidget {
+  const _CommerceSummaryLogoFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: const LinearGradient(
+          colors: <Color>[Color(0xFFFFF0EE), Color(0xFFFFDCD8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: const Icon(
+        Icons.storefront_rounded,
+        color: Color(0xFFFF3B30),
+        size: 26,
+      ),
     );
   }
 }

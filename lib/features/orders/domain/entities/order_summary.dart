@@ -9,6 +9,7 @@ class OrderSummary {
     this.totalAmount,
     this.currency,
     this.merchantName,
+    this.merchantImageUrl,
     this.createdAt,
   });
 
@@ -18,5 +19,6 @@ class OrderSummary {
   final double? totalAmount;
   final String? currency;
   final String? merchantName;
+  final String? merchantImageUrl;
   final DateTime? createdAt;
 }

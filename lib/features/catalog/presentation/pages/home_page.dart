@@ -351,23 +351,7 @@ class _CommerceListItem extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              Container(
-                width: 62,
-                height: 62,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  gradient: const LinearGradient(
-                    colors: <Color>[Color(0xFFFFF0EE), Color(0xFFFFDCD8)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: const Icon(
-                  Icons.storefront_rounded,
-                  color: Color(0xFFFF3B30),
-                  size: 28,
-                ),
-              ),
+              _CommerceAvatar(imageUrl: commerce.imageUrl),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -401,6 +385,58 @@ class _CommerceListItem extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CommerceAvatar extends StatelessWidget {
+  const _CommerceAvatar({this.imageUrl});
+
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmedImageUrl = imageUrl?.trim();
+    if (trimmedImageUrl == null || trimmedImageUrl.isEmpty) {
+      return const _CommerceAvatarFallback();
+    }
+
+    return SizedBox(
+      width: 62,
+      height: 62,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Image.network(
+          trimmedImageUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const _CommerceAvatarFallback(),
+        ),
+      ),
+    );
+  }
+}
+
+class _CommerceAvatarFallback extends StatelessWidget {
+  const _CommerceAvatarFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 62,
+      height: 62,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          colors: <Color>[Color(0xFFFFF0EE), Color(0xFFFFDCD8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: const Icon(
+        Icons.storefront_rounded,
+        color: Color(0xFFFF3B30),
+        size: 28,
       ),
     );
   }

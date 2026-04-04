@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:dio/dio.dart';
@@ -135,6 +136,9 @@ class ApiOrdersRepository implements OrdersRepository {
     final itemsCount =
         _readInt(json, const ['itemsCount', 'itemCount', 'totalItems']) ??
         items.length;
+    final merchant = _asMap(json['merchant']);
+    final metadata = _asJsonMap(json['metadata']);
+    final merchantMetadata = _asJsonMap(merchant?['metadata']);
 
     return OrderSummary(
       id: id,
@@ -147,11 +151,34 @@ class ApiOrdersRepository implements OrdersRepository {
         'orderTotal',
       ]),
       currency: _readString(json, const ['currency', 'orderCurrency']),
-      merchantName: _readString(json, const [
-        'merchantName',
-        'commerceName',
-        'storeName',
-      ]),
+      merchantName:
+          _readString(json, const [
+            'merchantName',
+            'commerceName',
+            'storeName',
+          ]) ??
+          (merchant == null
+              ? null
+              : _readString(merchant, const ['name', 'merchantName'])),
+      merchantImageUrl:
+          (merchantMetadata == null
+              ? null
+              : _readString(merchantMetadata, const ['imageUrl'])) ??
+          (metadata == null
+              ? null
+              : _readString(metadata, const ['imageUrl'])) ??
+          _readString(json, const [
+            'merchantImageUrl',
+            'imageUrl',
+            'logoUrl',
+          ]) ??
+          (merchant == null
+              ? null
+              : _readString(merchant, const [
+                  'imageUrl',
+                  'logoUrl',
+                  'merchantImageUrl',
+                ])),
       createdAt: _readDateTime(json, const [
         'createdAt',
         'created_at',
@@ -362,6 +389,21 @@ class ApiOrdersRepository implements OrdersRepository {
       return value.map((key, dynamic item) => MapEntry(key.toString(), item));
     }
     return null;
+  }
+
+  Map<String, dynamic>? _asJsonMap(Object? value) {
+    final mapValue = _asMap(value);
+    if (mapValue != null) return mapValue;
+
+    if (value is! String) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+
+    try {
+      return _asMap(jsonDecode(trimmed));
+    } on FormatException {
+      return null;
+    }
   }
 
   List<Object?>? _asList(Object? value) {
