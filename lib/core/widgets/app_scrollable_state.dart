@@ -5,11 +5,13 @@ class AppScrollableState extends StatelessWidget {
     super.key,
     required this.child,
     this.topSpacing = 120,
+    this.bottomSpacing = 24,
     this.horizontalPadding,
   });
 
   final Widget child;
   final double topSpacing;
+  final double bottomSpacing;
   final EdgeInsetsGeometry? horizontalPadding;
 
   @override
@@ -20,6 +22,7 @@ class AppScrollableState extends StatelessWidget {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.only(bottom: bottomSpacing),
       children: [
         SizedBox(height: topSpacing),
         Center(child: centeredChild),

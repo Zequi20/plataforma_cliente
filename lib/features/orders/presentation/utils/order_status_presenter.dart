@@ -10,14 +10,24 @@ class OrderStatusPresenter {
   ];
 
   static String normalize(String rawStatus) {
-    final normalized = rawStatus.trim().toUpperCase();
+    final normalized = rawStatus
+        .trim()
+        .toUpperCase()
+        .replaceAll('-', '_')
+        .replaceAll(' ', '_');
+    if (normalized == 'PLACED') return 'CREATED';
     if (normalized == 'INTRANSIT') return 'IN_TRANSIT';
     if (normalized == 'CANCELED') return 'CANCELLED';
+    if (normalized == 'PICKEDUP' || normalized == 'PICKED_UP') {
+      return 'IN_TRANSIT';
+    }
     return normalized;
   }
 
   static String label(String rawStatus) {
     switch (normalize(rawStatus)) {
+      case 'PENDING':
+        return 'Pendiente';
       case 'CREATED':
         return 'Creado';
       case 'CONFIRMED':
@@ -37,6 +47,7 @@ class OrderStatusPresenter {
 
   static int timelineIndex(String rawStatus) {
     final normalized = normalize(rawStatus);
+    if (normalized == 'PENDING') return 0;
     final index = timelineStatuses.indexOf(normalized);
     return index;
   }
