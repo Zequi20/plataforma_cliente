@@ -7,33 +7,63 @@ import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/repositories/orders_repository.dart';
+import '../realtime/orders_realtime_service.dart';
 import '../utils/order_status_presenter.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
 import '../widgets/order_status_chip.dart';
 
-class OrderTrackingPage extends ConsumerWidget {
+class OrderTrackingPage extends ConsumerStatefulWidget {
   const OrderTrackingPage({super.key, required this.orderId});
 
   final String orderId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final detailState = ref.watch(orderDetailProvider(orderId));
+  ConsumerState<OrderTrackingPage> createState() => _OrderTrackingPageState();
+}
+
+class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
+  late final OrdersRealtimeService _realtime;
+
+  @override
+  void initState() {
+    super.initState();
+    _realtime = ref.read(ordersRealtimeServiceProvider);
+    _realtime.watchOrder(widget.orderId);
+  }
+
+  @override
+  void didUpdateWidget(covariant OrderTrackingPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.orderId == widget.orderId) return;
+
+    _realtime.unwatchOrder(oldWidget.orderId);
+    _realtime.watchOrder(widget.orderId);
+  }
+
+  @override
+  void dispose() {
+    _realtime.unwatchOrder(widget.orderId);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final detailState = ref.watch(orderDetailProvider(widget.orderId));
 
     return Scaffold(
-      appBar: AppBar(title: Text('Pedido #$orderId')),
+      appBar: AppBar(title: Text('Pedido #${widget.orderId}')),
       body: AppGradientSurface(
         child: RefreshIndicator(
           onRefresh: () async {
-            ref.invalidate(orderDetailProvider(orderId));
-            await ref.read(orderDetailProvider(orderId).future);
+            ref.invalidate(orderDetailProvider(widget.orderId));
+            await ref.read(orderDetailProvider(widget.orderId).future);
           },
           child: detailState.when(
             loading: _buildLoadingState,
             error: (error, _) => _ErrorState(
               message: _resolveTrackingErrorMessage(error),
               onRetry: () {
-                ref.invalidate(orderDetailProvider(orderId));
+                ref.invalidate(orderDetailProvider(widget.orderId));
               },
             ),
             data: (order) => _OrderTrackingContent(order: order),

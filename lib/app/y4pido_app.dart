@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../features/catalog/presentation/pages/home_page.dart';
+import '../features/orders/presentation/realtime/orders_realtime_service.dart';
 
 class Y4PidoApp extends StatelessWidget {
   const Y4PidoApp({super.key});
@@ -174,6 +175,8 @@ class AuthGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(ordersRealtimeBootstrapProvider);
+
     final isAuthenticated = ref.watch(
       authViewModelProvider.select((state) => state.isAuthenticated),
     );
