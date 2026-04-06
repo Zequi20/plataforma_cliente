@@ -59,7 +59,10 @@ class OrderHistoryPage extends ConsumerWidget {
                         child: Row(
                           children: [
                             _OrderMerchantAvatar(
-                              imageUrl: order.merchantImageUrl,
+                              imageUrls: <String?>[
+                                order.merchantImageUrl,
+                                ...order.productImageUrls,
+                              ],
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -152,27 +155,92 @@ class OrderHistoryPage extends ConsumerWidget {
   }
 }
 
-class _OrderMerchantAvatar extends StatelessWidget {
-  const _OrderMerchantAvatar({this.imageUrl});
+class _OrderMerchantAvatar extends StatefulWidget {
+  const _OrderMerchantAvatar({required this.imageUrls});
 
-  final String? imageUrl;
+  final List<String?> imageUrls;
+  @override
+  State<_OrderMerchantAvatar> createState() => _OrderMerchantAvatarState();
+}
+
+class _OrderMerchantAvatarState extends State<_OrderMerchantAvatar> {
+  late List<String> _candidates;
+  int _candidateIndex = 0;
+  bool _isSwitchingCandidate = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _candidates = _normalizeImageUrls(widget.imageUrls);
+  }
+
+  @override
+  void didUpdateWidget(covariant _OrderMerchantAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextCandidates = _normalizeImageUrls(widget.imageUrls);
+    if (_sameUrls(_candidates, nextCandidates)) return;
+
+    _candidates = nextCandidates;
+    _candidateIndex = 0;
+    _isSwitchingCandidate = false;
+  }
+
+  List<String> _normalizeImageUrls(List<String?> values) {
+    final normalizedUrls = <String>[];
+    final seen = <String>{};
+
+    for (final value in values) {
+      final trimmed = value?.trim();
+      if (trimmed == null || trimmed.isEmpty) continue;
+      if (!seen.add(trimmed)) continue;
+      normalizedUrls.add(trimmed);
+    }
+
+    return normalizedUrls;
+  }
+
+  bool _sameUrls(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  void _advanceToNextCandidate() {
+    if (_isSwitchingCandidate) return;
+    if (_candidateIndex >= _candidates.length - 1) return;
+
+    _isSwitchingCandidate = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _candidateIndex += 1;
+        _isSwitchingCandidate = false;
+      });
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final trimmedImageUrl = imageUrl?.trim();
-    if (trimmedImageUrl == null || trimmedImageUrl.isEmpty) {
+    if (_candidates.isEmpty) {
       return const _OrderMerchantAvatarFallback();
     }
 
+    final imageUrl = _candidates[_candidateIndex];
     return SizedBox(
       width: 44,
       height: 44,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: Image.network(
-          trimmedImageUrl,
+          imageUrl,
+          key: ValueKey<String>(imageUrl),
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const _OrderMerchantAvatarFallback(),
+          errorBuilder: (_, _, _) {
+            _advanceToNextCandidate();
+            return const _OrderMerchantAvatarFallback();
+          },
         ),
       ),
     );

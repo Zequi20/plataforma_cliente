@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../../core/config/app_env.dart';
 import '../../../../core/network/problem_details.dart';
@@ -46,7 +47,6 @@ class ApiCatalogRepository implements CatalogRepository {
         queryParameters: {'merchantId': commerceId, 'limit': 50},
         options: Options(headers: const {'Accept': apiAcceptHeader}),
       );
-
       final items = _extractItems(response.data);
       return items
           .map((item) => _mapProduct(item, fallbackCommerceId: commerceId))
@@ -104,7 +104,7 @@ class ApiCatalogRepository implements CatalogRepository {
     final name = _readString(json, const ['name', 'title']);
     if (id == null || name == null) return null;
     final metadata = _asJsonMap(json['metadata']);
-
+    debugPrint('Mapping product $id with metadata: $metadata');
     return Product(
       id: id,
       commerceId:

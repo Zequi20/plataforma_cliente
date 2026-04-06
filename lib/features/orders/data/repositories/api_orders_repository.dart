@@ -179,6 +179,7 @@ class ApiOrdersRepository implements OrdersRepository {
                   'logoUrl',
                   'merchantImageUrl',
                 ])),
+      productImageUrls: _readOrderItemImageUrls(items),
       createdAt: _readDateTime(json, const [
         'createdAt',
         'created_at',
@@ -381,6 +382,70 @@ class ApiOrdersRepository implements OrdersRepository {
       if (items != null) return items;
     }
     return const <Object?>[];
+  }
+
+  List<String> _readOrderItemImageUrls(List<Object?> items) {
+    final urls = <String>[];
+    final seen = <String>{};
+
+    for (final itemValue in items) {
+      final item = _asMap(itemValue);
+      if (item == null) continue;
+
+      final imageUrl = _readOrderItemImageUrl(item);
+      if (imageUrl == null) continue;
+
+      final trimmedUrl = imageUrl.trim();
+      if (trimmedUrl.isEmpty || !seen.add(trimmedUrl)) continue;
+      urls.add(trimmedUrl);
+    }
+
+    return urls;
+  }
+
+  String? _readOrderItemImageUrl(Map<String, dynamic> item) {
+    final metadata = _asJsonMap(item['metadata']);
+    final product = _asMap(item['product']);
+    final productMetadata = _asJsonMap(product?['metadata']);
+
+    return (metadata == null
+            ? null
+            : _readString(metadata, const [
+                'imageUrl',
+                'image_url',
+                'thumbnailUrl',
+                'thumbnail_url',
+                'photoUrl',
+              ])) ??
+        _readString(item, const [
+          'imageUrl',
+          'image_url',
+          'productImageUrl',
+          'product_image_url',
+          'thumbnailUrl',
+          'thumbnail_url',
+          'photoUrl',
+        ]) ??
+        (productMetadata == null
+            ? null
+            : _readString(productMetadata, const [
+                'imageUrl',
+                'image_url',
+                'thumbnailUrl',
+                'thumbnail_url',
+                'photoUrl',
+              ])) ??
+        (product == null
+            ? null
+            : _readString(product, const [
+                'imageUrl',
+                'image_url',
+                'productImageUrl',
+                'product_image_url',
+                'thumbnailUrl',
+                'thumbnail_url',
+                'photoUrl',
+              ]));
   }
 
   Map<String, dynamic>? _asMap(Object? value) {

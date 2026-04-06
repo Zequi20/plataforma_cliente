@@ -10,6 +10,7 @@ class OrderSummary {
     this.currency,
     this.merchantName,
     this.merchantImageUrl,
+    this.productImageUrls = const <String>[],
     this.createdAt,
   });
 
@@ -20,5 +21,6 @@ class OrderSummary {
   final String? currency;
   final String? merchantName;
   final String? merchantImageUrl;
+  final List<String> productImageUrls;
   final DateTime? createdAt;
 }

@@ -87,6 +87,7 @@ class FakeOrdersRepository implements OrdersRepository {
             currency: order.currency,
             merchantName: order.merchantName,
             merchantImageUrl: null,
+            productImageUrls: const <String>[],
             createdAt: order.createdAt,
           ),
         )
