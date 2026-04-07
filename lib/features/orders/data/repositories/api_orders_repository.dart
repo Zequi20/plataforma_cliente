@@ -67,7 +67,10 @@ class ApiOrdersRepository implements OrdersRepository {
     try {
       final response = await _dio.get<Object?>(
         '$baseUrl/orders',
-        queryParameters: <String, Object>{'limit': limit},
+        queryParameters: <String, Object>{
+          'limit': limit,
+          'expand': 'merchant',
+        },
         options: Options(headers: const {'Accept': apiAcceptHeader}),
       );
 
@@ -161,24 +164,12 @@ class ApiOrdersRepository implements OrdersRepository {
               ? null
               : _readString(merchant, const ['name', 'merchantName'])),
       merchantImageUrl:
-          (merchantMetadata == null
-              ? null
-              : _readString(merchantMetadata, const ['imageUrl'])) ??
-          (metadata == null
-              ? null
-              : _readString(metadata, const ['imageUrl'])) ??
-          _readString(json, const [
-            'merchantImageUrl',
-            'imageUrl',
-            'logoUrl',
-          ]) ??
-          (merchant == null
-              ? null
-              : _readString(merchant, const [
-                  'imageUrl',
-                  'logoUrl',
-                  'merchantImageUrl',
-                ])),
+          _readMerchantImageUrlFromMap(merchantMetadata) ??
+          _readImageUrlValue(merchant?['metadata']) ??
+          _readMerchantImageUrlFromMap(metadata) ??
+          _readImageUrlValue(json['metadata']) ??
+          _readMerchantImageUrlFromMap(json) ??
+          _readMerchantImageUrlFromMap(merchant),
       productImageUrls: _readOrderItemImageUrls(items),
       createdAt: _readDateTime(json, const [
         'createdAt',
@@ -401,6 +392,89 @@ class ApiOrdersRepository implements OrdersRepository {
     }
 
     return urls;
+  }
+
+  String? _readMerchantImageUrlFromMap(Map<String, dynamic>? json) {
+    if (json == null) return null;
+    for (final key in const [
+      'imageUrl',
+      'image_url',
+      'logoUrl',
+      'logo_url',
+      'merchantImageUrl',
+      'merchant_image_url',
+      'avatarUrl',
+      'avatar_url',
+      'photoUrl',
+      'photo_url',
+      'thumbnailUrl',
+      'thumbnail_url',
+    ]) {
+      final value = _readImageUrlValue(json[key]);
+      if (value != null) return value;
+    }
+    return null;
+  }
+
+  String? _readImageUrlValue(Object? raw) {
+    if (raw == null) return null;
+
+    if (raw is String) {
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') return null;
+
+      final parsed = _asJsonMap(trimmed);
+      if (parsed != null) {
+        final nestedValue = _readMerchantImageUrlFromMap(parsed);
+        if (nestedValue != null) return nestedValue;
+
+        for (final key in const [
+          'url',
+          'src',
+          'href',
+          'secure_url',
+          'secureUrl',
+        ]) {
+          final value = _readImageUrlValue(parsed[key]);
+          if (value != null) return value;
+        }
+      }
+
+      return trimmed;
+    }
+
+    if (raw is Uri) {
+      final value = raw.toString().trim();
+      if (value.isNotEmpty) return value;
+      return null;
+    }
+
+    final map = _asMap(raw);
+    if (map != null) {
+      final nestedValue = _readMerchantImageUrlFromMap(map);
+      if (nestedValue != null) return nestedValue;
+
+      for (final key in const [
+        'url',
+        'src',
+        'href',
+        'secure_url',
+        'secureUrl',
+      ]) {
+        final value = _readImageUrlValue(map[key]);
+        if (value != null) return value;
+      }
+      return null;
+    }
+
+    if (raw is List) {
+      for (final item in raw) {
+        final value = _readImageUrlValue(item);
+        if (value != null) return value;
+      }
+    }
+
+    return null;
   }
 
   String? _readOrderItemImageUrl(Map<String, dynamic> item) {

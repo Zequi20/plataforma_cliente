@@ -6,6 +6,7 @@ import '../../../../core/widgets/app_bottom_action_bar.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
+import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
@@ -445,6 +446,14 @@ class _ProductImageThumbnail extends StatelessWidget {
         width: 72,
         height: 72,
         fit: BoxFit.cover,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return const AppShimmerPlaceholder(
+            width: 72,
+            height: 72,
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+          );
+        },
         errorBuilder: (_, _, _) => const _ProductImageThumbnailFallback(),
       ),
     );
@@ -495,6 +504,14 @@ class _CommerceSummaryLogo extends StatelessWidget {
         width: 56,
         height: 56,
         fit: BoxFit.cover,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return const AppShimmerPlaceholder(
+            width: 56,
+            height: 56,
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+          );
+        },
         errorBuilder: (_, _, _) => const _CommerceSummaryLogoFallback(),
       ),
     );

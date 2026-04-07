@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
+import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -59,10 +60,7 @@ class OrderHistoryPage extends ConsumerWidget {
                         child: Row(
                           children: [
                             _OrderMerchantAvatar(
-                              imageUrls: <String?>[
-                                order.merchantImageUrl,
-                                ...order.productImageUrls,
-                              ],
+                              imageUrls: <String?>[order.merchantImageUrl],
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -172,6 +170,7 @@ class _OrderMerchantAvatarState extends State<_OrderMerchantAvatar> {
   void initState() {
     super.initState();
     _candidates = _normalizeImageUrls(widget.imageUrls);
+    debugPrint('OrderHistory merchant image candidates: $_candidates');
   }
 
   @override
@@ -237,7 +236,19 @@ class _OrderMerchantAvatarState extends State<_OrderMerchantAvatar> {
           imageUrl,
           key: ValueKey<String>(imageUrl),
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) {
+          webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return const AppShimmerPlaceholder(
+              width: 44,
+              height: 44,
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+            );
+          },
+          errorBuilder: (_, error, _) {
+            debugPrint(
+              'OrderHistory merchant image load failed for "$imageUrl": $error',
+            );
             _advanceToNextCandidate();
             return const _OrderMerchantAvatarFallback();
           },

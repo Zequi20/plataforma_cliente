@@ -258,7 +258,7 @@ class _HeroBanner extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             const Text(
-              'Tu comida favorita en minutos',
+              'Tu producto favorito en minutos',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 24,

@@ -5,6 +5,7 @@ import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
+import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../orders/presentation/pages/order_history_page.dart';
 import '../../domain/entities/commerce.dart';
@@ -410,6 +411,14 @@ class _CommerceAvatar extends StatelessWidget {
         child: Image.network(
           trimmedImageUrl,
           fit: BoxFit.cover,
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return const AppShimmerPlaceholder(
+              width: 62,
+              height: 62,
+              borderRadius: BorderRadius.all(Radius.circular(18)),
+            );
+          },
           errorBuilder: (_, _, _) => const _CommerceAvatarFallback(),
         ),
       ),
