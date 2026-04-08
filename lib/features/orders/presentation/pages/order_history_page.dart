@@ -165,12 +165,13 @@ class _OrderMerchantAvatarState extends State<_OrderMerchantAvatar> {
   late List<String> _candidates;
   int _candidateIndex = 0;
   bool _isSwitchingCandidate = false;
+  bool _showShimmer = true;
+  bool _didScheduleShimmerHide = false;
 
   @override
   void initState() {
     super.initState();
     _candidates = _normalizeImageUrls(widget.imageUrls);
-    debugPrint('OrderHistory merchant image candidates: $_candidates');
   }
 
   @override
@@ -182,6 +183,8 @@ class _OrderMerchantAvatarState extends State<_OrderMerchantAvatar> {
     _candidates = nextCandidates;
     _candidateIndex = 0;
     _isSwitchingCandidate = false;
+    _showShimmer = true;
+    _didScheduleShimmerHide = false;
   }
 
   List<String> _normalizeImageUrls(List<String?> values) {
@@ -216,6 +219,22 @@ class _OrderMerchantAvatarState extends State<_OrderMerchantAvatar> {
       setState(() {
         _candidateIndex += 1;
         _isSwitchingCandidate = false;
+        _showShimmer = true;
+        _didScheduleShimmerHide = false;
+      });
+    });
+  }
+
+  void _scheduleShimmerHide({Duration delay = Duration.zero}) {
+    if (_didScheduleShimmerHide) return;
+    _didScheduleShimmerHide = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(delay, () {
+        if (!mounted || !_showShimmer) return;
+        setState(() {
+          _showShimmer = false;
+        });
       });
     });
   }
@@ -232,26 +251,49 @@ class _OrderMerchantAvatarState extends State<_OrderMerchantAvatar> {
       height: 44,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
-        child: Image.network(
-          imageUrl,
-          key: ValueKey<String>(imageUrl),
-          fit: BoxFit.cover,
-          webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return const AppShimmerPlaceholder(
-              width: 44,
-              height: 44,
-              borderRadius: BorderRadius.all(Radius.circular(14)),
-            );
-          },
-          errorBuilder: (_, error, _) {
-            debugPrint(
-              'OrderHistory merchant image load failed for "$imageUrl": $error',
-            );
-            _advanceToNextCandidate();
-            return const _OrderMerchantAvatarFallback();
-          },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              imageUrl,
+              key: ValueKey<String>(imageUrl),
+              fit: BoxFit.cover,
+              webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                if (wasSynchronouslyLoaded || frame != null) {
+                  _scheduleShimmerHide(
+                    delay: wasSynchronouslyLoaded
+                        ? Duration.zero
+                        : const Duration(milliseconds: 120),
+                  );
+                  return child;
+                }
+                return const SizedBox.shrink();
+              },
+              errorBuilder: (_, error, _) {
+                debugPrint(
+                  'OrderHistory merchant image load failed for "$imageUrl": $error',
+                );
+                if (_candidateIndex >= _candidates.length - 1) {
+                  _scheduleShimmerHide();
+                }
+                _advanceToNextCandidate();
+                return const _OrderMerchantAvatarFallback();
+              },
+            ),
+            IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _showShimmer ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                child: const AppShimmerPlaceholder(
+                  width: 44,
+                  height: 44,
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

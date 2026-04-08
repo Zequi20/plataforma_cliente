@@ -188,18 +188,26 @@ class OrdersRealtimeService {
 
   void _handleUserScopeEvent(dynamic payload) {
     _invalidateOrdersHistory();
-
-    final orderId = _extractOrderId(payload);
-    if (orderId == null) return;
-    _invalidateOrderDetail(orderId);
+    final orderIds = _extractOrderIds(payload);
+    if (orderIds.isEmpty) {
+      _invalidateTrackedOrderDetails();
+      return;
+    }
+    for (final orderId in orderIds) {
+      _invalidateOrderDetail(orderId);
+    }
   }
 
   void _handleOrderScopeEvent(dynamic payload) {
     _invalidateOrdersHistory();
-
-    final orderId = _extractOrderId(payload);
-    if (orderId == null) return;
-    _invalidateOrderDetail(orderId);
+    final orderIds = _extractOrderIds(payload);
+    if (orderIds.isEmpty) {
+      _invalidateTrackedOrderDetails();
+      return;
+    }
+    for (final orderId in orderIds) {
+      _invalidateOrderDetail(orderId);
+    }
   }
 
   void _invalidateOrdersHistory() {
@@ -212,14 +220,55 @@ class OrdersRealtimeService {
     _ref.invalidate(orderDetailProvider(orderId));
   }
 
-  String? _extractOrderId(dynamic payload) {
-    if (payload is! Map) return null;
+  void _invalidateTrackedOrderDetails() {
+    for (final orderId in _joinedOrderIds) {
+      _invalidateOrderDetail(orderId);
+    }
+  }
 
-    final rawId = payload['id'] ?? payload['orderId'];
-    if (rawId == null) return null;
+  Set<String> _extractOrderIds(dynamic payload) {
+    final ids = <String>{};
+    _collectOrderIdFromMap(_asMap(payload), ids);
+    return ids;
+  }
 
-    final orderId = rawId.toString().trim();
-    return orderId.isEmpty ? null : orderId;
+  Map<dynamic, dynamic>? _asMap(dynamic value) {
+    if (value is Map) return value;
+    return null;
+  }
+
+  void _collectOrderIdFromMap(Map<dynamic, dynamic>? map, Set<String> ids) {
+    if (map == null) return;
+
+    _addOrderIdCandidate(map['id'], ids);
+    _addOrderIdCandidate(map['orderId'], ids);
+    _addOrderIdCandidate(map['order_id'], ids);
+
+    _addOrderIdCandidates(map['orderIds'], ids);
+    _addOrderIdCandidates(map['order_ids'], ids);
+    _addOrderIdCandidates(map['ids'], ids);
+
+    _collectOrderIdFromMap(_asMap(map['order']), ids);
+    _collectOrderIdFromMap(_asMap(map['data']), ids);
+    _collectOrderIdFromMap(_asMap(map['payload']), ids);
+  }
+
+  void _addOrderIdCandidates(dynamic rawValue, Set<String> ids) {
+    if (rawValue is! Iterable) return;
+    for (final value in rawValue) {
+      if (value is Map) {
+        _collectOrderIdFromMap(value, ids);
+        continue;
+      }
+      _addOrderIdCandidate(value, ids);
+    }
+  }
+
+  void _addOrderIdCandidate(dynamic rawValue, Set<String> ids) {
+    if (rawValue == null) return;
+    final orderId = rawValue.toString().trim();
+    if (orderId.isEmpty) return;
+    ids.add(orderId);
   }
 
   void _debugLog(String message) {
