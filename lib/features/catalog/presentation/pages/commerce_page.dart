@@ -28,7 +28,31 @@ class CommercePage extends ConsumerStatefulWidget {
 
 class _CommercePageState extends ConsumerState<CommercePage> {
   final Map<String, int> _selectedQuantities = <String, int>{};
+  late final TextEditingController _searchController;
+  String _searchQuery = '';
   bool _isNavigatingToCheckout = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController()..addListener(_onSearchChanged);
+  }
+
+  @override
+  void dispose() {
+    _searchController
+      ..removeListener(_onSearchChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged() {
+    final nextQuery = _searchController.text;
+    if (nextQuery == _searchQuery) return;
+    setState(() {
+      _searchQuery = nextQuery;
+    });
+  }
 
   int _quantityFor(Product product) => _selectedQuantities[product.id] ?? 0;
 
@@ -136,6 +160,70 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     return fallbackMessage;
   }
 
+  List<Product> _filteredProducts(List<Product> products) {
+    final query = _normalizeSearchText(_searchQuery);
+    if (query.isEmpty) return products;
+
+    final tokens = query
+        .split(RegExp(r'\s+'))
+        .where((token) => token.isNotEmpty)
+        .toList(growable: false);
+
+    return <Product>[
+      for (final product in products)
+        if (_matchesProductQuery(product, query: query, tokens: tokens))
+          product,
+    ];
+  }
+
+  bool _matchesProductQuery(
+    Product product, {
+    required String query,
+    required List<String> tokens,
+  }) {
+    final haystack = _normalizeSearchText(
+      '${product.name} ${product.description}',
+    );
+    if (haystack.contains(query)) return true;
+    if (tokens.isEmpty) return false;
+    for (final token in tokens) {
+      if (!haystack.contains(token)) return false;
+    }
+    return true;
+  }
+
+  String _normalizeSearchText(String value) {
+    var normalized = value.toLowerCase().trim();
+    const replacements = <String, String>{
+      'á': 'a',
+      'à': 'a',
+      'ä': 'a',
+      'â': 'a',
+      'é': 'e',
+      'è': 'e',
+      'ë': 'e',
+      'ê': 'e',
+      'í': 'i',
+      'ì': 'i',
+      'ï': 'i',
+      'î': 'i',
+      'ó': 'o',
+      'ò': 'o',
+      'ö': 'o',
+      'ô': 'o',
+      'ú': 'u',
+      'ù': 'u',
+      'ü': 'u',
+      'û': 'u',
+      'ñ': 'n',
+    };
+
+    replacements.forEach((from, to) {
+      normalized = normalized.replaceAll(from, to);
+    });
+    return normalized.replaceAll(RegExp(r'\s+'), ' ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final productsState = ref.watch(
@@ -230,8 +318,12 @@ class _CommercePageState extends ConsumerState<CommercePage> {
           'Ocurrió un error al cargar productos.',
         ),
       ),
-      data: (products) =>
-          _buildProductList(context, commerce: commerce, products: products),
+      data: (products) => _buildProductList(
+        context,
+        commerce: commerce,
+        products: products,
+        visibleProducts: _filteredProducts(products),
+      ),
     );
   }
 
@@ -254,12 +346,18 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     BuildContext context, {
     required Commerce commerce,
     required List<Product> products,
+    required List<Product> visibleProducts,
   }) {
     final theme = Theme.of(context);
+    final trimmedQuery = _searchQuery.trim();
+    final hasQuery = trimmedQuery.isNotEmpty;
+    final showNoResults = hasQuery && visibleProducts.isEmpty;
+    final itemCount = showNoResults ? 3 : visibleProducts.length + 2;
+
     return ListView.separated(
       key: const ValueKey('commerce_product_list'),
       padding: AppInsets.listPage,
-      itemCount: products.length + 1,
+      itemCount: itemCount,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
       itemBuilder: (context, index) {
         if (index == 0) {
@@ -304,7 +402,60 @@ class _CommercePageState extends ConsumerState<CommercePage> {
           );
         }
 
-        final product = products[index - 1];
+        if (index == 1) {
+          return Card(
+            child: Padding(
+              padding: AppInsets.cardCompact,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('commerce_products_search_input'),
+                      controller: _searchController,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Buscar en ${commerce.name}',
+                        hintStyle: theme.textTheme.bodyMedium,
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: const Color(0xFF212834),
+                      ),
+                    ),
+                  ),
+                  if (hasQuery)
+                    IconButton(
+                      tooltip: 'Limpiar búsqueda',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _searchController.clear,
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        if (showNoResults) {
+          return Card(
+            child: Padding(
+              padding: AppInsets.cardCompact,
+              child: Text(
+                'No encontramos productos para "$trimmedQuery".',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+          );
+        }
+
+        final product = visibleProducts[index - 2];
         final quantity = _quantityFor(product);
         return Card(
           color: quantity > 0 ? const Color(0xFFFFF1EF) : Colors.white,

@@ -12,12 +12,112 @@ import '../viewmodels/orders_history_viewmodel.dart';
 import '../widgets/order_status_chip.dart';
 import 'order_tracking_page.dart';
 
-class OrderHistoryPage extends ConsumerWidget {
+class OrderHistoryPage extends ConsumerStatefulWidget {
   const OrderHistoryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OrderHistoryPage> createState() => _OrderHistoryPageState();
+}
+
+class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
+  late final TextEditingController _searchController;
+  String _searchQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController()..addListener(_onSearchChanged);
+  }
+
+  @override
+  void dispose() {
+    _searchController
+      ..removeListener(_onSearchChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged() {
+    final nextQuery = _searchController.text;
+    if (nextQuery == _searchQuery) return;
+    setState(() {
+      _searchQuery = nextQuery;
+    });
+  }
+
+  List<OrderSummary> _filteredOrders(List<OrderSummary> orders) {
+    final normalizedQuery = _normalizeSearchText(_searchQuery);
+    if (normalizedQuery.isEmpty) return orders;
+
+    final tokens = normalizedQuery
+        .split(RegExp(r'\s+'))
+        .where((token) => token.isNotEmpty)
+        .toList(growable: false);
+
+    return <OrderSummary>[
+      for (final order in orders)
+        if (_matchesOrderQuery(
+          order,
+          normalizedQuery: normalizedQuery,
+          tokens: tokens,
+        ))
+          order,
+    ];
+  }
+
+  bool _matchesOrderQuery(
+    OrderSummary order, {
+    required String normalizedQuery,
+    required List<String> tokens,
+  }) {
+    final haystack = _normalizeSearchText(
+      '${_summaryTitle(order)} ${_summarySubtitle(order)} ${order.status} ${order.id}',
+    );
+    if (haystack.contains(normalizedQuery)) return true;
+    if (tokens.isEmpty) return false;
+    for (final token in tokens) {
+      if (!haystack.contains(token)) return false;
+    }
+    return true;
+  }
+
+  String _normalizeSearchText(String value) {
+    var normalized = value.toLowerCase().trim();
+    const replacements = <String, String>{
+      'á': 'a',
+      'à': 'a',
+      'ä': 'a',
+      'â': 'a',
+      'é': 'e',
+      'è': 'e',
+      'ë': 'e',
+      'ê': 'e',
+      'í': 'i',
+      'ì': 'i',
+      'ï': 'i',
+      'î': 'i',
+      'ó': 'o',
+      'ò': 'o',
+      'ö': 'o',
+      'ô': 'o',
+      'ú': 'u',
+      'ù': 'u',
+      'ü': 'u',
+      'û': 'u',
+      'ñ': 'n',
+    };
+
+    replacements.forEach((from, to) {
+      normalized = normalized.replaceAll(from, to);
+    });
+    return normalized.replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final ordersState = ref.watch(ordersHistoryViewModelProvider);
+    final trimmedQuery = _searchQuery.trim();
+    final hasQuery = trimmedQuery.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pedidos')),
@@ -36,13 +136,72 @@ class OrderHistoryPage extends ConsumerWidget {
                 return _buildMessageList(context, 'Aún no hay pedidos.');
               }
 
+              final filteredOrders = _filteredOrders(orders);
+              final showNoResults = hasQuery && filteredOrders.isEmpty;
+
               return ListView.separated(
                 key: const ValueKey('orders_history_list'),
                 padding: AppInsets.listPage,
-                itemCount: orders.length,
+                itemCount: showNoResults ? 2 : filteredOrders.length + 1,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
-                  final order = orders[index];
+                  if (index == 0) {
+                    return Card(
+                      child: Padding(
+                        padding: AppInsets.cardCompact,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.search_rounded,
+                              size: 20,
+                              color: Theme.of(context).colorScheme.secondary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                key: const ValueKey(
+                                  'order_history_search_input',
+                                ),
+                                controller: _searchController,
+                                textInputAction: TextInputAction.search,
+                                decoration: InputDecoration(
+                                  hintText: 'Buscar por pedido o comercio',
+                                  hintStyle: Theme.of(
+                                    context,
+                                  ).textTheme.bodyMedium,
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                ),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: const Color(0xFF212834)),
+                              ),
+                            ),
+                            if (hasQuery)
+                              IconButton(
+                                tooltip: 'Limpiar búsqueda',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: _searchController.clear,
+                                icon: const Icon(Icons.close_rounded),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  if (showNoResults) {
+                    return Card(
+                      child: Padding(
+                        padding: AppInsets.cardCompact,
+                        child: Text(
+                          'No encontramos pedidos para "$trimmedQuery".',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    );
+                  }
+
+                  final order = filteredOrders[index - 1];
                   return Card(
                     child: InkWell(
                       key: ValueKey('order_history_item_${order.id}'),

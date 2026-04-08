@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
-import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
@@ -24,6 +23,7 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   late final TextEditingController _searchController;
+  final LayerLink _searchFieldLayerLink = LayerLink();
   String _searchQuery = '';
 
   @override
@@ -77,6 +77,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       searchQuery: _searchQuery,
       searchController: _searchController,
       searchResultsState: searchResultsState,
+      searchFieldLayerLink: _searchFieldLayerLink,
       onLogout: () => ref.read(authViewModelProvider.notifier).logout(),
       onRefresh: _refreshCatalog,
       onClearSearch: _clearSearch,
@@ -96,6 +97,7 @@ class _HomeScaffold extends StatelessWidget {
     required this.searchQuery,
     required this.searchController,
     required this.searchResultsState,
+    required this.searchFieldLayerLink,
     required this.onLogout,
     required this.onRefresh,
     required this.onClearSearch,
@@ -107,6 +109,7 @@ class _HomeScaffold extends StatelessWidget {
   final String searchQuery;
   final TextEditingController searchController;
   final AsyncValue<List<HomeProductSearchResult>> searchResultsState;
+  final LayerLink searchFieldLayerLink;
   final VoidCallback onLogout;
   final Future<void> Function() onRefresh;
   final VoidCallback onClearSearch;
@@ -114,30 +117,60 @@ class _HomeScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isSearchActive = searchQuery.trim().isNotEmpty;
+    final overlayWidth = MediaQuery.sizeOf(context).width - 32;
+
     return Scaffold(
       appBar: _HomeAppBar(
         onLogout: onLogout,
         onOpenOrderHistory: onOpenOrderHistory,
       ),
       body: AppGradientSurface(
-        child: Column(
+        child: Stack(
           children: [
-            _WelcomeBlock(
-              email: userEmail,
-              searchController: searchController,
-              isSearchActive: searchQuery.trim().isNotEmpty,
-              onClearSearch: onClearSearch,
+            Column(
+              children: [
+                _WelcomeBlock(
+                  email: userEmail,
+                  searchController: searchController,
+                  searchFieldLayerLink: searchFieldLayerLink,
+                  isSearchActive: isSearchActive,
+                  onClearSearch: onClearSearch,
+                ),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: onRefresh,
+                    child: _CatalogBody(catalogState: catalogState),
+                  ),
+                ),
+              ],
             ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: onRefresh,
-                child: _CatalogBody(
-                  catalogState: catalogState,
-                  searchQuery: searchQuery,
-                  searchResultsState: searchResultsState,
+            if (isSearchActive)
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: false,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: CompositedTransformFollower(
+                      link: searchFieldLayerLink,
+                      showWhenUnlinked: false,
+                      targetAnchor: Alignment.bottomLeft,
+                      followerAnchor: Alignment.topLeft,
+                      offset: const Offset(0, 8),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: SizedBox(
+                          width: overlayWidth,
+                          child: _SearchSuggestionsList(
+                            searchQuery: searchQuery,
+                            searchResultsState: searchResultsState,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -180,12 +213,14 @@ class _WelcomeBlock extends StatelessWidget {
   const _WelcomeBlock({
     required this.email,
     required this.searchController,
+    required this.searchFieldLayerLink,
     required this.isSearchActive,
     required this.onClearSearch,
   });
 
   final String email;
   final TextEditingController searchController;
+  final LayerLink searchFieldLayerLink;
   final bool isSearchActive;
   final VoidCallback onClearSearch;
 
@@ -210,57 +245,60 @@ class _WelcomeBlock extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 14),
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE4E9F2)),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              children: [
-                const SizedBox(width: 6),
-                Icon(Icons.search, color: scheme.secondary, size: 20),
-                Expanded(
-                  child: TextField(
-                    controller: searchController,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: 'Buscar productos de cualquier comercio',
-                      hintStyle: Theme.of(context).textTheme.bodyMedium,
-                      border: InputBorder.none,
-                      isDense: true,
-                    ),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: const Color(0xFF212834),
-                    ),
-                  ),
-                ),
-                if (isSearchActive)
-                  IconButton(
-                    tooltip: 'Limpiar búsqueda',
-                    onPressed: onClearSearch,
-                    icon: const Icon(Icons.close_rounded),
-                    visualDensity: VisualDensity.compact,
-                  )
-                else
-                  AppPill(
-                    color: const Color(0xFFFFEAE8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    child: const Text(
-                      'HOT',
-                      style: TextStyle(
-                        color: Color(0xFFFF3B30),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+          CompositedTransformTarget(
+            link: searchFieldLayerLink,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE4E9F2)),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                children: [
+                  const SizedBox(width: 6),
+                  Icon(Icons.search, color: scheme.secondary, size: 20),
+                  Expanded(
+                    child: TextField(
+                      controller: searchController,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Buscar productos de cualquier comercio',
+                        hintStyle: Theme.of(context).textTheme.bodyMedium,
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: const Color(0xFF212834),
                       ),
                     ),
                   ),
-                const SizedBox(width: 4),
-              ],
+                  if (isSearchActive)
+                    IconButton(
+                      tooltip: 'Limpiar búsqueda',
+                      onPressed: onClearSearch,
+                      icon: const Icon(Icons.close_rounded),
+                      visualDensity: VisualDensity.compact,
+                    )
+                  else
+                    AppPill(
+                      color: const Color(0xFFFFEAE8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      child: const Text(
+                        'HOT',
+                        style: TextStyle(
+                          color: Color(0xFFFF3B30),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(width: 4),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -342,39 +380,12 @@ class _WelcomeBlock extends StatelessWidget {
 }
 
 class _CatalogBody extends StatelessWidget {
-  const _CatalogBody({
-    required this.catalogState,
-    required this.searchQuery,
-    required this.searchResultsState,
-  });
+  const _CatalogBody({required this.catalogState});
 
   final AsyncValue<List<Commerce>> catalogState;
-  final String searchQuery;
-  final AsyncValue<List<HomeProductSearchResult>> searchResultsState;
 
   @override
   Widget build(BuildContext context) {
-    final trimmedQuery = searchQuery.trim();
-    if (trimmedQuery.isNotEmpty) {
-      return searchResultsState.when(
-        loading: () => const _LoadingList(),
-        error: (error, _) => _MessageList(
-          message: _resolveCatalogErrorMessage(
-            error,
-            fallbackMessage: 'Ocurrió un error al buscar productos.',
-          ),
-        ),
-        data: (results) {
-          if (results.isEmpty) {
-            return _MessageList(
-              message: 'No encontramos productos para "$trimmedQuery".',
-            );
-          }
-          return _GlobalProductResultsList(results: results);
-        },
-      );
-    }
-
     return catalogState.when(
       loading: () => const _LoadingList(),
       error: (error, _) => _MessageList(
@@ -393,27 +404,80 @@ class _CatalogBody extends StatelessWidget {
   }
 }
 
-class _GlobalProductResultsList extends StatelessWidget {
-  const _GlobalProductResultsList({required this.results});
+class _SearchSuggestionsList extends StatelessWidget {
+  const _SearchSuggestionsList({
+    required this.searchQuery,
+    required this.searchResultsState,
+  });
 
-  final List<HomeProductSearchResult> results;
+  final String searchQuery;
+  final AsyncValue<List<HomeProductSearchResult>> searchResultsState;
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      key: const ValueKey('home_search_product_list'),
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
-      itemCount: results.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        return _GlobalProductResultItem(result: results[index]);
-      },
+    final trimmedQuery = searchQuery.trim();
+    if (trimmedQuery.isEmpty) return const SizedBox.shrink();
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE4E9F2)),
+      ),
+      child: searchResultsState.when(
+        loading: () => const Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: Center(
+            child: SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        ),
+        error: (error, _) => Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+          child: Text(
+            _resolveCatalogErrorMessage(
+              error,
+              fallbackMessage: 'No se pudo buscar productos.',
+            ),
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+        data: (results) {
+          if (results.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+              child: Text(
+                'No encontramos productos para "$trimmedQuery".',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            );
+          }
+
+          final visibleResults = results.take(6).toList(growable: false);
+          return ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 320),
+            child: ListView.separated(
+              key: const ValueKey('home_search_suggestions_list'),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              shrinkWrap: true,
+              itemCount: visibleResults.length,
+              separatorBuilder: (_, _) =>
+                  const Divider(height: 1, indent: 14, endIndent: 14),
+              itemBuilder: (context, index) {
+                return _SearchSuggestionItem(result: visibleResults[index]);
+              },
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
-class _GlobalProductResultItem extends StatelessWidget {
-  const _GlobalProductResultItem({required this.result});
+class _SearchSuggestionItem extends StatelessWidget {
+  const _SearchSuggestionItem({required this.result});
 
   final HomeProductSearchResult result;
 
@@ -421,67 +485,59 @@ class _GlobalProductResultItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final product = result.product;
     final commerce = result.commerce;
-    final theme = Theme.of(context);
     final description = product.description.trim();
+    final theme = Theme.of(context);
 
-    return Card(
-      child: InkWell(
-        key: ValueKey('search_product_${commerce.id}_${product.id}'),
-        borderRadius: BorderRadius.circular(24),
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => CommercePage(commerce: commerce),
-            ),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              _ProductSearchAvatar(imageUrl: product.imageUrl),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(product.name, style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 2),
-                    Text(
-                      commerce.name,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: const Color(0xFF3C5DD8),
-                      ),
-                    ),
-                    if (description.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+    return InkWell(
+      key: ValueKey('search_suggestion_${commerce.id}_${product.id}'),
+      onTap: () {
+        FocusScope.of(context).unfocus();
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CommercePage(commerce: commerce),
+          ),
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Row(
+          children: [
+            _ProductSearchAvatar(imageUrl: product.imageUrl),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppPill(
-                    padding: AppInsets.pillCompact,
-                    child: Text(
-                      CurrencyFormatter.formatGuarani(product.price),
-                      style: theme.textTheme.titleSmall,
+                  Text(
+                    product.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    commerce.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: const Color(0xFF3C5DD8),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  const Icon(Icons.chevron_right_rounded),
+                  if (description.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.arrow_outward_rounded, size: 18),
+          ],
         ),
       ),
     );
@@ -657,19 +713,19 @@ class _ProductSearchAvatar extends StatelessWidget {
     }
 
     return SizedBox(
-      width: 62,
-      height: 62,
+      width: 48,
+      height: 48,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         child: Image.network(
           trimmedImageUrl,
           fit: BoxFit.cover,
           loadingBuilder: (context, child, loadingProgress) {
             if (loadingProgress == null) return child;
             return const AppShimmerPlaceholder(
-              width: 62,
-              height: 62,
-              borderRadius: BorderRadius.all(Radius.circular(18)),
+              width: 48,
+              height: 48,
+              borderRadius: BorderRadius.all(Radius.circular(14)),
             );
           },
           errorBuilder: (_, _, _) => const _ProductSearchAvatarFallback(),
@@ -685,10 +741,10 @@ class _ProductSearchAvatarFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 62,
-      height: 62,
+      width: 48,
+      height: 48,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         gradient: const LinearGradient(
           colors: <Color>[Color(0xFFEFF3FF), Color(0xFFDDE6FF)],
           begin: Alignment.topLeft,
