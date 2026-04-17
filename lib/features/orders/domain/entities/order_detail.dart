@@ -8,6 +8,7 @@ class OrderDetail {
     required this.id,
     required this.status,
     required this.items,
+    this.version,
     this.fulfillmentType = OrderFulfillmentType.delivery,
     this.totalAmount,
     this.currency,
@@ -22,6 +23,7 @@ class OrderDetail {
   final String id;
   final String status;
   final List<OrderDetailItem> items;
+  final int? version;
   final OrderFulfillmentType fulfillmentType;
   final double? totalAmount;
   final String? currency;

@@ -192,6 +192,7 @@ void main() {
         OrderDetail(
           id: 'o_5000',
           status: 'CREATED',
+          version: 2,
           merchantName: 'La Pizzería',
           merchantId: 'c_pizza',
           address: 'Av. Santa Teresa 2450',

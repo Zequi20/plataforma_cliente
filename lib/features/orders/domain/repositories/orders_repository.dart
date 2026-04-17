@@ -15,7 +15,7 @@ abstract class OrdersRepository {
 
   Future<OrderCreationResult> addItemsToOrder({
     required String orderId,
-    required String merchantId,
+    required int expectedVersion,
     required List<OrderItemInput> items,
   });
 
@@ -25,10 +25,11 @@ abstract class OrdersRepository {
 }
 
 class OrderCreationResult {
-  const OrderCreationResult({this.orderId, this.status});
+  const OrderCreationResult({this.orderId, this.status, this.version});
 
   final String? orderId;
   final String? status;
+  final int? version;
 }
 
 class OrderCreationException implements Exception {

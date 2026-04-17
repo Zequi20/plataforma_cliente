@@ -18,10 +18,16 @@ import '../../../orders/presentation/viewmodels/orders_history_viewmodel.dart';
 import '../viewmodels/commerce_products_viewmodel.dart';
 
 class CommercePage extends ConsumerStatefulWidget {
-  const CommercePage({super.key, required this.commerce, this.orderIdToUpdate});
+  const CommercePage({
+    super.key,
+    required this.commerce,
+    this.orderIdToUpdate,
+    this.orderVersionToUpdate,
+  });
 
   final Commerce commerce;
   final String? orderIdToUpdate;
+  final int? orderVersionToUpdate;
 
   @override
   ConsumerState<CommercePage> createState() => _CommercePageState();
@@ -120,6 +126,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
             commerce: widget.commerce,
             lines: lines,
             orderIdToUpdate: widget.orderIdToUpdate,
+            orderVersionToUpdate: widget.orderVersionToUpdate,
           ),
         ),
       );

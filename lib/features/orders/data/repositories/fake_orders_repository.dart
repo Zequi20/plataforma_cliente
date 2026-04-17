@@ -18,6 +18,7 @@ class FakeOrdersRepository implements OrdersRepository {
     OrderDetail(
       id: 'o_1001',
       status: 'DELIVERED',
+      version: 3,
       merchantName: 'La Pizzería',
       merchantId: 'c_pizza',
       address: 'Av. Mariscal Lopez 123',
@@ -84,6 +85,7 @@ class FakeOrdersRepository implements OrdersRepository {
       OrderDetail(
         id: orderId,
         status: 'CREATED',
+        version: 0,
         merchantId: merchantId,
         fulfillmentType: fulfillmentType,
         address: normalizedAddress,
@@ -93,13 +95,13 @@ class FakeOrdersRepository implements OrdersRepository {
         items: orderItems,
       ),
     );
-    return OrderCreationResult(orderId: orderId, status: 'CREATED');
+    return OrderCreationResult(orderId: orderId, status: 'CREATED', version: 0);
   }
 
   @override
   Future<OrderCreationResult> addItemsToOrder({
     required String orderId,
-    required String merchantId,
+    required int expectedVersion,
     required List<OrderItemInput> items,
   }) async {
     await Future<void>.delayed(artificialDelay);
@@ -121,12 +123,10 @@ class FakeOrdersRepository implements OrdersRepository {
       );
     }
 
-    final existingMerchantId = existingOrder.merchantId?.trim();
-    if (existingMerchantId != null &&
-        existingMerchantId.isNotEmpty &&
-        existingMerchantId != merchantId.trim()) {
+    final currentVersion = existingOrder.version ?? 0;
+    if (expectedVersion != currentVersion) {
       throw const OrderCreationException(
-        'Solo puedes agregar productos del mismo comercio.',
+        'El pedido cambió mientras agregabas productos. Intenta nuevamente.',
       );
     }
 
@@ -158,6 +158,7 @@ class FakeOrdersRepository implements OrdersRepository {
       id: existingOrder.id,
       status: existingOrder.status,
       items: mergedItems.values.toList(growable: false),
+      version: currentVersion + 1,
       fulfillmentType: existingOrder.fulfillmentType,
       totalAmount: existingOrder.totalAmount,
       currency: existingOrder.currency,
@@ -169,7 +170,11 @@ class FakeOrdersRepository implements OrdersRepository {
       updatedAt: DateTime.now(),
     );
 
-    return OrderCreationResult(orderId: existingOrder.id, status: 'UPDATED');
+    return OrderCreationResult(
+      orderId: existingOrder.id,
+      status: 'UPDATED',
+      version: currentVersion + 1,
+    );
   }
 
   @override

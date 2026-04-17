@@ -83,7 +83,7 @@ class ApiOrdersRepository implements OrdersRepository {
   @override
   Future<OrderCreationResult> addItemsToOrder({
     required String orderId,
-    required String merchantId,
+    required int expectedVersion,
     required List<OrderItemInput> items,
   }) async {
     if (items.isEmpty) {
@@ -91,7 +91,7 @@ class ApiOrdersRepository implements OrdersRepository {
     }
 
     final payload = <String, Object?>{
-      'merchantId': _intOrString(merchantId),
+      'expectedVersion': expectedVersion,
       'items': <Map<String, Object?>>[
         for (final item in items)
           {
@@ -102,14 +102,13 @@ class ApiOrdersRepository implements OrdersRepository {
     };
 
     try {
-      final response = await _dio.post<Object?>(
+      final response = await _dio.patch<Object?>(
         '$baseUrl/orders/$orderId/items',
         data: payload,
         options: Options(
           headers: <String, String>{
             'Accept': apiAcceptHeader,
             'Content-Type': apiJsonMediaType,
-            'Idempotency-Key': _idempotencyKey(),
           },
         ),
       );
@@ -185,6 +184,7 @@ class ApiOrdersRepository implements OrdersRepository {
     return OrderCreationResult(
       orderId: _readString(json, const ['id', 'orderId', 'order_id']),
       status: _readString(json, const ['status', 'orderStatus']),
+      version: _readInt(json, const ['version']),
     );
   }
 
@@ -265,6 +265,7 @@ class ApiOrdersRepository implements OrdersRepository {
       id: id,
       status: _readString(json, const ['status', 'orderStatus']) ?? 'PENDING',
       items: items,
+      version: _readInt(json, const ['version']),
       fulfillmentType: _readFulfillmentType(json),
       totalAmount: total,
       currency: _readString(json, const ['currency', 'orderCurrency']),

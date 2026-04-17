@@ -19,11 +19,13 @@ class CheckoutPage extends ConsumerStatefulWidget {
     required this.commerce,
     required this.lines,
     this.orderIdToUpdate,
+    this.orderVersionToUpdate,
   });
 
   final Commerce commerce;
   final List<CheckoutLine> lines;
   final String? orderIdToUpdate;
+  final int? orderVersionToUpdate;
 
   @override
   ConsumerState<CheckoutPage> createState() => _CheckoutPageState();
@@ -100,6 +102,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   Future<void> _submit() async {
     if (_isSubmitting) return;
 
+    if (_isUpdatingOrder && !_canUpdateOrderVersion()) {
+      await showGenericErrorDialog(
+        context,
+        title: 'Error al actualizar pedido',
+        details: 'No se pudo obtener la versión actual del pedido.',
+      );
+      return;
+    }
+
     if (!_isUpdatingOrder) {
       final formState = _formKey.currentState;
       if (formState == null || !formState.validate()) return;
@@ -115,10 +126,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           OrderItemInput(productId: line.product.id, quantity: line.quantity),
       ];
       final repository = ref.read(ordersRepositoryProvider);
+      final orderIdToUpdate = widget.orderIdToUpdate?.trim();
+      final orderVersionToUpdate = widget.orderVersionToUpdate;
       final result = _isUpdatingOrder
           ? await repository.addItemsToOrder(
-              orderId: widget.orderIdToUpdate!.trim(),
-              merchantId: widget.commerce.id,
+              orderId: orderIdToUpdate!,
+              expectedVersion: orderVersionToUpdate!,
               items: items,
             )
           : await repository.createOrder(
@@ -156,6 +169,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         });
       }
     }
+  }
+
+  bool _canUpdateOrderVersion() {
+    final orderId = widget.orderIdToUpdate?.trim();
+    if (orderId == null || orderId.isEmpty) return false;
+    return widget.orderVersionToUpdate != null;
   }
 
   @override
@@ -268,7 +287,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         ),
         trailing: FilledButton(
           key: const ValueKey('checkout_confirm_button'),
-          onPressed: _isSubmitting ? null : _submit,
+          onPressed:
+              _isSubmitting || (_isUpdatingOrder && !_canUpdateOrderVersion())
+              ? null
+              : _submit,
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,

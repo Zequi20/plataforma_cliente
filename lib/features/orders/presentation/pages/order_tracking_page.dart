@@ -90,6 +90,10 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
       _showMessage('Este pedido ya no permite agregar productos.');
       return;
     }
+    if (order.version == null) {
+      _showMessage('No se pudo obtener la versión actual del pedido.');
+      return;
+    }
 
     final merchantId = order.merchantId?.trim() ?? '';
     final merchantName = order.merchantName?.trim() ?? '';
@@ -118,8 +122,11 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
 
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              CommercePage(commerce: commerce, orderIdToUpdate: order.id),
+          builder: (_) => CommercePage(
+            commerce: commerce,
+            orderIdToUpdate: order.id,
+            orderVersionToUpdate: order.version,
+          ),
         ),
       );
     } catch (error) {
@@ -220,6 +227,9 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   String? _addItemsUnavailableReason(OrderDetail order) {
     if (!OrderStatusPresenter.canAddItems(order.status)) {
       return 'Este pedido ya no permite agregar productos.';
+    }
+    if (order.version == null) {
+      return 'No se pudo obtener la versión actual del pedido.';
     }
     final merchantId = order.merchantId?.trim() ?? '';
     final merchantName = order.merchantName?.trim() ?? '';
