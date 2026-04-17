@@ -8,6 +8,7 @@ import 'package:y4pido_app/features/auth/presentation/viewmodels/auth_viewmodel.
 import 'package:y4pido_app/features/catalog/data/repositories/fake_catalog_repository.dart';
 import 'package:y4pido_app/features/catalog/presentation/viewmodels/catalog_viewmodel.dart';
 import 'package:y4pido_app/features/orders/data/repositories/fake_orders_repository.dart';
+import 'package:y4pido_app/features/orders/domain/entities/order_detail.dart';
 import 'package:y4pido_app/features/orders/presentation/viewmodels/orders_viewmodel.dart';
 
 void main() {
@@ -62,6 +63,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Checkout'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('checkout_address')),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.enterText(
       find.byKey(const ValueKey('checkout_address')),
       'Av. Santa Teresa 2450',
@@ -75,6 +81,60 @@ void main() {
       find.byKey(const ValueKey('order_tracking_content')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Checkout supports pickup flow without address', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(const FakeAuthRepository()),
+          catalogRepositoryProvider.overrideWithValue(
+            const FakeCatalogRepository(),
+          ),
+          ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+        ],
+        child: const Y4PidoApp(),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('login_email')),
+      'user@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login_password')),
+      '1234',
+    );
+    await tester.tap(find.byKey(const ValueKey('login_button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('commerce_c_pizza')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('add_product_p_marg')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('place_order_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Checkout'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('checkout_address')),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.byKey(const ValueKey('checkout_address')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('checkout_fulfillment_pickup')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pedido #o_2000'), findsOneWidget);
+    expect(find.text('Modalidad: Retiro en local'), findsOneWidget);
   });
 
   testWidgets('Open orders history and navigate to tracking page', (
@@ -124,4 +184,95 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'Tracking can add products to the same order when status allows',
+    (WidgetTester tester) async {
+      final seededOrders = <OrderDetail>[
+        OrderDetail(
+          id: 'o_5000',
+          status: 'CREATED',
+          merchantName: 'La Pizzería',
+          merchantId: 'c_pizza',
+          address: 'Av. Santa Teresa 2450',
+          notes: 'Sin cebolla',
+          createdAt: DateTime(2026, 4, 1, 12, 10),
+          totalAmount: 24.9,
+          currency: 'PYG',
+          items: const <OrderDetailItem>[
+            OrderDetailItem(
+              productId: 'p_marg',
+              productName: 'Pizza Margarita',
+              quantity: 1,
+              unitPrice: 24.9,
+              lineTotal: 24.9,
+            ),
+          ],
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(
+              const FakeAuthRepository(),
+            ),
+            catalogRepositoryProvider.overrideWithValue(
+              const FakeCatalogRepository(),
+            ),
+            ordersRepositoryProvider.overrideWithValue(
+              FakeOrdersRepository(seededOrders: seededOrders),
+            ),
+          ],
+          child: const Y4PidoApp(),
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const ValueKey('login_email')),
+        'user@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('login_password')),
+        '1234',
+      );
+      await tester.tap(find.byKey(const ValueKey('login_button')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('open_order_history_button')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('order_history_item_o_5000')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pedido #o_5000'), findsOneWidget);
+      expect(find.text('1 x Pizza Margarita'), findsOneWidget);
+
+      final addProductsButton = find.byKey(
+        const ValueKey('tracking_add_products_button'),
+      );
+      await tester.scrollUntilVisible(
+        addProductsButton,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(addProductsButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('La Pizzería'), findsWidgets);
+      await tester.tap(find.byKey(const ValueKey('add_product_p_marg')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('place_order_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Agregar productos'), findsOneWidget);
+      expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pedido #o_5000'), findsOneWidget);
+      expect(find.text('2 x Pizza Margarita'), findsOneWidget);
+    },
+  );
 }

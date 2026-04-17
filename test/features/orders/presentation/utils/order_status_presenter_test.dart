@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:y4pido_app/features/orders/domain/entities/order_fulfillment_type.dart';
 import 'package:y4pido_app/features/orders/presentation/utils/order_status_presenter.dart';
 
 void main() {
@@ -27,6 +28,37 @@ void main() {
       expect(OrderStatusPresenter.normalize('placed'), equals('CREATED'));
       expect(OrderStatusPresenter.label('placed'), equals('Creado'));
       expect(OrderStatusPresenter.timelineIndex('placed'), equals(0));
+    });
+
+    test('allows adding items only for early order states', () {
+      expect(OrderStatusPresenter.canAddItems('PENDING'), isTrue);
+      expect(OrderStatusPresenter.canAddItems('CREATED'), isTrue);
+      expect(OrderStatusPresenter.canAddItems('CONFIRMED'), isTrue);
+      expect(OrderStatusPresenter.canAddItems('ASSIGNED'), isFalse);
+      expect(OrderStatusPresenter.canAddItems('IN_TRANSIT'), isFalse);
+      expect(OrderStatusPresenter.canAddItems('DELIVERED'), isFalse);
+      expect(OrderStatusPresenter.canAddItems('CANCELLED'), isFalse);
+    });
+
+    test('uses shorter timeline for pickup orders', () {
+      expect(
+        OrderStatusPresenter.timelineStatusesFor(OrderFulfillmentType.pickup),
+        equals(const <String>['CREATED', 'CONFIRMED', 'DELIVERED']),
+      );
+      expect(
+        OrderStatusPresenter.timelineIndex(
+          'DELIVERED',
+          fulfillmentType: OrderFulfillmentType.pickup,
+        ),
+        equals(2),
+      );
+      expect(
+        OrderStatusPresenter.timelineIndex(
+          'ASSIGNED',
+          fulfillmentType: OrderFulfillmentType.pickup,
+        ),
+        equals(-1),
+      );
     });
   });
 }

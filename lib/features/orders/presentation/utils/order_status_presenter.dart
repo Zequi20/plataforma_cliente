@@ -1,3 +1,5 @@
+import '../../domain/entities/order_fulfillment_type.dart';
+
 class OrderStatusPresenter {
   const OrderStatusPresenter._();
 
@@ -6,6 +8,11 @@ class OrderStatusPresenter {
     'CONFIRMED',
     'ASSIGNED',
     'IN_TRANSIT',
+    'DELIVERED',
+  ];
+  static const List<String> _pickupTimelineStatuses = <String>[
+    'CREATED',
+    'CONFIRMED',
     'DELIVERED',
   ];
 
@@ -45,15 +52,40 @@ class OrderStatusPresenter {
     }
   }
 
-  static int timelineIndex(String rawStatus) {
+  static List<String> timelineStatusesFor(
+    OrderFulfillmentType fulfillmentType,
+  ) {
+    if (fulfillmentType == OrderFulfillmentType.pickup) {
+      return _pickupTimelineStatuses;
+    }
+    return timelineStatuses;
+  }
+
+  static int timelineIndex(
+    String rawStatus, {
+    OrderFulfillmentType fulfillmentType = OrderFulfillmentType.delivery,
+  }) {
     final normalized = normalize(rawStatus);
     if (normalized == 'PENDING') return 0;
-    final index = timelineStatuses.indexOf(normalized);
+    final statuses = timelineStatusesFor(fulfillmentType);
+    final index = statuses.indexOf(normalized);
+    if (index >= 0) return index;
+    if (fulfillmentType == OrderFulfillmentType.pickup &&
+        normalized == 'IN_TRANSIT') {
+      return statuses.indexOf('CONFIRMED');
+    }
     return index;
   }
 
   static bool isFinished(String rawStatus) {
     final normalized = normalize(rawStatus);
     return normalized == 'DELIVERED' || normalized == 'CANCELLED';
+  }
+
+  static bool canAddItems(String rawStatus) {
+    final normalized = normalize(rawStatus);
+    return normalized == 'PENDING' ||
+        normalized == 'CREATED' ||
+        normalized == 'CONFIRMED';
   }
 }

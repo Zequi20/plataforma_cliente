@@ -114,6 +114,7 @@ class ApiCatalogRepository implements CatalogRepository {
       description:
           _readString(json, const ['description', 'details', 'summary']) ?? '',
       price: _readDouble(json, const ['price', 'unitPrice']) ?? 0,
+      currency: _readString(json, const ['currency', 'orderCurrency']) ?? 'PYG',
       imageUrl:
           (metadata == null
               ? null

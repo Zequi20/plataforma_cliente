@@ -6,6 +6,7 @@ import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
@@ -285,6 +286,7 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
 
   String _summarySubtitle(OrderSummary order) {
     final values = <String>['Pedido #${order.id}'];
+    values.add(order.fulfillmentType.label);
 
     values.add('${order.itemsCount} item${order.itemsCount == 1 ? '' : 's'}');
 

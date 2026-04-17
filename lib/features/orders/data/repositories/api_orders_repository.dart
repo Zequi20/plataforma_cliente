@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/config/app_env.dart';
 import '../../../../core/network/problem_details.dart';
 import '../../domain/entities/order_detail.dart';
+import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_item_input.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -20,6 +21,8 @@ class ApiOrdersRepository implements OrdersRepository {
   @override
   Future<OrderCreationResult> createOrder({
     required String merchantId,
+    required OrderFulfillmentType fulfillmentType,
+    required String currency,
     required List<OrderItemInput> items,
     String? address,
     String? notes,
@@ -28,9 +31,21 @@ class ApiOrdersRepository implements OrdersRepository {
       throw const OrderCreationException('Selecciona al menos un producto.');
     }
 
+    final normalizedCurrency = currency.trim().toUpperCase();
+    if (normalizedCurrency.isEmpty) {
+      throw const OrderCreationException(
+        'No se pudo determinar la moneda del pedido.',
+      );
+    }
+
+    final resolvedAddress = _resolvedAddress(
+      fulfillmentType: fulfillmentType,
+      address: address,
+    );
     final payload = <String, Object?>{
       'merchantId': _intOrString(merchantId),
-      'address': _resolvedAddress(address),
+      'fulfillmentType': fulfillmentType.apiValue,
+      'currency': normalizedCurrency,
       'items': <Map<String, Object?>>[
         for (final item in items)
           {
@@ -39,6 +54,9 @@ class ApiOrdersRepository implements OrdersRepository {
           },
       ],
     };
+    if (resolvedAddress != null) {
+      payload['address'] = resolvedAddress;
+    }
     final normalizedNotes = notes?.trim();
     if (normalizedNotes != null && normalizedNotes.isNotEmpty) {
       payload['notes'] = normalizedNotes;
@@ -63,14 +81,56 @@ class ApiOrdersRepository implements OrdersRepository {
   }
 
   @override
+  Future<OrderCreationResult> addItemsToOrder({
+    required String orderId,
+    required String merchantId,
+    required List<OrderItemInput> items,
+  }) async {
+    if (items.isEmpty) {
+      throw const OrderCreationException('Selecciona al menos un producto.');
+    }
+
+    final payload = <String, Object?>{
+      'merchantId': _intOrString(merchantId),
+      'items': <Map<String, Object?>>[
+        for (final item in items)
+          {
+            'productId': _intOrString(item.productId),
+            'quantity': item.quantity,
+          },
+      ],
+    };
+
+    try {
+      final response = await _dio.post<Object?>(
+        '$baseUrl/orders/$orderId/items',
+        data: payload,
+        options: Options(
+          headers: <String, String>{
+            'Accept': apiAcceptHeader,
+            'Content-Type': apiJsonMediaType,
+            'Idempotency-Key': _idempotencyKey(),
+          },
+        ),
+      );
+
+      final mappedResult = _mapOrderCreationResult(response.data);
+      final resolvedOrderId = mappedResult.orderId?.trim();
+      if (resolvedOrderId != null && resolvedOrderId.isNotEmpty) {
+        return mappedResult;
+      }
+      return OrderCreationResult(orderId: orderId, status: mappedResult.status);
+    } on DioException catch (error) {
+      throw OrderCreationException(_resolveUpdateOrderError(error));
+    }
+  }
+
+  @override
   Future<List<OrderSummary>> listOrders({int limit = 20}) async {
     try {
       final response = await _dio.get<Object?>(
         '$baseUrl/orders',
-        queryParameters: <String, Object>{
-          'limit': limit,
-          'expand': 'merchant',
-        },
+        queryParameters: <String, Object>{'limit': limit, 'expand': 'merchant'},
         options: Options(headers: const {'Accept': apiAcceptHeader}),
       );
 
@@ -147,6 +207,7 @@ class ApiOrdersRepository implements OrdersRepository {
       id: id,
       status: _readString(json, const ['status', 'orderStatus']) ?? 'PENDING',
       itemsCount: itemsCount,
+      fulfillmentType: _readFulfillmentType(json),
       totalAmount: _readDouble(json, const [
         'total',
         'totalAmount',
@@ -186,6 +247,7 @@ class ApiOrdersRepository implements OrdersRepository {
 
     final id = _readString(json, const ['id', 'orderId', 'order_id']);
     if (id == null) return null;
+    final merchant = _asMap(json['merchant']);
 
     final items = _readItems(
       json,
@@ -203,14 +265,23 @@ class ApiOrdersRepository implements OrdersRepository {
       id: id,
       status: _readString(json, const ['status', 'orderStatus']) ?? 'PENDING',
       items: items,
+      fulfillmentType: _readFulfillmentType(json),
       totalAmount: total,
       currency: _readString(json, const ['currency', 'orderCurrency']),
-      merchantName: _readString(json, const [
-        'merchantName',
-        'commerceName',
-        'storeName',
-      ]),
-      merchantId: _readString(json, const ['merchantId', 'commerceId']),
+      merchantName:
+          _readString(json, const [
+            'merchantName',
+            'commerceName',
+            'storeName',
+          ]) ??
+          (merchant == null
+              ? null
+              : _readString(merchant, const ['name', 'merchantName'])),
+      merchantId:
+          _readString(json, const ['merchantId', 'commerceId']) ??
+          (merchant == null
+              ? null
+              : _readString(merchant, const ['id', 'merchantId'])),
       address: _readString(json, const ['address', 'deliveryAddress']),
       notes: _readString(json, const ['notes', 'note', 'comment']),
       createdAt: _readDateTime(json, const [
@@ -268,12 +339,41 @@ class ApiOrdersRepository implements OrdersRepository {
     return total;
   }
 
-  String _resolvedAddress(String? address) {
-    final trimmedAddress = address?.trim();
-    if (trimmedAddress == null || trimmedAddress.isEmpty) {
-      return 'Direccion pendiente de confirmacion';
+  String? _resolvedAddress({
+    required OrderFulfillmentType fulfillmentType,
+    String? address,
+  }) {
+    if (!fulfillmentType.requiresAddress) {
+      return null;
+    }
+
+    final trimmedAddress = address?.trim() ?? '';
+    if (trimmedAddress.isEmpty) {
+      throw const OrderCreationException('Ingresa la dirección de entrega.');
+    }
+    if (trimmedAddress.length < 6) {
+      throw const OrderCreationException('La dirección es demasiado corta.');
     }
     return trimmedAddress;
+  }
+
+  OrderFulfillmentType _readFulfillmentType(Map<String, dynamic> json) {
+    final fulfillment = _asMap(json['fulfillment']);
+    final metadata = _asJsonMap(json['metadata']);
+    final rawFulfillmentType =
+        _readString(json, const [
+          'fulfillmentType',
+          'fulfillment_type',
+          'orderFulfillmentType',
+          'order_fulfillment_type',
+        ]) ??
+        (fulfillment == null
+            ? null
+            : _readString(fulfillment, const ['type', 'fulfillmentType'])) ??
+        (metadata == null
+            ? null
+            : _readString(metadata, const ['fulfillmentType']));
+    return orderFulfillmentTypeFromRaw(rawFulfillmentType);
   }
 
   String _idempotencyKey() {
@@ -340,6 +440,35 @@ class ApiOrdersRepository implements OrdersRepository {
       return 'El servidor de pedidos no responde correctamente.';
     }
     return 'No se pudo consultar el historial de pedidos.';
+  }
+
+  String _resolveUpdateOrderError(DioException error) {
+    final problem = error.problemDetails;
+    final statusCode = resolveErrorStatusCode(error, details: problem);
+    final problemMessage = problem?.message(preferViolation: statusCode == 400);
+    if (problemMessage != null) {
+      return problemMessage;
+    }
+
+    if (statusCode == null) {
+      return 'No se pudo conectar con el servidor de pedidos.';
+    }
+    if (statusCode == 400) {
+      return 'Los productos seleccionados no son validos para este pedido.';
+    }
+    if (statusCode == 401 || statusCode == 403) {
+      return 'No tienes permisos para actualizar este pedido.';
+    }
+    if (statusCode == 404) {
+      return 'No se encontro el pedido solicitado.';
+    }
+    if (statusCode == 409) {
+      return 'Este pedido ya no permite agregar productos.';
+    }
+    if (statusCode >= 500) {
+      return 'El servidor de pedidos no responde correctamente.';
+    }
+    return 'No se pudo actualizar el pedido.';
   }
 
   Map<String, dynamic>? _extractObject(Object? payload) {

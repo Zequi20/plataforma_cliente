@@ -5,7 +5,12 @@ import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../catalog/domain/entities/commerce.dart';
+import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../catalog/presentation/pages/commerce_page.dart';
+import '../../../catalog/presentation/viewmodels/catalog_viewmodel.dart';
 import '../../domain/entities/order_detail.dart';
+import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../realtime/orders_realtime_service.dart';
 import '../utils/order_status_presenter.dart';
@@ -23,6 +28,7 @@ class OrderTrackingPage extends ConsumerStatefulWidget {
 
 class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   late final OrdersRealtimeService _realtime;
+  bool _isNavigatingToCommerce = false;
 
   @override
   void initState() {
@@ -66,11 +72,161 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
                 ref.invalidate(orderDetailProvider(widget.orderId));
               },
             ),
-            data: (order) => _OrderTrackingContent(order: order),
+            data: (order) => _OrderTrackingContent(
+              order: order,
+              isOpeningCommerce: _isNavigatingToCommerce,
+              addItemsUnavailableReason: _addItemsUnavailableReason(order),
+              onOpenCommerce: () => _openCommerce(order),
+            ),
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _openCommerce(OrderDetail order) async {
+    if (_isNavigatingToCommerce) return;
+    if (!OrderStatusPresenter.canAddItems(order.status)) {
+      _showMessage('Este pedido ya no permite agregar productos.');
+      return;
+    }
+
+    final merchantId = order.merchantId?.trim() ?? '';
+    final merchantName = order.merchantName?.trim() ?? '';
+    if (merchantId.isEmpty && merchantName.isEmpty) {
+      _showMessage('No se pudo identificar el comercio de este pedido.');
+      return;
+    }
+
+    setState(() {
+      _isNavigatingToCommerce = true;
+    });
+
+    try {
+      final commerces = await _loadCommerces();
+      if (!mounted) return;
+
+      final commerce = _findCommerce(
+        commerces,
+        merchantId: merchantId,
+        merchantName: merchantName,
+      );
+      if (commerce == null) {
+        _showMessage('No encontramos el comercio para este pedido.');
+        return;
+      }
+
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              CommercePage(commerce: commerce, orderIdToUpdate: order.id),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is CatalogException
+          ? error.message.trim()
+          : 'No se pudo abrir el comercio.';
+      _showMessage(message.isEmpty ? 'No se pudo abrir el comercio.' : message);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isNavigatingToCommerce = false;
+        });
+      }
+    }
+  }
+
+  Future<List<Commerce>> _loadCommerces() async {
+    final cachedCommerces = ref.read(catalogViewModelProvider).valueOrNull;
+    if (cachedCommerces != null && cachedCommerces.isNotEmpty) {
+      return cachedCommerces;
+    }
+    return ref.read(catalogRepositoryProvider).listCommerces();
+  }
+
+  Commerce? _findCommerce(
+    List<Commerce> commerces, {
+    required String merchantId,
+    required String merchantName,
+  }) {
+    if (merchantId.isNotEmpty) {
+      for (final commerce in commerces) {
+        if (_matchesMerchantId(commerce.id, merchantId)) {
+          return commerce;
+        }
+      }
+    }
+
+    if (merchantName.isNotEmpty) {
+      final normalizedName = _normalizeText(merchantName);
+      for (final commerce in commerces) {
+        if (_normalizeText(commerce.name) == normalizedName) {
+          return commerce;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  bool _matchesMerchantId(String commerceId, String merchantId) {
+    if (commerceId.trim() == merchantId.trim()) return true;
+    final commerceNumericId = int.tryParse(commerceId.trim());
+    final merchantNumericId = int.tryParse(merchantId.trim());
+    if (commerceNumericId == null || merchantNumericId == null) return false;
+    return commerceNumericId == merchantNumericId;
+  }
+
+  String _normalizeText(String value) {
+    var normalized = value.toLowerCase().trim();
+    const replacements = <String, String>{
+      'á': 'a',
+      'à': 'a',
+      'ä': 'a',
+      'â': 'a',
+      'é': 'e',
+      'è': 'e',
+      'ë': 'e',
+      'ê': 'e',
+      'í': 'i',
+      'ì': 'i',
+      'ï': 'i',
+      'î': 'i',
+      'ó': 'o',
+      'ò': 'o',
+      'ö': 'o',
+      'ô': 'o',
+      'ú': 'u',
+      'ù': 'u',
+      'ü': 'u',
+      'û': 'u',
+      'ñ': 'n',
+    };
+
+    replacements.forEach((from, to) {
+      normalized = normalized.replaceAll(from, to);
+    });
+    return normalized.replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String? _addItemsUnavailableReason(OrderDetail order) {
+    if (!OrderStatusPresenter.canAddItems(order.status)) {
+      return 'Este pedido ya no permite agregar productos.';
+    }
+    final merchantId = order.merchantId?.trim() ?? '';
+    final merchantName = order.merchantName?.trim() ?? '';
+    if (merchantId.isEmpty && merchantName.isEmpty) {
+      return 'No se pudo identificar el comercio de este pedido.';
+    }
+    return null;
   }
 
   String _resolveTrackingErrorMessage(Object error) {
@@ -116,13 +272,27 @@ class _ErrorState extends StatelessWidget {
 }
 
 class _OrderTrackingContent extends StatelessWidget {
-  const _OrderTrackingContent({required this.order});
+  const _OrderTrackingContent({
+    required this.order,
+    required this.isOpeningCommerce,
+    required this.addItemsUnavailableReason,
+    required this.onOpenCommerce,
+  });
 
   final OrderDetail order;
+  final bool isOpeningCommerce;
+  final String? addItemsUnavailableReason;
+  final VoidCallback onOpenCommerce;
 
   @override
   Widget build(BuildContext context) {
-    final timelineIndex = OrderStatusPresenter.timelineIndex(order.status);
+    final timelineStatuses = OrderStatusPresenter.timelineStatusesFor(
+      order.fulfillmentType,
+    );
+    final timelineIndex = OrderStatusPresenter.timelineIndex(
+      order.status,
+      fulfillmentType: order.fulfillmentType,
+    );
 
     return ListView(
       key: const ValueKey('order_tracking_content'),
@@ -150,7 +320,13 @@ class _OrderTrackingContent extends StatelessWidget {
                 if (order.merchantName != null &&
                     order.merchantName!.isNotEmpty)
                   _InfoLine(label: 'Comercio', value: order.merchantName!),
-                if (order.address != null && order.address!.isNotEmpty)
+                _InfoLine(
+                  label: 'Modalidad',
+                  value: order.fulfillmentType.label,
+                ),
+                if (order.fulfillmentType.requiresAddress &&
+                    order.address != null &&
+                    order.address!.isNotEmpty)
                   _InfoLine(label: 'Dirección', value: order.address!),
                 if (order.createdAt != null)
                   _InfoLine(
@@ -181,7 +357,10 @@ class _OrderTrackingContent extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodyMedium,
                   )
                 else
-                  _TrackingTimeline(currentIndex: timelineIndex),
+                  _TrackingTimeline(
+                    statuses: timelineStatuses,
+                    currentIndex: timelineIndex,
+                  ),
               ],
             ),
           ),
@@ -224,6 +403,30 @@ class _OrderTrackingContent extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          key: const ValueKey('tracking_add_products_button'),
+          onPressed: isOpeningCommerce || addItemsUnavailableReason != null
+              ? null
+              : onOpenCommerce,
+          icon: isOpeningCommerce
+              ? const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+              : const Icon(Icons.add_shopping_cart_rounded),
+          label: const Text('Agregar más productos de este comercio'),
+        ),
+        if (addItemsUnavailableReason != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            addItemsUnavailableReason!,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
       ],
     );
   }
@@ -240,14 +443,13 @@ class _OrderTrackingContent extends StatelessWidget {
 }
 
 class _TrackingTimeline extends StatelessWidget {
-  const _TrackingTimeline({required this.currentIndex});
+  const _TrackingTimeline({required this.statuses, required this.currentIndex});
 
+  final List<String> statuses;
   final int currentIndex;
 
   @override
   Widget build(BuildContext context) {
-    final statuses = OrderStatusPresenter.timelineStatuses;
-
     return Column(
       children: [
         for (var i = 0; i < statuses.length; i++)

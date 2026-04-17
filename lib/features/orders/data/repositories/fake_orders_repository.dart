@@ -1,4 +1,5 @@
 import '../../domain/entities/order_detail.dart';
+import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/entities/order_item_input.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -39,6 +40,8 @@ class FakeOrdersRepository implements OrdersRepository {
   @override
   Future<OrderCreationResult> createOrder({
     required String merchantId,
+    required OrderFulfillmentType fulfillmentType,
+    required String currency,
     required List<OrderItemInput> items,
     String? address,
     String? notes,
@@ -46,6 +49,24 @@ class FakeOrdersRepository implements OrdersRepository {
     await Future<void>.delayed(artificialDelay);
     if (items.isEmpty) {
       throw const OrderCreationException('Selecciona al menos un producto.');
+    }
+
+    final normalizedCurrency = currency.trim().toUpperCase();
+    if (normalizedCurrency.isEmpty) {
+      throw const OrderCreationException(
+        'No se pudo determinar la moneda del pedido.',
+      );
+    }
+
+    String? normalizedAddress;
+    if (fulfillmentType.requiresAddress) {
+      normalizedAddress = address?.trim() ?? '';
+      if (normalizedAddress.isEmpty) {
+        throw const OrderCreationException('Ingresa la dirección de entrega.');
+      }
+      if (normalizedAddress.length < 6) {
+        throw const OrderCreationException('La dirección es demasiado corta.');
+      }
     }
 
     final orderId = 'o_${_sequence++}';
@@ -64,13 +85,91 @@ class FakeOrdersRepository implements OrdersRepository {
         id: orderId,
         status: 'CREATED',
         merchantId: merchantId,
-        address: address,
+        fulfillmentType: fulfillmentType,
+        address: normalizedAddress,
         notes: notes,
+        currency: normalizedCurrency,
         createdAt: DateTime.now(),
         items: orderItems,
       ),
     );
     return OrderCreationResult(orderId: orderId, status: 'CREATED');
+  }
+
+  @override
+  Future<OrderCreationResult> addItemsToOrder({
+    required String orderId,
+    required String merchantId,
+    required List<OrderItemInput> items,
+  }) async {
+    await Future<void>.delayed(artificialDelay);
+    if (items.isEmpty) {
+      throw const OrderCreationException('Selecciona al menos un producto.');
+    }
+
+    final orderIndex = _orders.indexWhere((order) => order.id == orderId);
+    if (orderIndex < 0) {
+      throw const OrderCreationException(
+        'No se encontro el pedido solicitado.',
+      );
+    }
+
+    final existingOrder = _orders[orderIndex];
+    if (!_canAddItemsToOrder(existingOrder.status)) {
+      throw const OrderCreationException(
+        'Este pedido ya no permite agregar productos.',
+      );
+    }
+
+    final existingMerchantId = existingOrder.merchantId?.trim();
+    if (existingMerchantId != null &&
+        existingMerchantId.isNotEmpty &&
+        existingMerchantId != merchantId.trim()) {
+      throw const OrderCreationException(
+        'Solo puedes agregar productos del mismo comercio.',
+      );
+    }
+
+    final mergedItems = <String, OrderDetailItem>{
+      for (final item in existingOrder.items) item.productId: item,
+    };
+    for (final item in items) {
+      final existingItem = mergedItems[item.productId];
+      if (existingItem == null) {
+        mergedItems[item.productId] = OrderDetailItem(
+          productId: item.productId,
+          productName: item.productId,
+          quantity: item.quantity,
+        );
+        continue;
+      }
+      mergedItems[item.productId] = OrderDetailItem(
+        productId: existingItem.productId,
+        productName: existingItem.productName,
+        quantity: existingItem.quantity + item.quantity,
+        unitPrice: existingItem.unitPrice,
+        lineTotal: existingItem.unitPrice == null
+            ? null
+            : existingItem.unitPrice! * (existingItem.quantity + item.quantity),
+      );
+    }
+
+    _orders[orderIndex] = OrderDetail(
+      id: existingOrder.id,
+      status: existingOrder.status,
+      items: mergedItems.values.toList(growable: false),
+      fulfillmentType: existingOrder.fulfillmentType,
+      totalAmount: existingOrder.totalAmount,
+      currency: existingOrder.currency,
+      merchantName: existingOrder.merchantName,
+      merchantId: existingOrder.merchantId,
+      address: existingOrder.address,
+      notes: existingOrder.notes,
+      createdAt: existingOrder.createdAt,
+      updatedAt: DateTime.now(),
+    );
+
+    return OrderCreationResult(orderId: existingOrder.id, status: 'UPDATED');
   }
 
   @override
@@ -83,6 +182,7 @@ class FakeOrdersRepository implements OrdersRepository {
             id: order.id,
             status: order.status,
             itemsCount: order.items.length,
+            fulfillmentType: order.fulfillmentType,
             totalAmount: order.totalAmount,
             currency: order.currency,
             merchantName: order.merchantName,
@@ -105,5 +205,12 @@ class FakeOrdersRepository implements OrdersRepository {
     }
 
     throw const OrderHistoryException('No se encontro el pedido solicitado.');
+  }
+
+  bool _canAddItemsToOrder(String status) {
+    final normalized = status.trim().toUpperCase().replaceAll('-', '_');
+    return normalized == 'PENDING' ||
+        normalized == 'CREATED' ||
+        normalized == 'CONFIRMED';
   }
 }

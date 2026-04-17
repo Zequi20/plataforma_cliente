@@ -18,9 +18,10 @@ import '../../../orders/presentation/viewmodels/orders_history_viewmodel.dart';
 import '../viewmodels/commerce_products_viewmodel.dart';
 
 class CommercePage extends ConsumerStatefulWidget {
-  const CommercePage({super.key, required this.commerce});
+  const CommercePage({super.key, required this.commerce, this.orderIdToUpdate});
 
   final Commerce commerce;
+  final String? orderIdToUpdate;
 
   @override
   ConsumerState<CommercePage> createState() => _CommercePageState();
@@ -31,6 +32,8 @@ class _CommercePageState extends ConsumerState<CommercePage> {
   late final TextEditingController _searchController;
   String _searchQuery = '';
   bool _isNavigatingToCheckout = false;
+  bool get _isUpdatingOrder =>
+      (widget.orderIdToUpdate?.trim().isNotEmpty ?? false);
 
   @override
   void initState() {
@@ -113,7 +116,11 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     try {
       final result = await Navigator.of(context).push<OrderCreationResult>(
         MaterialPageRoute<OrderCreationResult>(
-          builder: (_) => CheckoutPage(commerce: widget.commerce, lines: lines),
+          builder: (_) => CheckoutPage(
+            commerce: widget.commerce,
+            lines: lines,
+            orderIdToUpdate: widget.orderIdToUpdate,
+          ),
         ),
       );
       if (!mounted || result == null) return;
@@ -123,10 +130,24 @@ class _CommercePageState extends ConsumerState<CommercePage> {
       });
 
       ref.invalidate(ordersHistoryViewModelProvider);
+      if (_isUpdatingOrder) {
+        ref.invalidate(orderDetailProvider(widget.orderIdToUpdate!.trim()));
+      }
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Pedido confirmado.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isUpdatingOrder
+                ? 'Productos agregados al pedido.'
+                : 'Pedido confirmado.',
+          ),
+        ),
+      );
+
+      if (_isUpdatingOrder) {
+        Navigator.of(context).pop();
+        return;
+      }
 
       final orderId = result.orderId?.trim();
       if (orderId == null || orderId.isEmpty) return;
@@ -298,7 +319,11 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                           ),
                         ),
                       )
-                    : const Text('Ir al checkout'),
+                    : Text(
+                        _isUpdatingOrder
+                            ? 'Agregar al pedido'
+                            : 'Ir al checkout',
+                      ),
               ),
             ),
     );

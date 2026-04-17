@@ -1,13 +1,22 @@
 import '../entities/order_item_input.dart';
 import '../entities/order_detail.dart';
+import '../entities/order_fulfillment_type.dart';
 import '../entities/order_summary.dart';
 
 abstract class OrdersRepository {
   Future<OrderCreationResult> createOrder({
     required String merchantId,
+    required OrderFulfillmentType fulfillmentType,
+    required String currency,
     required List<OrderItemInput> items,
     String? address,
     String? notes,
+  });
+
+  Future<OrderCreationResult> addItemsToOrder({
+    required String orderId,
+    required String merchantId,
+    required List<OrderItemInput> items,
   });
 
   Future<List<OrderSummary>> listOrders({int limit = 20});

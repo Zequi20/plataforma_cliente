@@ -1,11 +1,14 @@
 import 'package:flutter/foundation.dart';
 
+import 'order_fulfillment_type.dart';
+
 @immutable
 class OrderDetail {
   const OrderDetail({
     required this.id,
     required this.status,
     required this.items,
+    this.fulfillmentType = OrderFulfillmentType.delivery,
     this.totalAmount,
     this.currency,
     this.merchantName,
@@ -19,6 +22,7 @@ class OrderDetail {
   final String id;
   final String status;
   final List<OrderDetailItem> items;
+  final OrderFulfillmentType fulfillmentType;
   final double? totalAmount;
   final String? currency;
   final String? merchantName;
