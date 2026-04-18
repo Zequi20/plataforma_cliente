@@ -281,21 +281,10 @@ class _WelcomeBlock extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                     )
                   else
-                    AppPill(
-                      color: const Color(0xFFFFEAE8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      child: const Text(
-                        'HOT',
-                        style: TextStyle(
-                          color: Color(0xFFFF3B30),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
+                    SizedBox(
+                      width: 32,
+                      height: 32,
+                    ), // Mantener espacio para el botón
                   const SizedBox(width: 4),
                 ],
               ),
