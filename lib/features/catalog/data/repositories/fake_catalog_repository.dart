@@ -83,6 +83,8 @@ class FakeCatalogRepository implements CatalogRepository {
       description: 'Sesión práctica de 60 minutos.',
       price: 45.00,
       type: CatalogItemType.service,
+      serviceDurationMinutes: 60,
+      serviceRequiresAppointment: true,
     ),
     Product(
       id: 's_burger_combo',
@@ -91,6 +93,8 @@ class FakeCatalogRepository implements CatalogRepository {
       description: 'Servicio para eventos pequeños.',
       price: 120.00,
       type: CatalogItemType.service,
+      serviceDurationMinutes: 120,
+      serviceRequiresAppointment: true,
     ),
     Product(
       id: 's_market_restock',
@@ -99,6 +103,8 @@ class FakeCatalogRepository implements CatalogRepository {
       description: 'Reposición personalizada en 2 horas.',
       price: 35.00,
       type: CatalogItemType.service,
+      serviceDurationMinutes: 30,
+      serviceRequiresAppointment: false,
     ),
   ];
 

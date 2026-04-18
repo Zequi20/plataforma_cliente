@@ -39,6 +39,8 @@ class Product {
     this.currency = 'PYG',
     this.imageUrl,
     this.type = CatalogItemType.product,
+    this.serviceDurationMinutes,
+    this.serviceRequiresAppointment,
   });
 
   final String id;
@@ -49,4 +51,6 @@ class Product {
   final String currency;
   final String? imageUrl;
   final CatalogItemType type;
+  final int? serviceDurationMinutes;
+  final bool? serviceRequiresAppointment;
 }

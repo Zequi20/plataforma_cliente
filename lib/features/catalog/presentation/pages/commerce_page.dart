@@ -122,6 +122,10 @@ class _CommercePageState extends ConsumerState<CommercePage> {
   void _addProduct(Product product) {
     setState(() {
       final currentQuantity = _selectedQuantities[product.id] ?? 0;
+      if (product.type.isService) {
+        _selectedQuantities[product.id] = 1;
+        return;
+      }
       _selectedQuantities[product.id] = currentQuantity + 1;
     });
   }
@@ -205,6 +209,38 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     final itemWord = count == 1 ? 'ítem' : 'ítems';
     final selectedWord = count == 1 ? 'seleccionado' : 'seleccionados';
     return '$count $itemWord $selectedWord';
+  }
+
+  String _selectedItemsSummaryLabel(List<Product> products) {
+    final typeById = <String, CatalogItemType>{
+      for (final product in products) product.id: product.type,
+    };
+    var selectedProducts = 0;
+    var selectedServices = 0;
+
+    for (final entry in _selectedQuantities.entries) {
+      final quantity = entry.value;
+      if (quantity <= 0) continue;
+      final type = typeById[entry.key];
+      if (type == null) continue;
+      if (type.isService) {
+        selectedServices += quantity;
+      } else {
+        selectedProducts += quantity;
+      }
+    }
+
+    if (selectedProducts > 0 && selectedServices > 0) {
+      final productsLabel = selectedProducts == 1 ? 'producto' : 'productos';
+      final servicesLabel = selectedServices == 1 ? 'servicio' : 'servicios';
+      return '$selectedProducts $productsLabel + $selectedServices $servicesLabel';
+    }
+    if (selectedServices > 0) {
+      final reservationWord = selectedServices == 1 ? 'reserva' : 'reservas';
+      final selectedWord = selectedServices == 1 ? 'activa' : 'activas';
+      return '$selectedServices $reservationWord $selectedWord';
+    }
+    return _selectedItemsLabel(selectedProducts);
   }
 
   String _emptyStateMessage({required String query}) {
@@ -327,6 +363,9 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     final products = productsState.valueOrNull;
     final selectedUnits = _selectedUnitsCount;
     final selectedTotal = products == null ? 0.0 : _selectedTotal(products);
+    final selectedLabel = products == null
+        ? _selectedItemsLabel(selectedUnits)
+        : _selectedItemsSummaryLabel(products);
 
     return Scaffold(
       appBar: AppBar(title: Text(commerce.name)),
@@ -346,7 +385,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _selectedItemsLabel(selectedUnits),
+                    selectedLabel,
                     style: Theme.of(
                       context,
                     ).textTheme.titleSmall?.copyWith(color: Colors.white),
@@ -524,21 +563,34 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final filter in _CatalogTypeFilter.values)
-                        ChoiceChip(
-                          key: ValueKey('commerce_filter_${filter.name}'),
-                          label: Text(filter.label),
-                          selected: _selectedTypeFilter == filter,
-                          onSelected: (selected) {
-                            if (!selected) return;
-                            _selectTypeFilter(filter);
-                          },
-                        ),
-                    ],
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (
+                          var index = 0;
+                          index < _CatalogTypeFilter.values.length;
+                          index++
+                        ) ...[
+                          if (index > 0) const SizedBox(width: 8),
+                          ChoiceChip(
+                            key: ValueKey(
+                              'commerce_filter_${_CatalogTypeFilter.values[index].name}',
+                            ),
+                            label: Text(_CatalogTypeFilter.values[index].label),
+                            selected:
+                                _selectedTypeFilter ==
+                                _CatalogTypeFilter.values[index],
+                            onSelected: (selected) {
+                              if (!selected) return;
+                              _selectTypeFilter(
+                                _CatalogTypeFilter.values[index],
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -560,8 +612,14 @@ class _CommercePageState extends ConsumerState<CommercePage> {
 
         final product = visibleProducts[index - 2];
         final quantity = _quantityFor(product);
+        final cardColor = switch (product.type) {
+          CatalogItemType.product =>
+            quantity > 0 ? const Color(0xFFFFF1EF) : Colors.white,
+          CatalogItemType.service =>
+            quantity > 0 ? const Color(0xFFE9F7F7) : Colors.white,
+        };
         return Card(
-          color: quantity > 0 ? const Color(0xFFFFF1EF) : Colors.white,
+          color: cardColor,
           child: Padding(
             padding: AppInsets.cardCompact,
             child: Row(
@@ -613,75 +671,20 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                           style: theme.textTheme.bodyMedium,
                         ),
                       ],
+                      if (product.type.isService) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        _ServiceMetaPills(product: product),
+                      ],
                       const SizedBox(height: AppSpacing.xl),
                       Row(
                         children: [
                           const Spacer(),
-                          if (quantity == 0)
-                            FilledButton.tonal(
-                              key: ValueKey('add_product_${product.id}'),
-                              onPressed: () => _addProduct(product),
-                              child: const Text('Agregar'),
-                            )
-                          else
-                            AppPill(
-                              color: Theme.of(context).colorScheme.primary,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.sm,
-                                vertical: AppSpacing.xs,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    key: ValueKey(
-                                      'decrease_product_${product.id}',
-                                    ),
-                                    tooltip: 'Quitar ${product.name}',
-                                    visualDensity: VisualDensity.compact,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 30,
-                                      minHeight: 30,
-                                    ),
-                                    onPressed: () => _removeProduct(product),
-                                    color: Colors.white,
-                                    icon: const Icon(
-                                      Icons.remove_rounded,
-                                      size: 18,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 24,
-                                    child: Text(
-                                      '$quantity',
-                                      key: ValueKey(
-                                        'quantity_product_${product.id}',
-                                      ),
-                                      textAlign: TextAlign.center,
-                                      style: theme.textTheme.titleSmall
-                                          ?.copyWith(color: Colors.white),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    key: ValueKey(
-                                      'increase_product_${product.id}',
-                                    ),
-                                    tooltip: 'Agregar ${product.name}',
-                                    visualDensity: VisualDensity.compact,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 30,
-                                      minHeight: 30,
-                                    ),
-                                    onPressed: () => _addProduct(product),
-                                    color: Colors.white,
-                                    icon: const Icon(
-                                      Icons.add_rounded,
-                                      size: 18,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          _ItemSelector(
+                            product: product,
+                            quantity: quantity,
+                            onAdd: () => _addProduct(product),
+                            onRemove: () => _removeProduct(product),
+                          ),
                         ],
                       ),
                     ],
@@ -692,6 +695,155 @@ class _CommercePageState extends ConsumerState<CommercePage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _ServiceMetaPills extends StatelessWidget {
+  const _ServiceMetaPills({required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = product.serviceDurationMinutes;
+    final requiresAppointment = product.serviceRequiresAppointment;
+
+    final chips = <Widget>[];
+    if (duration != null && duration > 0) {
+      chips.add(
+        AppPill(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.schedule_rounded, size: 14),
+              const SizedBox(width: 4),
+              Text(
+                '$duration min',
+                style: Theme.of(context).textTheme.displaySmall,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (requiresAppointment != null) {
+      chips.add(
+        AppPill(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                requiresAppointment
+                    ? Icons.event_available_rounded
+                    : Icons.event_busy_rounded,
+                size: 14,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                requiresAppointment ? 'Con cita' : 'Sin cita previa',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (chips.isEmpty) return const SizedBox.shrink();
+
+    return Wrap(spacing: 8, runSpacing: 8, children: chips);
+  }
+}
+
+class _ItemSelector extends StatelessWidget {
+  const _ItemSelector({
+    required this.product,
+    required this.quantity,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final Product product;
+  final int quantity;
+  final VoidCallback onAdd;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (product.type.isService) {
+      if (quantity == 0) {
+        return FilledButton.icon(
+          key: ValueKey('add_product_${product.id}'),
+          onPressed: onAdd,
+          icon: const Icon(Icons.calendar_month_rounded, size: 18),
+          label: const Text('Reservar'),
+        );
+      }
+
+      return FilledButton.tonalIcon(
+        key: ValueKey('decrease_product_${product.id}'),
+        onPressed: onRemove,
+        icon: const Icon(Icons.check_circle_rounded, size: 18),
+        label: const Text('Reservado'),
+      );
+    }
+
+    if (quantity == 0) {
+      return FilledButton.tonal(
+        key: ValueKey('add_product_${product.id}'),
+        onPressed: onAdd,
+        child: const Text('Agregar'),
+      );
+    }
+
+    return AppPill(
+      color: theme.colorScheme.primary,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: ValueKey('decrease_product_${product.id}'),
+            tooltip: 'Quitar ${product.name}',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            onPressed: onRemove,
+            color: Colors.white,
+            icon: const Icon(Icons.remove_rounded, size: 18),
+          ),
+          SizedBox(
+            width: 24,
+            child: Text(
+              '$quantity',
+              key: ValueKey('quantity_product_${product.id}'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall?.copyWith(color: Colors.white),
+            ),
+          ),
+          IconButton(
+            key: ValueKey('increase_product_${product.id}'),
+            tooltip: 'Agregar ${product.name}',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            onPressed: onAdd,
+            color: Colors.white,
+            icon: const Icon(Icons.add_rounded, size: 18),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -737,20 +889,26 @@ class _ProductImageThumbnailFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gradientColors = type.isService
+        ? const <Color>[Color(0xFFEAF8F8), Color(0xFFD6F0F0)]
+        : const <Color>[Color(0xFFFFF0EE), Color(0xFFFFDCD8)];
+    final iconColor = type.isService
+        ? const Color(0xFF087F7C)
+        : const Color(0xFFFF3B30);
     return Container(
       width: 72,
       height: 72,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        gradient: const LinearGradient(
-          colors: <Color>[Color(0xFFFFF0EE), Color(0xFFFFDCD8)],
+        gradient: LinearGradient(
+          colors: gradientColors,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
       ),
       child: Icon(
         type.isService ? Icons.handyman_rounded : Icons.fastfood_rounded,
-        color: const Color(0xFFFF3B30),
+        color: iconColor,
         size: 30,
       ),
     );

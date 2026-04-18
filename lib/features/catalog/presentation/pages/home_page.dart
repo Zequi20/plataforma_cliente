@@ -753,20 +753,26 @@ class _ProductSearchAvatarFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gradientColors = type.isService
+        ? const <Color>[Color(0xFFEAF8F8), Color(0xFFD6F0F0)]
+        : const <Color>[Color(0xFFEFF3FF), Color(0xFFDDE6FF)];
+    final iconColor = type.isService
+        ? const Color(0xFF087F7C)
+        : const Color(0xFF3C5DD8);
     return Container(
       width: 48,
       height: 48,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        gradient: const LinearGradient(
-          colors: <Color>[Color(0xFFEFF3FF), Color(0xFFDDE6FF)],
+        gradient: LinearGradient(
+          colors: gradientColors,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
       ),
       child: Icon(
         type.isService ? Icons.handyman_rounded : Icons.fastfood_rounded,
-        color: const Color(0xFF3C5DD8),
+        color: iconColor,
         size: 28,
       ),
     );

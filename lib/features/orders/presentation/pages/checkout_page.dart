@@ -31,6 +31,15 @@ class CheckoutPage extends ConsumerStatefulWidget {
   ConsumerState<CheckoutPage> createState() => _CheckoutPageState();
 }
 
+enum _CheckoutItemProfile {
+  products,
+  services,
+  mixed;
+
+  bool get isServiceOnly => this == _CheckoutItemProfile.services;
+  bool get hasServices => this != _CheckoutItemProfile.products;
+}
+
 class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   static const double _deliveryFee = 7000;
 
@@ -42,6 +51,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   OrderFulfillmentType _fulfillmentType = OrderFulfillmentType.delivery;
   bool get _isUpdatingOrder =>
       (widget.orderIdToUpdate?.trim().isNotEmpty ?? false);
+  _CheckoutItemProfile get _itemProfile {
+    final hasProducts = widget.lines.any((line) => line.product.type.isProduct);
+    final hasServices = widget.lines.any((line) => line.product.type.isService);
+    if (hasProducts && hasServices) return _CheckoutItemProfile.mixed;
+    if (hasServices) return _CheckoutItemProfile.services;
+    return _CheckoutItemProfile.products;
+  }
 
   double get _subtotal {
     return widget.lines.fold<double>(
@@ -78,7 +94,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
     final normalized = value?.trim() ?? '';
     if (normalized.isEmpty) {
-      return 'Ingresa la dirección de entrega.';
+      return switch (_itemProfile) {
+        _CheckoutItemProfile.products => 'Ingresa la dirección de entrega.',
+        _CheckoutItemProfile.services =>
+          'Ingresa la dirección para realizar el servicio.',
+        _CheckoutItemProfile.mixed =>
+          'Ingresa la dirección para entrega y servicio.',
+      };
     }
     if (normalized.length < 6) {
       return 'La dirección es demasiado corta.';
@@ -177,6 +199,23 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     return widget.orderVersionToUpdate != null;
   }
 
+  String get _addressTitle {
+    return switch (_itemProfile) {
+      _CheckoutItemProfile.products => 'Dirección de entrega',
+      _CheckoutItemProfile.services => 'Dirección del servicio',
+      _CheckoutItemProfile.mixed => 'Dirección de entrega y servicio',
+    };
+  }
+
+  String get _addressHint {
+    return switch (_itemProfile) {
+      _CheckoutItemProfile.products => 'Ej: Av. Santa Teresa 2450',
+      _CheckoutItemProfile.services =>
+        'Ej: Av. Santa Teresa 2450, consultorio 3B',
+      _CheckoutItemProfile.mixed => 'Ej: Av. Santa Teresa 2450, torre A',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final totalLabel = _isUpdatingOrder ? 'Ítems' : 'Total';
@@ -206,6 +245,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 _FulfillmentTypeCard(
                   selectedType: _fulfillmentType,
                   enabled: !_isSubmitting,
+                  itemProfile: _itemProfile,
                   onChanged: _selectFulfillmentType,
                 ),
                 if (_fulfillmentType.requiresAddress) ...[
@@ -233,7 +273,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                               ),
                               const SizedBox(width: 10),
                               Text(
-                                'Dirección de entrega',
+                                _addressTitle,
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
                             ],
@@ -242,9 +282,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           TextFormField(
                             key: const ValueKey('checkout_address'),
                             controller: _addressController,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: 'Dirección',
-                              hintText: 'Ej: Av. Santa Teresa 2450',
+                              hintText: _addressHint,
                             ),
                             validator: _validateAddress,
                             enabled: !_isSubmitting,
@@ -259,6 +299,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   controller: _notesController,
                   enabled: !_isSubmitting,
                   fulfillmentType: _fulfillmentType,
+                  itemProfile: _itemProfile,
                 ),
               ],
               const SizedBox(height: 12),
@@ -314,19 +355,22 @@ class _FulfillmentTypeCard extends StatelessWidget {
   const _FulfillmentTypeCard({
     required this.selectedType,
     required this.enabled,
+    required this.itemProfile,
     required this.onChanged,
   });
 
   final OrderFulfillmentType selectedType;
   final bool enabled;
+  final _CheckoutItemProfile itemProfile;
   final ValueChanged<OrderFulfillmentType> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final isDelivery = selectedType == OrderFulfillmentType.delivery;
+    final presentation = _FulfillmentPresentation.forProfile(itemProfile);
     final description = isDelivery
-        ? 'Te llevamos el pedido a la dirección que indiques.'
-        : 'Retiras tu pedido directamente en el local.';
+        ? presentation.deliveryDescription
+        : presentation.pickupDescription;
 
     return Card(
       child: Padding(
@@ -335,35 +379,34 @@ class _FulfillmentTypeCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Modalidad de pedido',
+              presentation.title,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Row(
               children: [
-                ChoiceChip(
-                  key: const ValueKey('checkout_fulfillment_delivery'),
-                  label: const Text('Delivery'),
-                  selected: isDelivery,
-                  onSelected: enabled
-                      ? (isSelected) {
-                          if (!isSelected) return;
-                          onChanged(OrderFulfillmentType.delivery);
-                        }
-                      : null,
+                Expanded(
+                  child: _FulfillmentOptionCard(
+                    key: const ValueKey('checkout_fulfillment_delivery'),
+                    selected: isDelivery,
+                    enabled: enabled,
+                    icon: presentation.deliveryIcon,
+                    title: presentation.deliveryLabel,
+                    subtitle: presentation.deliveryTagline,
+                    onTap: () => onChanged(OrderFulfillmentType.delivery),
+                  ),
                 ),
-                ChoiceChip(
-                  key: const ValueKey('checkout_fulfillment_pickup'),
-                  label: const Text('Pickup'),
-                  selected: !isDelivery,
-                  onSelected: enabled
-                      ? (isSelected) {
-                          if (!isSelected) return;
-                          onChanged(OrderFulfillmentType.pickup);
-                        }
-                      : null,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _FulfillmentOptionCard(
+                    key: const ValueKey('checkout_fulfillment_pickup'),
+                    selected: !isDelivery,
+                    enabled: enabled,
+                    icon: presentation.pickupIcon,
+                    title: presentation.pickupLabel,
+                    subtitle: presentation.pickupTagline,
+                    onTap: () => onChanged(OrderFulfillmentType.pickup),
+                  ),
                 ),
               ],
             ),
@@ -376,22 +419,161 @@ class _FulfillmentTypeCard extends StatelessWidget {
   }
 }
 
+class _FulfillmentOptionCard extends StatelessWidget {
+  const _FulfillmentOptionCard({
+    super.key,
+    required this.selected,
+    required this.enabled,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final bool enabled;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final selectedBorderColor = theme.colorScheme.primary;
+    final selectedSurfaceColor = theme.colorScheme.primary.withValues(
+      alpha: 0.1,
+    );
+    final normalBorderColor = const Color(0xFFD7DEEA);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: selected ? selectedSurfaceColor : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? selectedBorderColor : normalBorderColor,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: selected
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.secondary,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: selected ? theme.colorScheme.primary : null,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(subtitle, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FulfillmentPresentation {
+  const _FulfillmentPresentation({
+    required this.title,
+    required this.deliveryLabel,
+    required this.pickupLabel,
+    required this.deliveryTagline,
+    required this.pickupTagline,
+    required this.deliveryDescription,
+    required this.pickupDescription,
+    required this.deliveryIcon,
+    required this.pickupIcon,
+  });
+
+  final String title;
+  final String deliveryLabel;
+  final String pickupLabel;
+  final String deliveryTagline;
+  final String pickupTagline;
+  final String deliveryDescription;
+  final String pickupDescription;
+  final IconData deliveryIcon;
+  final IconData pickupIcon;
+
+  factory _FulfillmentPresentation.forProfile(_CheckoutItemProfile profile) {
+    return switch (profile) {
+      _CheckoutItemProfile.products => const _FulfillmentPresentation(
+        title: 'Modalidad de pedido',
+        deliveryLabel: 'Delivery',
+        pickupLabel: 'Pickup',
+        deliveryTagline: 'Te lo llevamos',
+        pickupTagline: 'Retiras en local',
+        deliveryDescription:
+            'Te llevamos el pedido a la dirección que indiques.',
+        pickupDescription: 'Retiras tu pedido directamente en el local.',
+        deliveryIcon: Icons.delivery_dining_rounded,
+        pickupIcon: Icons.store_mall_directory_rounded,
+      ),
+      _CheckoutItemProfile.services => const _FulfillmentPresentation(
+        title: 'Modalidad del servicio',
+        deliveryLabel: 'A domicilio',
+        pickupLabel: 'En local',
+        deliveryTagline: 'Vamos hasta tu dirección',
+        pickupTagline: 'Asistes al comercio',
+        deliveryDescription:
+            'Realizamos el servicio en la dirección que indiques.',
+        pickupDescription:
+            'Realizas el servicio directamente en el local del comercio.',
+        deliveryIcon: Icons.home_work_rounded,
+        pickupIcon: Icons.business_center_rounded,
+      ),
+      _CheckoutItemProfile.mixed => const _FulfillmentPresentation(
+        title: 'Modalidad de entrega y servicio',
+        deliveryLabel: 'Domicilio',
+        pickupLabel: 'Retiro/local',
+        deliveryTagline: 'Entrega + servicio en sitio',
+        pickupTagline: 'Retiro + servicio en local',
+        deliveryDescription:
+            'Entregamos los productos y realizamos el servicio en tu dirección.',
+        pickupDescription:
+            'Retiras los productos y realizas el servicio en el local.',
+        deliveryIcon: Icons.local_shipping_rounded,
+        pickupIcon: Icons.local_activity_rounded,
+      ),
+    };
+  }
+}
+
 class _CheckoutNotesCard extends StatelessWidget {
   const _CheckoutNotesCard({
     required this.controller,
     required this.enabled,
     required this.fulfillmentType,
+    required this.itemProfile,
   });
 
   final TextEditingController controller;
   final bool enabled;
   final OrderFulfillmentType fulfillmentType;
+  final _CheckoutItemProfile itemProfile;
 
   @override
   Widget build(BuildContext context) {
-    final hintText = fulfillmentType == OrderFulfillmentType.delivery
-        ? 'Ej: tocar timbre, dejar en portería'
-        : 'Ej: pasaré a retirar después de las 19:00';
+    final hintText = _notesHint(
+      itemProfile: itemProfile,
+      fulfillmentType: fulfillmentType,
+    );
 
     return Card(
       child: Padding(
@@ -434,6 +616,25 @@ class _CheckoutNotesCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _notesHint({
+    required _CheckoutItemProfile itemProfile,
+    required OrderFulfillmentType fulfillmentType,
+  }) {
+    if (itemProfile.isServiceOnly) {
+      return fulfillmentType == OrderFulfillmentType.delivery
+          ? 'Ej: horario preferido y referencia del lugar'
+          : 'Ej: disponibilidad para realizar el servicio';
+    }
+    if (itemProfile.hasServices) {
+      return fulfillmentType == OrderFulfillmentType.delivery
+          ? 'Ej: dejar en portería y coordinar servicio desde las 18:00'
+          : 'Ej: retiro rápido y servicio en local a las 19:00';
+    }
+    return fulfillmentType == OrderFulfillmentType.delivery
+        ? 'Ej: tocar timbre, dejar en portería'
+        : 'Ej: pasaré a retirar después de las 19:00';
   }
 }
 
@@ -536,10 +737,40 @@ class _CheckoutItemsCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text('${line.quantity} x ${line.product.name}'),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        line.product.type.isService
+                            ? Icons.calendar_month_rounded
+                            : Icons.shopping_bag_outlined,
+                        size: 16,
+                        color: line.product.type.isService
+                            ? const Color(0xFF087F7C)
+                            : const Color(0xFF3C5DD8),
+                      ),
                     ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _lineTitle(line),
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          if (line.product.type.isService &&
+                              line.product.serviceDurationMinutes != null &&
+                              line.product.serviceDurationMinutes! > 0)
+                            Text(
+                              'Duración estimada: ${line.product.serviceDurationMinutes} min',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Text(
                       CurrencyFormatter.formatGuarani(line.lineTotal),
                       style: theme.textTheme.titleSmall,
@@ -569,6 +800,14 @@ class _CheckoutItemsCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _lineTitle(CheckoutLine line) {
+    if (line.product.type.isService) {
+      if (line.quantity <= 1) return 'Reserva • ${line.product.name}';
+      return '${line.quantity} reservas • ${line.product.name}';
+    }
+    return '${line.quantity} x ${line.product.name}';
   }
 }
 

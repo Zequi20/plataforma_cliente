@@ -156,6 +156,15 @@ class ApiCatalogRepository implements CatalogRepository {
         _readString(json, const ['type', 'itemType', 'productType']),
         fallback: fallbackType,
       ),
+      serviceDurationMinutes: metadata == null
+          ? null
+          : _readInt(metadata, const ['durationMinutes', 'duration']),
+      serviceRequiresAppointment: metadata == null
+          ? null
+          : _readBool(metadata, const [
+              'requiresAppointment',
+              'appointmentRequired',
+            ]),
     );
   }
 
@@ -237,6 +246,26 @@ class ApiCatalogRepository implements CatalogRepository {
         if (intValue != null) return intValue;
         final doubleValue = double.tryParse(raw.trim());
         if (doubleValue != null) return doubleValue.round();
+      }
+    }
+    return null;
+  }
+
+  bool? _readBool(Map<String, dynamic> json, List<String> keys) {
+    for (final key in keys) {
+      final raw = json[key];
+      if (raw == null) continue;
+      if (raw is bool) return raw;
+      if (raw is num) return raw != 0;
+      if (raw is String) {
+        final normalized = raw.trim().toLowerCase();
+        if (normalized.isEmpty) continue;
+        if (normalized == 'true' || normalized == '1' || normalized == 'yes') {
+          return true;
+        }
+        if (normalized == 'false' || normalized == '0' || normalized == 'no') {
+          return false;
+        }
       }
     }
     return null;
