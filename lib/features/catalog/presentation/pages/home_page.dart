@@ -9,6 +9,7 @@ import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../orders/presentation/pages/order_history_page.dart';
 import '../../domain/entities/commerce.dart';
+import '../../domain/entities/product.dart';
 import '../../domain/repositories/catalog_repository.dart';
 import '../viewmodels/catalog_viewmodel.dart';
 import '../viewmodels/home_product_search_viewmodel.dart';
@@ -263,7 +264,7 @@ class _WelcomeBlock extends StatelessWidget {
                       controller: searchController,
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        hintText: 'Buscar productos de cualquier comercio',
+                        hintText: 'Buscar productos y servicios',
                         hintStyle: Theme.of(context).textTheme.bodyMedium,
                         border: InputBorder.none,
                         isDense: true,
@@ -428,7 +429,7 @@ class _SearchSuggestionsList extends StatelessWidget {
           child: Text(
             _resolveCatalogErrorMessage(
               error,
-              fallbackMessage: 'No se pudo buscar productos.',
+              fallbackMessage: 'No se pudo buscar en el catálogo.',
             ),
             style: Theme.of(context).textTheme.bodyMedium,
           ),
@@ -438,7 +439,7 @@ class _SearchSuggestionsList extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
               child: Text(
-                'No encontramos productos para "$trimmedQuery".',
+                'No encontramos productos o servicios para "$trimmedQuery".',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             );
@@ -491,17 +492,37 @@ class _SearchSuggestionItem extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Row(
           children: [
-            _ProductSearchAvatar(imageUrl: product.imageUrl),
+            _ProductSearchAvatar(
+              imageUrl: product.imageUrl,
+              type: product.type,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    product.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          product.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      AppPill(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          product.type.label,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -690,15 +711,16 @@ class _CommerceAvatar extends StatelessWidget {
 }
 
 class _ProductSearchAvatar extends StatelessWidget {
-  const _ProductSearchAvatar({this.imageUrl});
+  const _ProductSearchAvatar({this.imageUrl, required this.type});
 
   final String? imageUrl;
+  final CatalogItemType type;
 
   @override
   Widget build(BuildContext context) {
     final trimmedImageUrl = imageUrl?.trim();
     if (trimmedImageUrl == null || trimmedImageUrl.isEmpty) {
-      return const _ProductSearchAvatarFallback();
+      return _ProductSearchAvatarFallback(type: type);
     }
 
     return SizedBox(
@@ -717,7 +739,7 @@ class _ProductSearchAvatar extends StatelessWidget {
               borderRadius: BorderRadius.all(Radius.circular(14)),
             );
           },
-          errorBuilder: (_, _, _) => const _ProductSearchAvatarFallback(),
+          errorBuilder: (_, _, _) => _ProductSearchAvatarFallback(type: type),
         ),
       ),
     );
@@ -725,7 +747,9 @@ class _ProductSearchAvatar extends StatelessWidget {
 }
 
 class _ProductSearchAvatarFallback extends StatelessWidget {
-  const _ProductSearchAvatarFallback();
+  const _ProductSearchAvatarFallback({required this.type});
+
+  final CatalogItemType type;
 
   @override
   Widget build(BuildContext context) {
@@ -740,9 +764,9 @@ class _ProductSearchAvatarFallback extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
       ),
-      child: const Icon(
-        Icons.fastfood_rounded,
-        color: Color(0xFF3C5DD8),
+      child: Icon(
+        type.isService ? Icons.handyman_rounded : Icons.fastfood_rounded,
+        color: const Color(0xFF3C5DD8),
         size: 28,
       ),
     );

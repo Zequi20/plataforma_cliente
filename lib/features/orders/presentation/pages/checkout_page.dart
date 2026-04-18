@@ -179,7 +179,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   @override
   Widget build(BuildContext context) {
-    final totalLabel = _isUpdatingOrder ? 'Productos' : 'Total';
+    final totalLabel = _isUpdatingOrder ? 'Ítems' : 'Total';
     final totalAmount = _isUpdatingOrder ? _subtotal : _total;
     final confirmLabel = _isUpdatingOrder
         ? 'Agregar al pedido'
@@ -187,7 +187,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isUpdatingOrder ? 'Agregar productos' : 'Checkout'),
+        title: Text(_isUpdatingOrder ? 'Agregar ítems' : 'Checkout'),
       ),
       body: AppGradientSurface(
         child: Form(
@@ -561,7 +561,7 @@ class _CheckoutItemsCard extends StatelessWidget {
             ],
             const SizedBox(height: 4),
             _SummaryRow(
-              label: showDeliveryFee ? 'Total' : 'Productos',
+              label: showDeliveryFee ? 'Total' : 'Ítems',
               value: CurrencyFormatter.formatGuarani(total),
               isEmphasized: true,
             ),

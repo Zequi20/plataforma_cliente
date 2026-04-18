@@ -87,7 +87,7 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   Future<void> _openCommerce(OrderDetail order) async {
     if (_isNavigatingToCommerce) return;
     if (!OrderStatusPresenter.canAddItems(order.status)) {
-      _showMessage('Este pedido ya no permite agregar productos.');
+      _showMessage('Este pedido ya no permite agregar ítems.');
       return;
     }
     if (order.version == null) {
@@ -226,7 +226,7 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
 
   String? _addItemsUnavailableReason(OrderDetail order) {
     if (!OrderStatusPresenter.canAddItems(order.status)) {
-      return 'Este pedido ya no permite agregar productos.';
+      return 'Este pedido ya no permite agregar ítems.';
     }
     if (order.version == null) {
       return 'No se pudo obtener la versión actual del pedido.';
@@ -428,7 +428,7 @@ class _OrderTrackingContent extends StatelessWidget {
                   ),
                 )
               : const Icon(Icons.add_shopping_cart_rounded),
-          label: const Text('Agregar más productos de este comercio'),
+          label: const Text('Agregar más ítems de este comercio'),
         ),
         if (addItemsUnavailableReason != null) ...[
           const SizedBox(height: 8),

@@ -5,6 +5,8 @@ abstract class CatalogRepository {
   Future<List<Commerce>> listCommerces();
 
   Future<List<Product>> listProducts({required String commerceId});
+
+  Future<List<Product>> listServices({required String commerceId});
 }
 
 class CatalogException implements Exception {

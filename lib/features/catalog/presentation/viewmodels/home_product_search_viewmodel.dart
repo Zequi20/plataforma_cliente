@@ -93,8 +93,17 @@ Future<List<HomeProductSearchResult>> _loadCommerceProducts(
   required Commerce commerce,
 }) async {
   try {
-    final products = await repository.listProducts(commerceId: commerce.id);
-    return products
+    final responses = await Future.wait<List<Product>>([
+      repository.listProducts(commerceId: commerce.id),
+      repository.listServices(commerceId: commerce.id),
+    ]);
+
+    final mergedById = <String, Product>{
+      for (final list in responses)
+        for (final item in list) item.id: item,
+    };
+
+    return mergedById.values
         .map(
           (product) =>
               HomeProductSearchResult(product: product, commerce: commerce),
@@ -129,6 +138,9 @@ int _searchScore(
   final productName = _normalizeSearchText(result.product.name);
   final commerceName = _normalizeSearchText(result.commerce.name);
   final description = _normalizeSearchText(result.product.description);
+  final itemType = _normalizeSearchText(
+    '${result.product.type.label} ${result.product.type.apiValue}',
+  );
   final category = _normalizeSearchText(result.commerce.category);
 
   var score = 0;
@@ -136,6 +148,7 @@ int _searchScore(
   if (productName.contains(normalizedQuery)) score += 60;
   if (commerceName.contains(normalizedQuery)) score += 25;
   if (description.contains(normalizedQuery)) score += 20;
+  if (itemType.contains(normalizedQuery)) score += 18;
   if (category.contains(normalizedQuery)) score += 15;
 
   for (final token in tokens) {
@@ -143,6 +156,7 @@ int _searchScore(
     if (productName.contains(token)) score += 10;
     if (commerceName.contains(token)) score += 6;
     if (description.contains(token)) score += 4;
+    if (itemType.contains(token)) score += 4;
     if (category.contains(token)) score += 3;
   }
 
@@ -153,7 +167,7 @@ String _searchHaystack(HomeProductSearchResult result) {
   final product = result.product;
   final commerce = result.commerce;
   return _normalizeSearchText(
-    '${product.name} ${product.description} ${commerce.name} ${commerce.category}',
+    '${product.name} ${product.description} ${product.type.label} ${product.type.apiValue} ${commerce.name} ${commerce.category}',
   );
 }
 

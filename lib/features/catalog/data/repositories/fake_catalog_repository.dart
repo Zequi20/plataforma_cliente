@@ -76,6 +76,30 @@ class FakeCatalogRepository implements CatalogRepository {
       description: 'Pack individual.',
       price: 3.80,
     ),
+    Product(
+      id: 's_pizza_class',
+      commerceId: 'c_pizza',
+      name: 'Clase de Pizza',
+      description: 'Sesión práctica de 60 minutos.',
+      price: 45.00,
+      type: CatalogItemType.service,
+    ),
+    Product(
+      id: 's_burger_combo',
+      commerceId: 'c_burger',
+      name: 'Catering Burger Box',
+      description: 'Servicio para eventos pequeños.',
+      price: 120.00,
+      type: CatalogItemType.service,
+    ),
+    Product(
+      id: 's_market_restock',
+      commerceId: 'c_market',
+      name: 'Reposición exprés',
+      description: 'Reposición personalizada en 2 horas.',
+      price: 35.00,
+      type: CatalogItemType.service,
+    ),
   ];
 
   @override
@@ -87,6 +111,16 @@ class FakeCatalogRepository implements CatalogRepository {
   @override
   Future<List<Product>> listProducts({required String commerceId}) async {
     await Future<void>.delayed(artificialDelay);
-    return _products.where((p) => p.commerceId == commerceId).toList();
+    return _products
+        .where((item) => item.commerceId == commerceId && item.type.isProduct)
+        .toList();
+  }
+
+  @override
+  Future<List<Product>> listServices({required String commerceId}) async {
+    await Future<void>.delayed(artificialDelay);
+    return _products
+        .where((item) => item.commerceId == commerceId && item.type.isService)
+        .toList();
   }
 }

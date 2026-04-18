@@ -49,7 +49,7 @@ class FakeOrdersRepository implements OrdersRepository {
   }) async {
     await Future<void>.delayed(artificialDelay);
     if (items.isEmpty) {
-      throw const OrderCreationException('Selecciona al menos un producto.');
+      throw const OrderCreationException('Selecciona al menos un ítem.');
     }
 
     final normalizedCurrency = currency.trim().toUpperCase();
@@ -106,7 +106,7 @@ class FakeOrdersRepository implements OrdersRepository {
   }) async {
     await Future<void>.delayed(artificialDelay);
     if (items.isEmpty) {
-      throw const OrderCreationException('Selecciona al menos un producto.');
+      throw const OrderCreationException('Selecciona al menos un ítem.');
     }
 
     final orderIndex = _orders.indexWhere((order) => order.id == orderId);
@@ -119,14 +119,14 @@ class FakeOrdersRepository implements OrdersRepository {
     final existingOrder = _orders[orderIndex];
     if (!_canAddItemsToOrder(existingOrder.status)) {
       throw const OrderCreationException(
-        'Este pedido ya no permite agregar productos.',
+        'Este pedido ya no permite agregar ítems.',
       );
     }
 
     final currentVersion = existingOrder.version ?? 0;
     if (expectedVersion != currentVersion) {
       throw const OrderCreationException(
-        'El pedido cambió mientras agregabas productos. Intenta nuevamente.',
+        'El pedido cambió mientras agregabas ítems. Intenta nuevamente.',
       );
     }
 

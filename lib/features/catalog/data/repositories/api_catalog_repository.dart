@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/cupertino.dart';
 
 import '../../../../core/config/app_env.dart';
 import '../../../../core/network/problem_details.dart';
@@ -41,16 +40,45 @@ class ApiCatalogRepository implements CatalogRepository {
 
   @override
   Future<List<Product>> listProducts({required String commerceId}) async {
+    return _listItemsByType(
+      commerceId: commerceId,
+      type: CatalogItemType.product,
+    );
+  }
+
+  @override
+  Future<List<Product>> listServices({required String commerceId}) async {
+    return _listItemsByType(
+      commerceId: commerceId,
+      type: CatalogItemType.service,
+    );
+  }
+
+  Future<List<Product>> _listItemsByType({
+    required String commerceId,
+    required CatalogItemType type,
+  }) async {
     try {
       final response = await _dio.get<Object?>(
         '$productsBaseUrl/products',
-        queryParameters: {'merchantId': commerceId, 'limit': 50},
+        queryParameters: <String, Object?>{
+          'merchantId': _intOrString(commerceId),
+          'type': type.apiValue,
+          'limit': 50,
+        },
         options: Options(headers: const {'Accept': apiAcceptHeader}),
       );
       final items = _extractItems(response.data);
       return items
-          .map((item) => _mapProduct(item, fallbackCommerceId: commerceId))
+          .map(
+            (item) => _mapProduct(
+              item,
+              fallbackCommerceId: commerceId,
+              fallbackType: type,
+            ),
+          )
           .whereType<Product>()
+          .where((item) => item.type == type)
           .toList(growable: false);
     } on DioException catch (error) {
       throw CatalogException(_resolveCatalogError(error));
@@ -96,7 +124,11 @@ class ApiCatalogRepository implements CatalogRepository {
     );
   }
 
-  Product? _mapProduct(Object? value, {required String fallbackCommerceId}) {
+  Product? _mapProduct(
+    Object? value, {
+    required String fallbackCommerceId,
+    required CatalogItemType fallbackType,
+  }) {
     final json = _asMap(value);
     if (json == null) return null;
 
@@ -104,7 +136,7 @@ class ApiCatalogRepository implements CatalogRepository {
     final name = _readString(json, const ['name', 'title']);
     if (id == null || name == null) return null;
     final metadata = _asJsonMap(json['metadata']);
-    debugPrint('Mapping product $id with metadata: $metadata');
+
     return Product(
       id: id,
       commerceId:
@@ -120,6 +152,10 @@ class ApiCatalogRepository implements CatalogRepository {
               ? null
               : _readString(metadata, const ['imageUrl', 'image_url'])) ??
           _readString(json, const ['imageUrl', 'image_url']),
+      type: catalogItemTypeFromRaw(
+        _readString(json, const ['type', 'itemType', 'productType']),
+        fallback: fallbackType,
+      ),
     );
   }
 
@@ -183,6 +219,11 @@ class ApiCatalogRepository implements CatalogRepository {
       if (value.isNotEmpty) return value;
     }
     return null;
+  }
+
+  Object _intOrString(String value) {
+    final trimmedValue = value.trim();
+    return int.tryParse(trimmedValue) ?? trimmedValue;
   }
 
   int? _readInt(Map<String, dynamic> json, List<String> keys) {

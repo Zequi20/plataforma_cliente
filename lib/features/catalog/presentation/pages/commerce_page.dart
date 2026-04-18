@@ -33,10 +33,37 @@ class CommercePage extends ConsumerStatefulWidget {
   ConsumerState<CommercePage> createState() => _CommercePageState();
 }
 
+enum _CatalogTypeFilter {
+  all('Todos'),
+  products('Productos'),
+  services('Servicios');
+
+  const _CatalogTypeFilter(this.label);
+
+  final String label;
+
+  bool matches(Product item) {
+    return switch (this) {
+      _CatalogTypeFilter.all => true,
+      _CatalogTypeFilter.products => item.type.isProduct,
+      _CatalogTypeFilter.services => item.type.isService,
+    };
+  }
+
+  String singularLabel() {
+    return switch (this) {
+      _CatalogTypeFilter.all => 'ítems',
+      _CatalogTypeFilter.products => 'productos',
+      _CatalogTypeFilter.services => 'servicios',
+    };
+  }
+}
+
 class _CommercePageState extends ConsumerState<CommercePage> {
   final Map<String, int> _selectedQuantities = <String, int>{};
   late final TextEditingController _searchController;
   String _searchQuery = '';
+  _CatalogTypeFilter _selectedTypeFilter = _CatalogTypeFilter.all;
   bool _isNavigatingToCheckout = false;
   bool get _isUpdatingOrder =>
       (widget.orderIdToUpdate?.trim().isNotEmpty ?? false);
@@ -145,7 +172,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
         SnackBar(
           content: Text(
             _isUpdatingOrder
-                ? 'Productos agregados al pedido.'
+                ? 'Ítems agregados al pedido.'
                 : 'Pedido confirmado.',
           ),
         ),
@@ -174,10 +201,23 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     }
   }
 
-  String _selectedProductsLabel(int count) {
-    final productWord = count == 1 ? 'producto' : 'productos';
+  String _selectedItemsLabel(int count) {
+    final itemWord = count == 1 ? 'ítem' : 'ítems';
     final selectedWord = count == 1 ? 'seleccionado' : 'seleccionados';
-    return '$count $productWord $selectedWord';
+    return '$count $itemWord $selectedWord';
+  }
+
+  String _emptyStateMessage({required String query}) {
+    final itemLabel = _selectedTypeFilter.singularLabel();
+    if (query.isNotEmpty) {
+      return 'No encontramos $itemLabel para "$query".';
+    }
+
+    if (_selectedTypeFilter == _CatalogTypeFilter.all) {
+      return 'No hay ítems disponibles en este comercio.';
+    }
+
+    return 'No hay $itemLabel disponibles en este comercio.';
   }
 
   String _resolveCatalogErrorMessage(Object error, String fallbackMessage) {
@@ -189,8 +229,13 @@ class _CommercePageState extends ConsumerState<CommercePage> {
   }
 
   List<Product> _filteredProducts(List<Product> products) {
+    final productsByType = <Product>[
+      for (final product in products)
+        if (_selectedTypeFilter.matches(product)) product,
+    ];
+
     final query = _normalizeSearchText(_searchQuery);
-    if (query.isEmpty) return products;
+    if (query.isEmpty) return productsByType;
 
     final tokens = query
         .split(RegExp(r'\s+'))
@@ -198,10 +243,17 @@ class _CommercePageState extends ConsumerState<CommercePage> {
         .toList(growable: false);
 
     return <Product>[
-      for (final product in products)
+      for (final product in productsByType)
         if (_matchesProductQuery(product, query: query, tokens: tokens))
           product,
     ];
+  }
+
+  void _selectTypeFilter(_CatalogTypeFilter nextFilter) {
+    if (_selectedTypeFilter == nextFilter) return;
+    setState(() {
+      _selectedTypeFilter = nextFilter;
+    });
   }
 
   bool _matchesProductQuery(
@@ -294,7 +346,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _selectedProductsLabel(selectedUnits),
+                    _selectedItemsLabel(selectedUnits),
                     style: Theme.of(
                       context,
                     ).textTheme.titleSmall?.copyWith(color: Colors.white),
@@ -347,13 +399,12 @@ class _CommercePageState extends ConsumerState<CommercePage> {
         context,
         _resolveCatalogErrorMessage(
           error,
-          'Ocurrió un error al cargar productos.',
+          'Ocurrió un error al cargar el catálogo.',
         ),
       ),
       data: (products) => _buildProductList(
         context,
         commerce: commerce,
-        products: products,
         visibleProducts: _filteredProducts(products),
       ),
     );
@@ -377,13 +428,12 @@ class _CommercePageState extends ConsumerState<CommercePage> {
   Widget _buildProductList(
     BuildContext context, {
     required Commerce commerce,
-    required List<Product> products,
     required List<Product> visibleProducts,
   }) {
     final theme = Theme.of(context);
     final trimmedQuery = _searchQuery.trim();
     final hasQuery = trimmedQuery.isNotEmpty;
-    final showNoResults = hasQuery && visibleProducts.isEmpty;
+    final showNoResults = visibleProducts.isEmpty;
     final itemCount = showNoResults ? 3 : visibleProducts.length + 2;
 
     return ListView.separated(
@@ -438,37 +488,58 @@ class _CommercePageState extends ConsumerState<CommercePage> {
           return Card(
             child: Padding(
               padding: AppInsets.cardCompact,
-              child: Row(
+              child: Column(
                 children: [
-                  Icon(
-                    Icons.search_rounded,
-                    size: 20,
-                    color: Theme.of(context).colorScheme.secondary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      key: const ValueKey('commerce_products_search_input'),
-                      controller: _searchController,
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        hintText: 'Buscar en ${commerce.name}',
-                        hintStyle: theme.textTheme.bodyMedium,
-                        border: InputBorder.none,
-                        isDense: true,
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.secondary,
                       ),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: const Color(0xFF212834),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          key: const ValueKey('commerce_products_search_input'),
+                          controller: _searchController,
+                          textInputAction: TextInputAction.search,
+                          decoration: InputDecoration(
+                            hintText: 'Buscar productos o servicios',
+                            hintStyle: theme.textTheme.bodyMedium,
+                            border: InputBorder.none,
+                            isDense: true,
+                          ),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: const Color(0xFF212834),
+                          ),
+                        ),
                       ),
-                    ),
+                      if (hasQuery)
+                        IconButton(
+                          tooltip: 'Limpiar búsqueda',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _searchController.clear,
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                    ],
                   ),
-                  if (hasQuery)
-                    IconButton(
-                      tooltip: 'Limpiar búsqueda',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _searchController.clear,
-                      icon: const Icon(Icons.close_rounded),
-                    ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final filter in _CatalogTypeFilter.values)
+                        ChoiceChip(
+                          key: ValueKey('commerce_filter_${filter.name}'),
+                          label: Text(filter.label),
+                          selected: _selectedTypeFilter == filter,
+                          onSelected: (selected) {
+                            if (!selected) return;
+                            _selectTypeFilter(filter);
+                          },
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -480,7 +551,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
             child: Padding(
               padding: AppInsets.cardCompact,
               child: Text(
-                'No encontramos productos para "$trimmedQuery".',
+                _emptyStateMessage(query: trimmedQuery),
                 style: theme.textTheme.bodyMedium,
               ),
             ),
@@ -496,7 +567,10 @@ class _CommercePageState extends ConsumerState<CommercePage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _ProductImageThumbnail(imageUrl: product.imageUrl),
+                _ProductImageThumbnail(
+                  imageUrl: product.imageUrl,
+                  type: product.type,
+                ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
@@ -510,6 +584,18 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                               style: theme.textTheme.titleMedium,
                             ),
                           ),
+                          const SizedBox(width: AppSpacing.sm),
+                          AppPill(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
+                            ),
+                            child: Text(
+                              product.type.label,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
                           AppPill(
                             child: Text(
                               CurrencyFormatter.formatGuarani(product.price),
@@ -611,15 +697,16 @@ class _CommercePageState extends ConsumerState<CommercePage> {
 }
 
 class _ProductImageThumbnail extends StatelessWidget {
-  const _ProductImageThumbnail({this.imageUrl});
+  const _ProductImageThumbnail({this.imageUrl, required this.type});
 
   final String? imageUrl;
+  final CatalogItemType type;
 
   @override
   Widget build(BuildContext context) {
     final trimmedImageUrl = imageUrl?.trim();
     if (trimmedImageUrl == null || trimmedImageUrl.isEmpty) {
-      return const _ProductImageThumbnailFallback();
+      return _ProductImageThumbnailFallback(type: type);
     }
 
     return ClipRRect(
@@ -637,14 +724,16 @@ class _ProductImageThumbnail extends StatelessWidget {
             borderRadius: BorderRadius.all(Radius.circular(14)),
           );
         },
-        errorBuilder: (_, _, _) => const _ProductImageThumbnailFallback(),
+        errorBuilder: (_, _, _) => _ProductImageThumbnailFallback(type: type),
       ),
     );
   }
 }
 
 class _ProductImageThumbnailFallback extends StatelessWidget {
-  const _ProductImageThumbnailFallback();
+  const _ProductImageThumbnailFallback({required this.type});
+
+  final CatalogItemType type;
 
   @override
   Widget build(BuildContext context) {
@@ -659,9 +748,9 @@ class _ProductImageThumbnailFallback extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
       ),
-      child: const Icon(
-        Icons.fastfood_rounded,
-        color: Color(0xFFFF3B30),
+      child: Icon(
+        type.isService ? Icons.handyman_rounded : Icons.fastfood_rounded,
+        color: const Color(0xFFFF3B30),
         size: 30,
       ),
     );

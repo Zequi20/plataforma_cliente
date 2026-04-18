@@ -28,7 +28,7 @@ class ApiOrdersRepository implements OrdersRepository {
     String? notes,
   }) async {
     if (items.isEmpty) {
-      throw const OrderCreationException('Selecciona al menos un producto.');
+      throw const OrderCreationException('Selecciona al menos un ítem.');
     }
 
     final normalizedCurrency = currency.trim().toUpperCase();
@@ -87,7 +87,7 @@ class ApiOrdersRepository implements OrdersRepository {
     required List<OrderItemInput> items,
   }) async {
     if (items.isEmpty) {
-      throw const OrderCreationException('Selecciona al menos un producto.');
+      throw const OrderCreationException('Selecciona al menos un ítem.');
     }
 
     final payload = <String, Object?>{
@@ -127,11 +127,7 @@ class ApiOrdersRepository implements OrdersRepository {
   @override
   Future<List<OrderSummary>> listOrders({int limit = 20}) async {
     try {
-      final response = await _dio.get<Object?>(
-        '$baseUrl/orders',
-        queryParameters: <String, Object>{'limit': limit, 'expand': 'merchant'},
-        options: Options(headers: const {'Accept': apiAcceptHeader}),
-      );
+      final response = await _listOrdersResponse(limit: limit);
 
       final items = _extractItems(response.data);
       return items
@@ -146,10 +142,7 @@ class ApiOrdersRepository implements OrdersRepository {
   @override
   Future<OrderDetail> getOrderDetail({required String orderId}) async {
     try {
-      final response = await _dio.get<Object?>(
-        '$baseUrl/orders/$orderId',
-        options: Options(headers: const {'Accept': apiAcceptHeader}),
-      );
+      final response = await _getOrderDetailResponse(orderId: orderId);
 
       final orderJson = _extractObject(response.data);
       final detail = _mapOrderDetail(orderJson);
@@ -168,6 +161,55 @@ class ApiOrdersRepository implements OrdersRepository {
         'No se pudo leer el detalle del pedido.',
       );
     }
+  }
+
+  Future<Response<Object?>> _listOrdersResponse({required int limit}) async {
+    try {
+      return await _dio.get<Object?>(
+        '$baseUrl/orders',
+        queryParameters: <String, Object>{
+          'roleScope': 'admin',
+          'limit': limit,
+          'expand': 'customer,merchant,courier',
+        },
+        options: Options(headers: const {'Accept': apiAcceptHeader}),
+      );
+    } on DioException catch (error) {
+      if (!_supportsExpandedOrdersQuery(error)) rethrow;
+      return _dio.get<Object?>(
+        '$baseUrl/orders',
+        queryParameters: <String, Object>{'limit': limit, 'expand': 'merchant'},
+        options: Options(headers: const {'Accept': apiAcceptHeader}),
+      );
+    }
+  }
+
+  Future<Response<Object?>> _getOrderDetailResponse({
+    required String orderId,
+  }) async {
+    try {
+      return await _dio.get<Object?>(
+        '$baseUrl/orders/$orderId',
+        queryParameters: const <String, Object>{
+          'expand': 'customer,merchant,courier',
+        },
+        options: Options(headers: const {'Accept': apiAcceptHeader}),
+      );
+    } on DioException catch (error) {
+      if (!_supportsExpandedOrdersQuery(error)) rethrow;
+      return _dio.get<Object?>(
+        '$baseUrl/orders/$orderId',
+        options: Options(headers: const {'Accept': apiAcceptHeader}),
+      );
+    }
+  }
+
+  bool _supportsExpandedOrdersQuery(DioException error) {
+    final statusCode = resolveErrorStatusCode(
+      error,
+      details: error.problemDetails,
+    );
+    return statusCode == 400 || statusCode == 404 || statusCode == 422;
   }
 
   Object _intOrString(String value) {
@@ -455,7 +497,7 @@ class ApiOrdersRepository implements OrdersRepository {
       return 'No se pudo conectar con el servidor de pedidos.';
     }
     if (statusCode == 400) {
-      return 'Los productos seleccionados no son validos para este pedido.';
+      return 'Los ítems seleccionados no son válidos para este pedido.';
     }
     if (statusCode == 401 || statusCode == 403) {
       return 'No tienes permisos para actualizar este pedido.';
@@ -464,7 +506,7 @@ class ApiOrdersRepository implements OrdersRepository {
       return 'No se encontro el pedido solicitado.';
     }
     if (statusCode == 409) {
-      return 'Este pedido ya no permite agregar productos.';
+      return 'Este pedido ya no permite agregar ítems.';
     }
     if (statusCode >= 500) {
       return 'El servidor de pedidos no responde correctamente.';

@@ -53,7 +53,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('add_product_p_marg')));
     await tester.pumpAndSettle();
 
-    expect(find.text('1 producto seleccionado'), findsOneWidget);
+    expect(find.text('1 ítem seleccionado'), findsOneWidget);
     expect(
       find.text('Total: ${CurrencyFormatter.formatGuarani(24.9)}'),
       findsOneWidget,
@@ -266,7 +266,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('place_order_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Agregar productos'), findsOneWidget);
+      expect(find.text('Agregar ítems'), findsOneWidget);
       expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
