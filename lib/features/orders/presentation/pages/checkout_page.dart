@@ -262,12 +262,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                                 width: 32,
                                 height: 32,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFFEAE8),
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.primaryContainer,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.location_on_outlined,
-                                  color: Color(0xFFFF3B30),
+                                  color: Theme.of(context).colorScheme.primary,
                                   size: 18,
                                 ),
                               ),
@@ -312,17 +314,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              totalLabel,
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(color: Colors.white),
-            ),
+            Text(totalLabel, style: Theme.of(context).textTheme.titleSmall),
             Text(
               CurrencyFormatter.formatGuarani(totalAmount),
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(color: Colors.white),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
           ],
         ),
@@ -444,7 +439,7 @@ class _FulfillmentOptionCard extends StatelessWidget {
     final selectedSurfaceColor = theme.colorScheme.primary.withValues(
       alpha: 0.1,
     );
-    final normalBorderColor = const Color(0xFFD7DEEA);
+    final normalBorderColor = theme.colorScheme.outlineVariant;
 
     return Material(
       color: Colors.transparent,
@@ -455,7 +450,7 @@ class _FulfillmentOptionCard extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: selected ? selectedSurfaceColor : Colors.white,
+            color: selected ? selectedSurfaceColor : theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected ? selectedBorderColor : normalBorderColor,
@@ -469,7 +464,7 @@ class _FulfillmentOptionCard extends StatelessWidget {
                 size: 18,
                 color: selected
                     ? theme.colorScheme.primary
-                    : theme.colorScheme.secondary,
+                    : theme.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(height: 8),
               Text(
@@ -587,12 +582,14 @@ class _CheckoutNotesCard extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF3FF),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.notes_rounded,
-                    color: Color(0xFF3C5DD8),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     size: 18,
                   ),
                 ),
@@ -657,13 +654,13 @@ class _CommerceCard extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFEAE8),
+                    color: Theme.of(context).colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
-                    Icons.storefront_rounded,
+                  child: Icon(
+                    Icons.storefront_outlined,
                     size: 20,
-                    color: Color(0xFFFF3B30),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -719,12 +716,14 @@ class _CheckoutItemsCard extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF3FF),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.receipt_long_outlined,
-                    color: Color(0xFF3C5DD8),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     size: 18,
                   ),
                 ),
@@ -746,9 +745,7 @@ class _CheckoutItemsCard extends StatelessWidget {
                             ? Icons.calendar_month_rounded
                             : Icons.shopping_bag_outlined,
                         size: 16,
-                        color: line.product.type.isService
-                            ? const Color(0xFF087F7C)
-                            : const Color(0xFF3C5DD8),
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(width: 8),

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../ui/app_tokens.dart';
-
 class AppGradientSurface extends StatelessWidget {
   const AppGradientSurface({
     super.key,
@@ -15,17 +13,8 @@ class AppGradientSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = useSafeArea ? SafeArea(child: child) : child;
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: <Color>[
-            AppColors.pageGradientStart,
-            AppColors.pageGradientEnd,
-          ],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      ),
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: content,
     );
   }

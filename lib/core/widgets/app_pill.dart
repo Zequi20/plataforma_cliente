@@ -6,20 +6,28 @@ class AppPill extends StatelessWidget {
   const AppPill({
     super.key,
     required this.child,
-    this.color = AppColors.pillSurface,
+    this.color,
     this.padding = AppInsets.pillCompact,
+    this.borderColor,
   });
 
   final Widget child;
-  final Color color;
+  final Color? color;
   final EdgeInsetsGeometry padding;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final backgroundColor = color ?? AppColors.pillSurface;
+
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color,
+        color: backgroundColor,
         borderRadius: BorderRadius.circular(AppRadii.pill),
+        border: borderColor == null
+            ? null
+            : Border.all(color: borderColor ?? colorScheme.outlineVariant),
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -34,13 +42,9 @@ class AppIconLabelPill extends StatelessWidget {
     this.padding = AppInsets.pillDefault,
     this.iconSize = 14,
     this.gap = 5,
-    this.iconColor = AppColors.pillContent,
-    this.textStyle = const TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w600,
-      color: AppColors.pillContent,
-    ),
-    this.backgroundColor = AppColors.pillSurface,
+    this.iconColor,
+    this.textStyle,
+    this.backgroundColor,
   });
 
   final IconData icon;
@@ -48,21 +52,35 @@ class AppIconLabelPill extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final double iconSize;
   final double gap;
-  final Color iconColor;
-  final TextStyle textStyle;
-  final Color backgroundColor;
+  final Color? iconColor;
+  final TextStyle? textStyle;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final resolvedTextStyle =
+        textStyle ??
+        theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ) ??
+        const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: AppColors.pillContent,
+        );
+    final resolvedIconColor = iconColor ?? resolvedTextStyle.color;
+
     return AppPill(
       color: backgroundColor,
       padding: padding,
+      borderColor: theme.colorScheme.outlineVariant,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: iconSize, color: iconColor),
+          Icon(icon, size: iconSize, color: resolvedIconColor),
           SizedBox(width: gap),
-          Text(label, style: textStyle),
+          Text(label, style: resolvedTextStyle),
         ],
       ),
     );

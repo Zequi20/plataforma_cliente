@@ -153,9 +153,11 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                         child: Row(
                           children: [
                             Icon(
-                              Icons.search_rounded,
+                              Icons.search_outlined,
                               size: 20,
-                              color: Theme.of(context).colorScheme.secondary,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -173,8 +175,7 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                                   border: InputBorder.none,
                                   isDense: true,
                                 ),
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: const Color(0xFF212834)),
+                                style: Theme.of(context).textTheme.bodyLarge,
                               ),
                             ),
                             if (hasQuery)
@@ -466,14 +467,15 @@ class _OrderMerchantAvatarFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: const Color(0xFFFFEAE8),
+        color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const Icon(Icons.storefront_rounded, color: Color(0xFFFF3B30)),
+      child: Icon(Icons.storefront_outlined, color: scheme.primary),
     );
   }
 }

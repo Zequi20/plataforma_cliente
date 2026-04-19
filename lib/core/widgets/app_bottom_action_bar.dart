@@ -14,20 +14,19 @@ class AppBottomActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return SafeArea(
       top: false,
       minimum: AppInsets.bottomBarSafeArea,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.bottomBarBackground,
+      child: Material(
+        color: AppColors.bottomBarBackground,
+        elevation: 1,
+        shadowColor: AppColors.bottomBarShadow,
+        surfaceTintColor: colorScheme.surfaceTint,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.bottomBar),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.bottomBarShadow,
-              blurRadius: 24,
-              offset: Offset(0, 10),
-            ),
-          ],
+          side: BorderSide(color: colorScheme.outlineVariant),
         ),
         child: Padding(
           padding: AppInsets.bottomBarContent,

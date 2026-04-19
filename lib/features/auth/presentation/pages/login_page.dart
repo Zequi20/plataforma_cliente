@@ -87,7 +87,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           builder: (context, constraints) {
             final isCompact = constraints.maxHeight < 640;
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 430),
@@ -101,7 +101,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       const SizedBox(height: 16),
                       Card(
                         child: Padding(
-                          padding: const EdgeInsets.all(18),
+                          padding: const EdgeInsets.all(20),
                           child: Form(
                             key: _formKey,
                             child: Column(
@@ -116,7 +116,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 const SizedBox(height: 8),
                                 Text(
                                   'Entregas rápidas, seguimiento en vivo y checkout simple.',
-                                  style: Theme.of(context).textTheme.bodySmall,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                      ),
                                 ),
                                 const SizedBox(height: 20),
                                 TextFormField(
@@ -185,29 +190,39 @@ class _CompactHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          colors: <Color>[Color(0xFFFF5A4F), Color(0xFFFF3B30)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+
+    return Material(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
-      child: const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            Icon(Icons.delivery_dining_rounded, color: Colors.white, size: 22),
-            SizedBox(width: 8),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: Icon(
+                  Icons.delivery_dining_outlined,
+                  color: scheme.primary,
+                  size: 18,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 'Pide fácil, rápido y con tracking en vivo',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: theme.textTheme.bodyMedium,
               ),
             ),
           ],
@@ -222,96 +237,47 @@ class _HeroBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: const LinearGradient(
-          colors: <Color>[Color(0xFFFF5A4F), Color(0xFFFF3B30)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33FF3B30),
-            blurRadius: 24,
-            offset: Offset(0, 12),
-          ),
-        ],
+    return Material(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              decoration: const BoxDecoration(
-                color: Color(0x33FFFFFF),
-                shape: BoxShape.circle,
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
               ),
-              padding: const EdgeInsets.all(10),
-              child: const Icon(
-                Icons.delivery_dining_rounded,
-                color: Colors.white,
-                size: 30,
+              child: SizedBox(
+                width: 42,
+                height: 42,
+                child: Icon(
+                  Icons.delivery_dining_outlined,
+                  color: scheme.primary,
+                  size: 24,
+                ),
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Tu producto favorito en minutos',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                height: 1.15,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.4,
-              ),
+              style: theme.textTheme.headlineSmall,
             ),
             const SizedBox(height: 10),
             Text(
               'Explora comercios, arma tu carrito y sigue tu pedido en tiempo real.',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: const Color(0xE6FFFFFF),
+                color: scheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 16),
-            const Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _HeroTag(label: 'Entrega rápida'),
-                _HeroTag(label: 'Pago seguro'),
-                _HeroTag(label: 'Tracking live'),
-              ],
-            ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroTag extends StatelessWidget {
-  const _HeroTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0x2EFFFFFF),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
         ),
       ),
     );

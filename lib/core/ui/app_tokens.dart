@@ -1,37 +1,37 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
-  static const Color pageGradientStart = Color(0xFFFAFBFF);
-  static const Color pageGradientEnd = Color(0xFFF3F5FB);
+  static const Color pageGradientStart = Color(0xFFFCFCFC);
+  static const Color pageGradientEnd = Color(0xFFF7F7F8);
 
-  static const Color pillSurface = Color(0xFFF1F4FA);
-  static const Color pillContent = Color(0xFF5B6B84);
+  static const Color pillSurface = Color(0xFFF4F4F5);
+  static const Color pillContent = Color(0xFF5F5F63);
 
-  static const Color bottomBarBackground = Color(0xFF10131A);
-  static const Color bottomBarShadow = Color(0x2910131A);
-  static const Color bottomBarSecondaryText = Color(0xFFE4E8F2);
+  static const Color bottomBarBackground = Color(0xFFFFFFFF);
+  static const Color bottomBarShadow = Color(0x12111111);
+  static const Color bottomBarSecondaryText = Color(0xFF5F5F63);
 }
 
 abstract final class AppInsets {
-  static const EdgeInsets listPage = EdgeInsets.fromLTRB(16, 8, 16, 24);
+  static const EdgeInsets listPage = EdgeInsets.fromLTRB(20, 12, 20, 32);
   static const EdgeInsets bottomBarSafeArea = EdgeInsets.fromLTRB(
-    16,
+    20,
     8,
-    16,
+    20,
     16,
   );
   static const EdgeInsets bottomBarContent = EdgeInsets.fromLTRB(
-    14,
+    16,
     12,
-    14,
+    16,
     12,
   );
 
   static const EdgeInsets card = EdgeInsets.all(16);
-  static const EdgeInsets cardCompact = EdgeInsets.all(14);
+  static const EdgeInsets cardCompact = EdgeInsets.all(16);
 
   static const EdgeInsets messageHorizontal = EdgeInsets.symmetric(
-    horizontal: 28,
+    horizontal: 20,
   );
 
   static const EdgeInsets pillCompact = EdgeInsets.symmetric(
@@ -39,21 +39,26 @@ abstract final class AppInsets {
     vertical: 4,
   );
   static const EdgeInsets pillDefault = EdgeInsets.symmetric(
-    horizontal: 9,
-    vertical: 5,
+    horizontal: 10,
+    vertical: 6,
   );
 }
 
 abstract final class AppRadii {
-  static const double card = 24;
-  static const double bottomBar = 22;
+  static const double small = 10;
+  static const double medium = 16;
+  static const double large = 24;
+
+  static const double card = medium;
+  static const double bottomBar = large;
   static const double pill = 999;
 }
 
 abstract final class AppSpacing {
   static const double xs = 4;
-  static const double sm = 6;
-  static const double md = 8;
-  static const double lg = 12;
-  static const double xl = 14;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 24;
+  static const double xxl = 32;
 }

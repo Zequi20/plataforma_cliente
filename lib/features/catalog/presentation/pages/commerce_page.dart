@@ -360,6 +360,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     AsyncValue<List<Product>> productsState, {
     required Commerce commerce,
   }) {
+    final theme = Theme.of(context);
     final products = productsState.valueOrNull;
     final selectedUnits = _selectedUnitsCount;
     final selectedTotal = products == null ? 0.0 : _selectedTotal(products);
@@ -384,15 +385,10 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    selectedLabel,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleSmall?.copyWith(color: Colors.white),
-                  ),
+                  Text(selectedLabel, style: theme.textTheme.titleSmall),
                   Text(
                     'Total: ${CurrencyFormatter.formatGuarani(selectedTotal)}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColors.bottomBarSecondaryText,
                     ),
                   ),
@@ -464,12 +460,31 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     );
   }
 
+  Widget _surfaceSection(
+    BuildContext context, {
+    required Widget child,
+    Color? color,
+    EdgeInsetsGeometry padding = AppInsets.card,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Material(
+      color: color ?? scheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.medium),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      child: Padding(padding: padding, child: child),
+    );
+  }
+
   Widget _buildProductList(
     BuildContext context, {
     required Commerce commerce,
     required List<Product> visibleProducts,
   }) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final trimmedQuery = _searchQuery.trim();
     final hasQuery = trimmedQuery.isNotEmpty;
     final showNoResults = visibleProducts.isEmpty;
@@ -482,144 +497,160 @@ class _CommercePageState extends ConsumerState<CommercePage> {
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
       itemBuilder: (context, index) {
         if (index == 0) {
-          return Card(
-            child: Padding(
-              padding: AppInsets.card,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _CommerceSummaryLogo(imageUrl: commerce.imageUrl),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(commerce.name, style: theme.textTheme.titleLarge),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          commerce.category,
-                          style: theme.textTheme.bodyMedium,
+          return _surfaceSection(
+            context,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _CommerceSummaryLogo(imageUrl: commerce.imageUrl),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(commerce.name, style: theme.textTheme.titleLarge),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        commerce.category,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
                         ),
-                        const SizedBox(height: AppSpacing.lg),
-                        Row(
-                          children: [
-                            AppIconLabelPill(
-                              icon: Icons.schedule_rounded,
-                              label: '~${commerce.deliveryMinutes} min',
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                            AppIconLabelPill(
-                              icon: Icons.star_rounded,
-                              label: commerce.rating.toStringAsFixed(1),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        children: [
+                          AppIconLabelPill(
+                            icon: Icons.schedule_outlined,
+                            label: '~${commerce.deliveryMinutes} min',
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          AppIconLabelPill(
+                            icon: Icons.star_outline_rounded,
+                            label: commerce.rating.toStringAsFixed(1),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           );
         }
 
         if (index == 1) {
-          return Card(
-            child: Padding(
-              padding: AppInsets.cardCompact,
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.search_rounded,
-                        size: 20,
-                        color: Theme.of(context).colorScheme.secondary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          key: const ValueKey('commerce_products_search_input'),
-                          controller: _searchController,
-                          textInputAction: TextInputAction.search,
-                          decoration: InputDecoration(
-                            hintText: 'Buscar productos o servicios',
-                            hintStyle: theme.textTheme.bodyMedium,
-                            border: InputBorder.none,
-                            isDense: true,
-                          ),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: const Color(0xFF212834),
-                          ),
-                        ),
-                      ),
-                      if (hasQuery)
-                        IconButton(
-                          tooltip: 'Limpiar búsqueda',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _searchController.clear,
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                    ],
+          return _surfaceSection(
+            context,
+            padding: AppInsets.cardCompact,
+            child: Column(
+              children: [
+                Material(
+                  color: scheme.surfaceContainerHighest,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.medium),
+                    side: BorderSide(color: scheme.outlineVariant),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     child: Row(
                       children: [
-                        for (
-                          var index = 0;
-                          index < _CatalogTypeFilter.values.length;
-                          index++
-                        ) ...[
-                          if (index > 0) const SizedBox(width: 8),
-                          ChoiceChip(
-                            key: ValueKey(
-                              'commerce_filter_${_CatalogTypeFilter.values[index].name}',
+                        Icon(
+                          Icons.search_outlined,
+                          size: 20,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: TextField(
+                            key: const ValueKey(
+                              'commerce_products_search_input',
                             ),
-                            label: Text(_CatalogTypeFilter.values[index].label),
-                            selected:
-                                _selectedTypeFilter ==
-                                _CatalogTypeFilter.values[index],
-                            onSelected: (selected) {
-                              if (!selected) return;
-                              _selectTypeFilter(
-                                _CatalogTypeFilter.values[index],
-                              );
-                            },
+                            controller: _searchController,
+                            textInputAction: TextInputAction.search,
+                            decoration: InputDecoration(
+                              hintText: 'Buscar productos o servicios',
+                              hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              border: InputBorder.none,
+                              isDense: true,
+                            ),
+                            style: theme.textTheme.bodyLarge,
                           ),
-                        ],
+                        ),
+                        if (hasQuery)
+                          IconButton(
+                            tooltip: 'Limpiar búsqueda',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _searchController.clear,
+                            icon: const Icon(Icons.close_rounded),
+                          ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (
+                        var index = 0;
+                        index < _CatalogTypeFilter.values.length;
+                        index++
+                      ) ...[
+                        if (index > 0) const SizedBox(width: AppSpacing.sm),
+                        ChoiceChip(
+                          key: ValueKey(
+                            'commerce_filter_${_CatalogTypeFilter.values[index].name}',
+                          ),
+                          label: Text(_CatalogTypeFilter.values[index].label),
+                          selected:
+                              _selectedTypeFilter ==
+                              _CatalogTypeFilter.values[index],
+                          onSelected: (selected) {
+                            if (!selected) return;
+                            _selectTypeFilter(_CatalogTypeFilter.values[index]);
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
           );
         }
 
         if (showNoResults) {
-          return Card(
-            child: Padding(
-              padding: AppInsets.cardCompact,
-              child: Text(
-                _emptyStateMessage(query: trimmedQuery),
-                style: theme.textTheme.bodyMedium,
-              ),
+          return _surfaceSection(
+            context,
+            padding: AppInsets.cardCompact,
+            child: Text(
+              _emptyStateMessage(query: trimmedQuery),
+              style: theme.textTheme.bodyMedium,
             ),
           );
         }
 
         final product = visibleProducts[index - 2];
         final quantity = _quantityFor(product);
-        final cardColor = switch (product.type) {
-          CatalogItemType.product =>
-            quantity > 0 ? const Color(0xFFFFF1EF) : Colors.white,
-          CatalogItemType.service =>
-            quantity > 0 ? const Color(0xFFE9F7F7) : Colors.white,
-        };
-        return Card(
-          color: cardColor,
+        final itemColor = quantity > 0
+            ? scheme.primaryContainer.withValues(alpha: 0.45)
+            : scheme.surface;
+        final itemBorderColor = quantity > 0
+            ? scheme.primary.withValues(alpha: 0.32)
+            : scheme.outlineVariant;
+
+        return Material(
+          color: itemColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.medium),
+            side: BorderSide(color: itemBorderColor),
+          ),
           child: Padding(
             padding: AppInsets.cardCompact,
             child: Row(
@@ -629,12 +660,13 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                   imageUrl: product.imageUrl,
                   type: product.type,
                 ),
-                const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: AppSpacing.lg),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: Text(
@@ -643,39 +675,34 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
-                          AppPill(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm,
-                              vertical: AppSpacing.xs,
-                            ),
-                            child: Text(
-                              product.type.label,
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          AppPill(
-                            child: Text(
-                              CurrencyFormatter.formatGuarani(product.price),
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurface,
-                              ),
-                            ),
+                          Text(
+                            CurrencyFormatter.formatGuarani(product.price),
+                            style: theme.textTheme.titleSmall,
                           ),
                         ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      AppPill(
+                        borderColor: scheme.outlineVariant,
+                        child: Text(
+                          product.type.label,
+                          style: theme.textTheme.labelMedium,
+                        ),
                       ),
                       if (product.description.isNotEmpty) ...[
                         const SizedBox(height: AppSpacing.sm),
                         Text(
                           product.description,
-                          style: theme.textTheme.bodyMedium,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                       if (product.type.isService) ...[
                         const SizedBox(height: AppSpacing.sm),
                         _ServiceMetaPills(product: product),
                       ],
-                      const SizedBox(height: AppSpacing.xl),
+                      const SizedBox(height: AppSpacing.lg),
                       Row(
                         children: [
                           const Spacer(),
@@ -713,6 +740,7 @@ class _ServiceMetaPills extends StatelessWidget {
     if (duration != null && duration > 0) {
       chips.add(
         AppPill(
+          borderColor: Theme.of(context).colorScheme.outlineVariant,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm,
             vertical: AppSpacing.xs,
@@ -720,11 +748,11 @@ class _ServiceMetaPills extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.schedule_rounded, size: 14),
+              const Icon(Icons.schedule_outlined, size: 14),
               const SizedBox(width: 4),
               Text(
                 '$duration min',
-                style: Theme.of(context).textTheme.displaySmall,
+                style: Theme.of(context).textTheme.labelMedium,
               ),
             ],
           ),
@@ -734,6 +762,7 @@ class _ServiceMetaPills extends StatelessWidget {
     if (requiresAppointment != null) {
       chips.add(
         AppPill(
+          borderColor: Theme.of(context).colorScheme.outlineVariant,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm,
             vertical: AppSpacing.xs,
@@ -750,7 +779,7 @@ class _ServiceMetaPills extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 requiresAppointment ? 'Con cita' : 'Sin cita previa',
-                style: Theme.of(context).textTheme.bodySmall,
+                style: Theme.of(context).textTheme.labelMedium,
               ),
             ],
           ),
@@ -782,18 +811,18 @@ class _ItemSelector extends StatelessWidget {
     final theme = Theme.of(context);
     if (product.type.isService) {
       if (quantity == 0) {
-        return FilledButton.icon(
+        return FilledButton.tonalIcon(
           key: ValueKey('add_product_${product.id}'),
           onPressed: onAdd,
-          icon: const Icon(Icons.calendar_month_rounded, size: 18),
+          icon: const Icon(Icons.calendar_month_outlined, size: 18),
           label: const Text('Reservar'),
         );
       }
 
-      return FilledButton.tonalIcon(
+      return FilledButton.icon(
         key: ValueKey('decrease_product_${product.id}'),
         onPressed: onRemove,
-        icon: const Icon(Icons.check_circle_rounded, size: 18),
+        icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
         label: const Text('Reservado'),
       );
     }
@@ -889,26 +918,17 @@ class _ProductImageThumbnailFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gradientColors = type.isService
-        ? const <Color>[Color(0xFFEAF8F8), Color(0xFFD6F0F0)]
-        : const <Color>[Color(0xFFFFF0EE), Color(0xFFFFDCD8)];
-    final iconColor = type.isService
-        ? const Color(0xFF087F7C)
-        : const Color(0xFFFF3B30);
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: 72,
       height: 72,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        gradient: LinearGradient(
-          colors: gradientColors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: scheme.surfaceContainerHighest,
       ),
       child: Icon(
-        type.isService ? Icons.handyman_rounded : Icons.fastfood_rounded,
-        color: iconColor,
+        type.isService ? Icons.handyman_outlined : Icons.fastfood_outlined,
+        color: scheme.onSurfaceVariant,
         size: 30,
       ),
     );
@@ -953,22 +973,15 @@ class _CommerceSummaryLogoFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: 56,
       height: 56,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(
-          colors: <Color>[Color(0xFFFFF0EE), Color(0xFFFFDCD8)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: scheme.surfaceContainerHighest,
       ),
-      child: const Icon(
-        Icons.storefront_rounded,
-        color: Color(0xFFFF3B30),
-        size: 26,
-      ),
+      child: Icon(Icons.storefront_outlined, color: scheme.primary, size: 26),
     );
   }
 }
