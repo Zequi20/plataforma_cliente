@@ -399,7 +399,7 @@ class _OrderTrackingContent extends StatelessWidget {
                       ],
                     ),
                   ),
-                const Divider(),
+                const Divider(height: 20),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Text(

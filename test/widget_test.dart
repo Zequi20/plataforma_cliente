@@ -185,6 +185,57 @@ void main() {
     );
   });
 
+  testWidgets('Home search page opens and shows catalog results', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(const FakeAuthRepository()),
+          catalogRepositoryProvider.overrideWithValue(
+            const FakeCatalogRepository(),
+          ),
+          ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+        ],
+        child: const Y4PidoApp(),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('login_email')),
+      'user@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login_password')),
+      '1234',
+    );
+    await tester.tap(find.byKey(const ValueKey('login_button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('open_home_search_page_button')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buscar'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_search_input')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('home_search_input')),
+      'pizza',
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('home_filter_category_all')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('search_suggestion_c_pizza_p_marg')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'Tracking can add products to the same order when status allows',
     (WidgetTester tester) async {

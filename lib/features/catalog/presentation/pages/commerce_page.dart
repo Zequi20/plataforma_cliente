@@ -396,6 +396,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(selectedLabel, style: theme.textTheme.titleSmall),
+
                   Text(
                     'Total: ${CurrencyFormatter.formatGuarani(selectedTotal)}',
                     style: theme.textTheme.bodySmall?.copyWith(
