@@ -127,6 +127,11 @@ class _WelcomeBlock extends StatelessWidget {
   final String email;
   final VoidCallback onOpenSearchPage;
 
+  String capitalize(String text) {
+    if (text.isEmpty) return text;
+    return text[0].toUpperCase() + text.substring(1).toLowerCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -140,7 +145,7 @@ class _WelcomeBlock extends StatelessWidget {
         children: [
           if (email.isNotEmpty)
             Text(
-              'Hola ${firstName.isEmpty ? 'de nuevo' : firstName}',
+              'Hola ${firstName.isEmpty ? 'de nuevo' : capitalize(firstName)}',
               style: theme.textTheme.headlineMedium,
             ),
           if (email.isNotEmpty) const SizedBox(height: AppSpacing.sm),
