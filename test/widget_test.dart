@@ -288,6 +288,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
+      find.byKey(const ValueKey('home_commerce_filters_toggle_button')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('home_commerce_filters_toggle_button')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
       find.byKey(const ValueKey('home_commerce_filter_category_all')),
       findsOneWidget,
     );

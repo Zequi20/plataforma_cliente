@@ -8,14 +8,17 @@ import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/repositories/catalog_repository.dart';
+import '../viewmodels/catalog_viewmodel.dart';
 import '../viewmodels/home_product_search_viewmodel.dart';
 import 'commerce_page.dart';
 
 enum _SearchDeliveryFilter {
   any('Todos'),
+  upTo15('≤15 min', 15),
   upTo20('≤20 min', 20),
   upTo30('≤30 min', 30),
-  upTo45('≤45 min', 45);
+  upTo45('≤45 min', 45),
+  upTo60('≤60 min', 60);
 
   const _SearchDeliveryFilter(this.label, [this.maxMinutes]);
 
@@ -30,6 +33,7 @@ enum _SearchDeliveryFilter {
 
 enum _SearchRatingFilter {
   any('Todas'),
+  atLeast30('3.0+', 3.0),
   atLeast35('3.5+', 3.5),
   atLeast40('4.0+', 4.0),
   atLeast45('4.5+', 4.5);
@@ -131,6 +135,8 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
   List<Widget> _buildResultsSlivers(
     BuildContext context, {
     required AsyncValue<List<HomeProductSearchResult>> searchResultsState,
+    required AsyncValue<List<HomeProductSearchResult>> searchIndexState,
+    required List<Commerce>? availableCommerces,
     required String trimmedQuery,
   }) {
     return searchResultsState.when(
@@ -165,15 +171,20 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               sliver: SliverToBoxAdapter(
                 child: _MessageCard(
-                  message:
-                      'No encontramos productos o servicios para "$trimmedQuery".',
+                  message: trimmedQuery.isEmpty
+                      ? 'No hay productos o servicios disponibles para explorar.'
+                      : 'No encontramos productos o servicios para "$trimmedQuery".',
                 ),
               ),
             ),
           ];
         }
 
-        final categories = _searchCategoryFilters(results);
+        final filterUniverse = searchIndexState.valueOrNull ?? results;
+        final categories = _searchCategoryFilters(
+          filterUniverse,
+          commerces: availableCommerces,
+        );
         final selectedCategory = _resolveCategoryFilter(
           _selectedCategoryFilter,
           categories,
@@ -212,7 +223,11 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
               sliver: SliverToBoxAdapter(
                 child: _MessageCard(
                   message: hasActiveFilters
-                      ? 'No hay resultados para "$trimmedQuery" con esos filtros.'
+                      ? trimmedQuery.isEmpty
+                            ? 'No hay resultados con los filtros seleccionados.'
+                            : 'No hay resultados para "$trimmedQuery" con esos filtros.'
+                      : trimmedQuery.isEmpty
+                      ? 'No hay productos o servicios disponibles.'
                       : 'No encontramos productos o servicios para "$trimmedQuery".',
                   actionLabel: hasActiveFilters ? 'Limpiar filtros' : null,
                   onAction: hasActiveFilters
@@ -245,9 +260,11 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
   @override
   Widget build(BuildContext context) {
     final trimmedQuery = _searchQuery.trim();
-    final searchResultsState = ref.watch(
-      homeProductSearchProvider(trimmedQuery),
-    );
+    final catalogState = ref.watch(catalogViewModelProvider);
+    final searchIndexState = ref.watch(homeProductSearchIndexProvider);
+    final searchResultsState = trimmedQuery.isEmpty
+        ? searchIndexState
+        : ref.watch(homeProductSearchProvider(trimmedQuery));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Buscar')),
@@ -267,17 +284,13 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
-            if (trimmedQuery.isEmpty)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: _SearchInitialState(),
-              )
-            else
-              ..._buildResultsSlivers(
-                context,
-                searchResultsState: searchResultsState,
-                trimmedQuery: trimmedQuery,
-              ),
+            ..._buildResultsSlivers(
+              context,
+              searchResultsState: searchResultsState,
+              searchIndexState: searchIndexState,
+              availableCommerces: catalogState.valueOrNull,
+              trimmedQuery: trimmedQuery,
+            ),
           ],
         ),
       ),
@@ -344,46 +357,6 @@ class _SearchInput extends StatelessWidget {
                 onPressed: onClear,
                 icon: const Icon(Icons.close_rounded),
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SearchInitialState extends StatelessWidget {
-  const _SearchInitialState();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Center(
-      child: Padding(
-        padding: AppInsets.messageHorizontal,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.search_rounded,
-              size: 32,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Escribí para buscar en todo el catálogo',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Podés filtrar por categoría, tiempo de entrega y estrellas.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
           ],
         ),
       ),
@@ -760,15 +733,28 @@ class _MessageCard extends StatelessWidget {
   }
 }
 
-List<String> _searchCategoryFilters(List<HomeProductSearchResult> results) {
+List<String> _searchCategoryFilters(
+  List<HomeProductSearchResult> results, {
+  List<Commerce>? commerces,
+}) {
   final seen = <String>{};
   final categories = <String>[];
 
-  for (final result in results) {
-    final category = _searchCategoryLabel(result.commerce);
-    final normalized = _normalizeFilterValue(category);
-    if (!seen.add(normalized)) continue;
-    categories.add(category);
+  final commerceUniverse = commerces;
+  if (commerceUniverse != null && commerceUniverse.isNotEmpty) {
+    for (final commerce in commerceUniverse) {
+      final category = _searchCategoryLabel(commerce);
+      final normalized = _normalizeFilterValue(category);
+      if (!seen.add(normalized)) continue;
+      categories.add(category);
+    }
+  } else {
+    for (final result in results) {
+      final category = _searchCategoryLabel(result.commerce);
+      final normalized = _normalizeFilterValue(category);
+      if (!seen.add(normalized)) continue;
+      categories.add(category);
+    }
   }
 
   categories.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));

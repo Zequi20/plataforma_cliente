@@ -665,8 +665,11 @@ class _CommercePageState extends ConsumerState<CommercePage> {
         final product = visibleProducts[index - 2];
         final quantity = _quantityFor(product);
         final metadataDescription = product.metadataDescription?.trim();
-        final hasMetadataDescription =
-            metadataDescription != null && metadataDescription.isNotEmpty;
+        final productDescription = product.description.trim();
+        final previewDescription =
+            metadataDescription != null && metadataDescription.isNotEmpty
+            ? metadataDescription
+            : productDescription;
         final itemColor = quantity > 0
             ? scheme.primaryContainer.withValues(alpha: 0.45)
             : scheme.surface;
@@ -682,94 +685,78 @@ class _CommercePageState extends ConsumerState<CommercePage> {
           ),
           child: Padding(
             padding: AppInsets.cardCompact,
-            child: Row(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _ProductImageThumbnail(
-                  imageUrl: product.imageUrl,
-                  type: product.type,
-                ),
-                const SizedBox(width: AppSpacing.lg),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(AppRadii.small),
-                          onTap: () =>
-                              _showProductDetailsDialog(context, product),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Text(
-                              product.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _ProductImageThumbnail(
+                      imageUrl: product.imageUrl,
+                      type: product.type,
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(
+                                AppRadii.small,
+                              ),
+                              onTap: () =>
+                                  _showProductDetailsDialog(context, product),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  product.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      AppPill(
-                        borderColor: scheme.outlineVariant,
-                        child: Text(
-                          product.type.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium,
-                        ),
-                      ),
-                      if (hasMetadataDescription) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        _DescriptionPreviewText(
-                          text: metadataDescription,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                          const SizedBox(height: AppSpacing.xs),
+                          AppPill(
+                            borderColor: scheme.outlineVariant,
+                            child: Text(
+                              product.type.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium,
+                            ),
                           ),
-                        ),
-                      ],
-                      if (product.description.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        _DescriptionPreviewText(
-                          text: product.description,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                      if (product.type.isService) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        _ServiceMetaPills(product: product),
-                      ],
-                    ],
-                  ),
+                          if (previewDescription.isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            _DescriptionPreviewText(
+                              text: previewDescription,
+                              maxLines: 2,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                          if (product.type.isService) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            _ServiceMetaPills(product: product),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: AppSpacing.md),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        CurrencyFormatter.formatGuarani(product.price),
-                        textAlign: TextAlign.end,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _ItemSelector(
-                        product: product,
-                        quantity: quantity,
-                        onAdd: () => _addProduct(product),
-                        onRemove: () => _removeProduct(product),
-                      ),
-                      if (product.type.isService) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        _ServiceModeIndicator(mode: product.serviceMode),
-                      ],
-                    ],
-                  ),
+                const SizedBox(height: AppSpacing.md),
+                _CatalogItemFooter(
+                  product: product,
+                  quantity: quantity,
+                  priceText: CurrencyFormatter.formatGuarani(product.price),
+                  onAdd: () => _addProduct(product),
+                  onRemove: () => _removeProduct(product),
                 ),
               ],
             ),
@@ -780,11 +767,73 @@ class _CommercePageState extends ConsumerState<CommercePage> {
   }
 }
 
+class _CatalogItemFooter extends StatelessWidget {
+  const _CatalogItemFooter({
+    required this.product,
+    required this.quantity,
+    required this.priceText,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final Product product;
+  final int quantity;
+  final String priceText;
+  final VoidCallback onAdd;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 300) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(priceText, style: theme.textTheme.titleSmall),
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: Alignment.centerRight,
+                child: _ItemSelector(
+                  product: product,
+                  quantity: quantity,
+                  onAdd: onAdd,
+                  onRemove: onRemove,
+                ),
+              ),
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: Text(priceText, style: theme.textTheme.titleSmall)),
+            _ItemSelector(
+              product: product,
+              quantity: quantity,
+              onAdd: onAdd,
+              onRemove: onRemove,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _DescriptionPreviewText extends StatelessWidget {
-  const _DescriptionPreviewText({required this.text, this.style});
+  const _DescriptionPreviewText({
+    required this.text,
+    this.style,
+    this.maxLines = 1,
+  });
 
   final String text;
   final TextStyle? style;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -795,7 +844,7 @@ class _DescriptionPreviewText extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Text(
         value,
-        maxLines: 1,
+        maxLines: maxLines,
         overflow: TextOverflow.ellipsis,
         style: style,
       ),
@@ -929,52 +978,19 @@ class _ServiceMetaPills extends StatelessWidget {
     final requiresAppointment = product.serviceRequiresAppointment;
 
     final chips = <Widget>[];
+    chips.add(_ServiceModePill(mode: product.serviceMode));
     if (duration != null && duration > 0) {
       chips.add(
-        AppPill(
-          borderColor: Theme.of(context).colorScheme.outlineVariant,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.schedule_outlined, size: 14),
-              const SizedBox(width: 4),
-              Text(
-                '$duration min',
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-            ],
-          ),
-        ),
+        _ServiceInfoPill(icon: Icons.schedule_outlined, label: '$duration min'),
       );
     }
     if (requiresAppointment != null) {
       chips.add(
-        AppPill(
-          borderColor: Theme.of(context).colorScheme.outlineVariant,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                requiresAppointment
-                    ? Icons.event_available_rounded
-                    : Icons.event_busy_rounded,
-                size: 14,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                requiresAppointment ? 'Con cita' : 'Sin cita previa',
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-            ],
-          ),
+        _ServiceInfoPill(
+          icon: requiresAppointment
+              ? Icons.event_available_rounded
+              : Icons.event_busy_rounded,
+          label: requiresAppointment ? 'Con cita' : 'Sin cita previa',
         ),
       );
     }
@@ -984,36 +1000,52 @@ class _ServiceMetaPills extends StatelessWidget {
   }
 }
 
-class _ServiceModeIndicator extends StatelessWidget {
-  const _ServiceModeIndicator({required this.mode});
+class _ServiceModePill extends StatelessWidget {
+  const _ServiceModePill({required this.mode});
 
   final ServiceMode mode;
 
   @override
   Widget build(BuildContext context) {
+    return _ServiceInfoPill(
+      icon: switch (mode) {
+        ServiceMode.delivery => Icons.delivery_dining_rounded,
+        ServiceMode.local => Icons.storefront_rounded,
+        ServiceMode.both => Icons.compare_arrows_rounded,
+      },
+      label: mode.label,
+    );
+  }
+}
+
+class _ServiceInfoPill extends StatelessWidget {
+  const _ServiceInfoPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 132),
+      constraints: const BoxConstraints(maxWidth: 170),
       child: AppPill(
-        borderColor: Theme.of(context).colorScheme.outlineVariant,
+        borderColor: theme.colorScheme.outlineVariant,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.sm,
           vertical: AppSpacing.xs,
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.max,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(switch (mode) {
-              ServiceMode.delivery => Icons.delivery_dining_rounded,
-              ServiceMode.local => Icons.storefront_rounded,
-              ServiceMode.both => Icons.compare_arrows_rounded,
-            }, size: 14),
+            Icon(icon, size: 14),
             const SizedBox(width: 4),
-            Expanded(
+            Flexible(
               child: Text(
-                mode.label,
+                label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelMedium,
+                style: theme.textTheme.labelMedium,
               ),
             ),
           ],

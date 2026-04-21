@@ -110,8 +110,8 @@ class ApiCatalogRepository implements CatalogRepository {
       id: id,
       name: name,
       category:
-          _readString(json, const ['category', 'categoryName', 'type']) ??
           metadataCategory ??
+          _readString(json, const ['category', 'categoryName', 'type']) ??
           'General',
       description: metadataDescription,
       deliveryMinutes:

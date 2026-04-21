@@ -192,54 +192,6 @@ class _WelcomeBlock extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          Material(
-            color: scheme.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadii.medium),
-              side: BorderSide(color: scheme.outlineVariant),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Elegí tus productos favoritos y pedí en minutos',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Descubrí todo lo que te gusta, armá tu carrito y disfrutá tu pedido donde estés.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    child: SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: Icon(
-                        Icons.local_shipping_outlined,
-                        color: scheme.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -377,6 +329,7 @@ class _CommerceListState extends State<_CommerceList> {
   _CommerceDeliveryFilter _selectedDeliveryFilter = _CommerceDeliveryFilter.any;
   _CommerceRatingFilter _selectedRatingFilter = _CommerceRatingFilter.any;
   _CommerceSortOption _selectedSortOption = _CommerceSortOption.recommended;
+  bool _filtersExpanded = false;
 
   void _resetFilters() {
     setState(() {
@@ -456,6 +409,7 @@ class _CommerceListState extends State<_CommerceList> {
           selectedDeliveryFilter: _selectedDeliveryFilter,
           selectedRatingFilter: _selectedRatingFilter,
           selectedSortOption: _selectedSortOption,
+          isExpanded: _filtersExpanded,
           hasActiveFilters: hasActiveFilters,
           onCategorySelected: (nextCategory) {
             setState(() {
@@ -475,6 +429,11 @@ class _CommerceListState extends State<_CommerceList> {
           onSortOptionSelected: (nextSort) {
             setState(() {
               _selectedSortOption = nextSort;
+            });
+          },
+          onToggleExpanded: () {
+            setState(() {
+              _filtersExpanded = !_filtersExpanded;
             });
           },
           onClearFilters: _resetFilters,
@@ -503,11 +462,13 @@ class _CommerceFiltersPanel extends StatelessWidget {
     required this.selectedDeliveryFilter,
     required this.selectedRatingFilter,
     required this.selectedSortOption,
+    required this.isExpanded,
     required this.hasActiveFilters,
     required this.onCategorySelected,
     required this.onDeliveryFilterSelected,
     required this.onRatingFilterSelected,
     required this.onSortOptionSelected,
+    required this.onToggleExpanded,
     required this.onClearFilters,
   });
 
@@ -516,17 +477,32 @@ class _CommerceFiltersPanel extends StatelessWidget {
   final _CommerceDeliveryFilter selectedDeliveryFilter;
   final _CommerceRatingFilter selectedRatingFilter;
   final _CommerceSortOption selectedSortOption;
+  final bool isExpanded;
   final bool hasActiveFilters;
   final ValueChanged<String?> onCategorySelected;
   final ValueChanged<_CommerceDeliveryFilter> onDeliveryFilterSelected;
   final ValueChanged<_CommerceRatingFilter> onRatingFilterSelected;
   final ValueChanged<_CommerceSortOption> onSortOptionSelected;
+  final VoidCallback onToggleExpanded;
   final VoidCallback onClearFilters;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final activeLabels = <String>[];
+    if (selectedCategory != null) {
+      activeLabels.add(selectedCategory!);
+    }
+    if (selectedDeliveryFilter != _CommerceDeliveryFilter.any) {
+      activeLabels.add(selectedDeliveryFilter.label);
+    }
+    if (selectedRatingFilter != _CommerceRatingFilter.any) {
+      activeLabels.add(selectedRatingFilter.label);
+    }
+    if (selectedSortOption != _CommerceSortOption.recommended) {
+      activeLabels.add(selectedSortOption.label);
+    }
 
     return Material(
       color: scheme.surface,
@@ -540,166 +516,200 @@ class _CommerceFiltersPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  flex: 1,
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Explorar comercios',
                         style: theme.textTheme.titleSmall,
                       ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                      const SizedBox(height: 2),
                       Text(
-                        'Ordenar por',
-                        style: theme.textTheme.labelMedium?.copyWith(
+                        'Filtrar y ordenar comercios disponibles.',
+                        style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Material(
-                        color: scheme.surfaceContainerHighest,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadii.medium),
-                          side: BorderSide(color: scheme.outlineVariant),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<_CommerceSortOption>(
-                              key: const ValueKey(
-                                'home_commerce_sort_dropdown',
-                              ),
-                              value: selectedSortOption,
-                              isExpanded: true,
-                              items: [
-                                for (final option in _CommerceSortOption.values)
-                                  DropdownMenuItem<_CommerceSortOption>(
-                                    value: option,
-                                    child: Text(option.label),
-                                  ),
-                              ],
-                              onChanged: (nextOption) {
-                                if (nextOption == null) return;
-                                onSortOptionSelected(nextOption);
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
+                Column(
+                  children: [
+                    PopupMenuButton<_CommerceSortOption>(
+                      key: const ValueKey('home_commerce_sort_dropdown'),
+                      tooltip: 'Ordenar comercios',
+                      onSelected: onSortOptionSelected,
+                      itemBuilder: (context) => [
+                        for (final option in _CommerceSortOption.values)
+                          PopupMenuItem<_CommerceSortOption>(
+                            value: option,
+                            child: Text(option.label),
+                          ),
+                      ],
+                      child: AppPill(
+                        borderColor: scheme.outlineVariant,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.arrow_drop_down, size: 14),
+                            const SizedBox(width: 4),
+                            Text(
+                              selectedSortOption.label,
+                              style: theme.textTheme.labelMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    IconButton(
+                      key: const ValueKey(
+                        'home_commerce_filters_toggle_button',
+                      ),
+                      tooltip: isExpanded
+                          ? 'Colapsar filtros'
+                          : 'Expandir filtros',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onToggleExpanded,
+                      icon: Icon(
+                        isExpanded
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            _CommerceFilterSectionLabel(text: 'Categoría'),
-            const SizedBox(height: AppSpacing.xs),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+            if (!isExpanded && activeLabels.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
                 children: [
-                  ChoiceChip(
-                    key: const ValueKey('home_commerce_filter_category_all'),
-                    label: const Text('Todas'),
-                    selected: selectedCategory == null,
-                    onSelected: (selected) {
-                      if (!selected) return;
-                      onCategorySelected(null);
-                    },
-                  ),
-                  for (final category in categories) ...[
-                    const SizedBox(width: AppSpacing.sm),
-                    ChoiceChip(
-                      key: ValueKey(
-                        'home_commerce_filter_category_${_filterKey(category)}',
+                  for (final label in activeLabels)
+                    AppPill(
+                      borderColor: scheme.outlineVariant,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
                       ),
-                      label: Text(category),
-                      selected: selectedCategory == category,
-                      onSelected: (selected) {
-                        if (!selected) return;
-                        onCategorySelected(category);
-                      },
+                      child: Text(label, style: theme.textTheme.labelMedium),
                     ),
-                  ],
                 ],
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _CommerceFilterSectionLabel(text: 'Tiempo de entrega'),
-            const SizedBox(height: AppSpacing.xs),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (
-                    var index = 0;
-                    index < _CommerceDeliveryFilter.values.length;
-                    index++
-                  ) ...[
-                    if (index > 0) const SizedBox(width: AppSpacing.sm),
-                    ChoiceChip(
-                      key: ValueKey(
-                        'home_commerce_filter_delivery_${_CommerceDeliveryFilter.values[index].name}',
-                      ),
-                      label: Text(_CommerceDeliveryFilter.values[index].label),
-                      selected:
-                          selectedDeliveryFilter ==
-                          _CommerceDeliveryFilter.values[index],
-                      onSelected: (selected) {
-                        if (!selected) return;
-                        onDeliveryFilterSelected(
-                          _CommerceDeliveryFilter.values[index],
-                        );
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _CommerceFilterSectionLabel(text: 'Estrellas'),
-            const SizedBox(height: AppSpacing.xs),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (
-                    var index = 0;
-                    index < _CommerceRatingFilter.values.length;
-                    index++
-                  ) ...[
-                    if (index > 0) const SizedBox(width: AppSpacing.sm),
-                    ChoiceChip(
-                      key: ValueKey(
-                        'home_commerce_filter_rating_${_CommerceRatingFilter.values[index].name}',
-                      ),
-                      label: Text(_CommerceRatingFilter.values[index].label),
-                      selected:
-                          selectedRatingFilter ==
-                          _CommerceRatingFilter.values[index],
-                      onSelected: (selected) {
-                        if (!selected) return;
-                        onRatingFilterSelected(
-                          _CommerceRatingFilter.values[index],
-                        );
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (hasActiveFilters) ...[
+            ],
+            if (isExpanded) ...[
+              const SizedBox(height: AppSpacing.md),
+              _CommerceFilterSectionLabel(text: 'Categoría'),
               const SizedBox(height: AppSpacing.xs),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      key: const ValueKey('home_commerce_filter_category_all'),
+                      label: const Text('Todas'),
+                      selected: selectedCategory == null,
+                      onSelected: (selected) {
+                        if (!selected) return;
+                        onCategorySelected(null);
+                      },
+                    ),
+                    for (final category in categories) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      ChoiceChip(
+                        key: ValueKey(
+                          'home_commerce_filter_category_${_filterKey(category)}',
+                        ),
+                        label: Text(category),
+                        selected: selectedCategory == category,
+                        onSelected: (selected) {
+                          if (!selected) return;
+                          onCategorySelected(category);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _CommerceFilterSectionLabel(text: 'Tiempo de entrega'),
+              const SizedBox(height: AppSpacing.xs),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (
+                      var index = 0;
+                      index < _CommerceDeliveryFilter.values.length;
+                      index++
+                    ) ...[
+                      if (index > 0) const SizedBox(width: AppSpacing.sm),
+                      ChoiceChip(
+                        key: ValueKey(
+                          'home_commerce_filter_delivery_${_CommerceDeliveryFilter.values[index].name}',
+                        ),
+                        label: Text(
+                          _CommerceDeliveryFilter.values[index].label,
+                        ),
+                        selected:
+                            selectedDeliveryFilter ==
+                            _CommerceDeliveryFilter.values[index],
+                        onSelected: (selected) {
+                          if (!selected) return;
+                          onDeliveryFilterSelected(
+                            _CommerceDeliveryFilter.values[index],
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _CommerceFilterSectionLabel(text: 'Estrellas'),
+              const SizedBox(height: AppSpacing.xs),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (
+                      var index = 0;
+                      index < _CommerceRatingFilter.values.length;
+                      index++
+                    ) ...[
+                      if (index > 0) const SizedBox(width: AppSpacing.sm),
+                      ChoiceChip(
+                        key: ValueKey(
+                          'home_commerce_filter_rating_${_CommerceRatingFilter.values[index].name}',
+                        ),
+                        label: Text(_CommerceRatingFilter.values[index].label),
+                        selected:
+                            selectedRatingFilter ==
+                            _CommerceRatingFilter.values[index],
+                        onSelected: (selected) {
+                          if (!selected) return;
+                          onRatingFilterSelected(
+                            _CommerceRatingFilter.values[index],
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+            if (hasActiveFilters) ...[
+              const SizedBox(height: AppSpacing.sm),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
