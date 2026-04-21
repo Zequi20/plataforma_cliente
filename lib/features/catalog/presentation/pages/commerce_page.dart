@@ -340,6 +340,16 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     return normalized.replaceAll(RegExp(r'\s+'), ' ');
   }
 
+  Future<void> _showProductDetailsDialog(
+    BuildContext context,
+    Product product,
+  ) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => _ProductDetailsDialog(product: product),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final productsState = ref.watch(
@@ -489,6 +499,12 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     final hasQuery = trimmedQuery.isNotEmpty;
     final showNoResults = visibleProducts.isEmpty;
     final itemCount = showNoResults ? 3 : visibleProducts.length + 2;
+    final categoryLabel = commerce.category.trim().isEmpty
+        ? 'General'
+        : commerce.category.trim();
+    final descriptionLabel = commerce.description?.trim();
+    final hasCommerceDescription =
+        descriptionLabel != null && descriptionLabel.isNotEmpty;
 
     return ListView.separated(
       key: const ValueKey('commerce_product_list'),
@@ -511,11 +527,20 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                       Text(commerce.name, style: theme.textTheme.titleLarge),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        commerce.category,
+                        categoryLabel,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
+                      if (hasCommerceDescription) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          descriptionLabel,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.md),
                       Row(
                         children: [
@@ -638,6 +663,9 @@ class _CommercePageState extends ConsumerState<CommercePage> {
 
         final product = visibleProducts[index - 2];
         final quantity = _quantityFor(product);
+        final metadataDescription = product.metadataDescription?.trim();
+        final hasMetadataDescription =
+            metadataDescription != null && metadataDescription.isNotEmpty;
         final itemColor = quantity > 0
             ? scheme.primaryContainer.withValues(alpha: 0.45)
             : scheme.surface;
@@ -665,34 +693,46 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(AppRadii.small),
+                          onTap: () =>
+                              _showProductDetailsDialog(context, product),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
                             child: Text(
                               product.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium,
                             ),
                           ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(
-                            CurrencyFormatter.formatGuarani(product.price),
-                            style: theme.textTheme.titleSmall,
-                          ),
-                        ],
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       AppPill(
                         borderColor: scheme.outlineVariant,
                         child: Text(
                           product.type.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelMedium,
                         ),
                       ),
+                      if (hasMetadataDescription) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        _DescriptionPreviewText(
+                          text: metadataDescription,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                       if (product.description.isNotEmpty) ...[
                         const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          product.description,
+                        _DescriptionPreviewText(
+                          text: product.description,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -702,18 +742,31 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                         const SizedBox(height: AppSpacing.sm),
                         _ServiceMetaPills(product: product),
                       ],
-                      const SizedBox(height: AppSpacing.lg),
-                      Row(
-                        children: [
-                          const Spacer(),
-                          _ItemSelector(
-                            product: product,
-                            quantity: quantity,
-                            onAdd: () => _addProduct(product),
-                            onRemove: () => _removeProduct(product),
-                          ),
-                        ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        CurrencyFormatter.formatGuarani(product.price),
+                        textAlign: TextAlign.end,
+                        style: theme.textTheme.titleSmall,
                       ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _ItemSelector(
+                        product: product,
+                        quantity: quantity,
+                        onAdd: () => _addProduct(product),
+                        onRemove: () => _removeProduct(product),
+                      ),
+                      if (product.type.isService) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        _ServiceModeIndicator(mode: product.serviceMode),
+                      ],
                     ],
                   ),
                 ),
@@ -722,6 +775,144 @@ class _CommercePageState extends ConsumerState<CommercePage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _DescriptionPreviewText extends StatelessWidget {
+  const _DescriptionPreviewText({required this.text, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = text.trim();
+    if (value.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Text(
+        value,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      ),
+    );
+  }
+}
+
+class _ProductDetailsDialog extends StatelessWidget {
+  const _ProductDetailsDialog({required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    final metadataDescription = product.metadataDescription?.trim();
+    final imageUrl = product.imageUrl?.trim();
+
+    return AlertDialog(
+      title: Text(product.name),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: _ProductImageThumbnail(
+                  imageUrl: imageUrl,
+                  type: product.type,
+                  size: 120,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _ProductDetailField(label: 'ID', value: product.id),
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(
+                    child: _ProductDetailField(
+                      label: 'Commerce ID',
+                      value: product.commerceId,
+                    ),
+                  ),
+                ],
+              ),
+              _ProductDetailField(label: 'Tipo', value: product.type.label),
+              if (product.type.isService)
+                _ProductDetailField(
+                  label: 'Modalidad',
+                  value: product.serviceMode.label,
+                ),
+              _ProductDetailField(
+                label: 'Descripción',
+                value:
+                    metadataDescription == null || metadataDescription.isEmpty
+                    ? '-'
+                    : metadataDescription,
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _ProductDetailField(
+                      label: 'Precio',
+                      value: CurrencyFormatter.formatGuarani(product.price),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(
+                    child: _ProductDetailField(
+                      label: 'Moneda',
+                      value: product.currency,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cerrar'),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProductDetailField extends StatelessWidget {
+  const _ProductDetailField({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(value, style: theme.textTheme.bodyMedium),
+        ],
+      ),
     );
   }
 }
@@ -786,10 +977,48 @@ class _ServiceMetaPills extends StatelessWidget {
         ),
       );
     }
-
     if (chips.isEmpty) return const SizedBox.shrink();
 
     return Wrap(spacing: 8, runSpacing: 8, children: chips);
+  }
+}
+
+class _ServiceModeIndicator extends StatelessWidget {
+  const _ServiceModeIndicator({required this.mode});
+
+  final ServiceMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 132),
+      child: AppPill(
+        borderColor: Theme.of(context).colorScheme.outlineVariant,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.max,
+          children: [
+            Icon(switch (mode) {
+              ServiceMode.delivery => Icons.delivery_dining_rounded,
+              ServiceMode.local => Icons.storefront_rounded,
+              ServiceMode.both => Icons.compare_arrows_rounded,
+            }, size: 14),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                mode.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -809,12 +1038,23 @@ class _ItemSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final compactButtonStyle = FilledButton.styleFrom(
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+      textStyle: theme.textTheme.labelMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+      ),
+    );
+
     if (product.type.isService) {
       if (quantity == 0) {
         return FilledButton.tonalIcon(
           key: ValueKey('add_product_${product.id}'),
           onPressed: onAdd,
-          icon: const Icon(Icons.calendar_month_outlined, size: 18),
+          style: compactButtonStyle,
+          icon: const Icon(Icons.calendar_month_outlined, size: 16),
           label: const Text('Reservar'),
         );
       }
@@ -822,7 +1062,8 @@ class _ItemSelector extends StatelessWidget {
       return FilledButton.icon(
         key: ValueKey('decrease_product_${product.id}'),
         onPressed: onRemove,
-        icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+        style: compactButtonStyle,
+        icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
         label: const Text('Reservado'),
       );
     }
@@ -831,6 +1072,7 @@ class _ItemSelector extends StatelessWidget {
       return FilledButton.tonal(
         key: ValueKey('add_product_${product.id}'),
         onPressed: onAdd,
+        style: compactButtonStyle,
         child: const Text('Agregar'),
       );
     }
@@ -878,50 +1120,57 @@ class _ItemSelector extends StatelessWidget {
 }
 
 class _ProductImageThumbnail extends StatelessWidget {
-  const _ProductImageThumbnail({this.imageUrl, required this.type});
+  const _ProductImageThumbnail({
+    this.imageUrl,
+    required this.type,
+    this.size = 72,
+  });
 
   final String? imageUrl;
   final CatalogItemType type;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     final trimmedImageUrl = imageUrl?.trim();
     if (trimmedImageUrl == null || trimmedImageUrl.isEmpty) {
-      return _ProductImageThumbnailFallback(type: type);
+      return _ProductImageThumbnailFallback(type: type, size: size);
     }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: Image.network(
         trimmedImageUrl,
-        width: 72,
-        height: 72,
+        width: size,
+        height: size,
         fit: BoxFit.cover,
         loadingBuilder: (context, child, loadingProgress) {
           if (loadingProgress == null) return child;
-          return const AppShimmerPlaceholder(
-            width: 72,
-            height: 72,
-            borderRadius: BorderRadius.all(Radius.circular(14)),
+          return AppShimmerPlaceholder(
+            width: size,
+            height: size,
+            borderRadius: const BorderRadius.all(Radius.circular(14)),
           );
         },
-        errorBuilder: (_, _, _) => _ProductImageThumbnailFallback(type: type),
+        errorBuilder: (_, _, _) =>
+            _ProductImageThumbnailFallback(type: type, size: size),
       ),
     );
   }
 }
 
 class _ProductImageThumbnailFallback extends StatelessWidget {
-  const _ProductImageThumbnailFallback({required this.type});
+  const _ProductImageThumbnailFallback({required this.type, this.size = 72});
 
   final CatalogItemType type;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      width: 72,
-      height: 72,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         color: scheme.surfaceContainerHighest,

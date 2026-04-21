@@ -291,9 +291,7 @@ class _WelcomeBlock extends StatelessWidget {
                         onPressed: onClearSearch,
                         icon: const Icon(Icons.close_rounded),
                         visualDensity: VisualDensity.compact,
-                      )
-                    else
-                      const SizedBox(width: 32, height: 32),
+                      ),
                     const SizedBox(width: 4),
                   ],
                 ),
@@ -316,12 +314,12 @@ class _WelcomeBlock extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Envío gratis en tu primer pedido',
+                          'Elegí tus productos favoritos y pedí en minutos',
                           style: theme.textTheme.titleMedium,
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Válido en comercios seleccionados hoy.',
+                          'Descubrí todo lo que te gusta, armá tu carrito y disfrutá tu pedido donde estés.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -617,6 +615,12 @@ class _CommerceListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final categoryLabel = commerce.category.trim().isEmpty
+        ? 'General'
+        : commerce.category.trim();
+    final descriptionLabel = commerce.description?.trim();
+    final hasDescription =
+        descriptionLabel != null && descriptionLabel.isNotEmpty;
 
     return Material(
       color: scheme.surface,
@@ -647,11 +651,22 @@ class _CommerceListItem extends StatelessWidget {
                     Text(commerce.name, style: theme.textTheme.titleMedium),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      commerce.category,
+                      categoryLabel,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
+                    if (hasDescription) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        descriptionLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.sm),
                     Row(
                       children: [

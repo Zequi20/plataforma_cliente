@@ -19,15 +19,17 @@ class AppPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final backgroundColor = color ?? AppColors.pillSurface;
+    final backgroundColor = color ?? colorScheme.surfaceContainerHighest;
+    final resolvedBorderColor =
+        borderColor ?? (color == null ? colorScheme.outlineVariant : null);
 
     return DecoratedBox(
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: borderColor == null
+        border: resolvedBorderColor == null
             ? null
-            : Border.all(color: borderColor ?? colorScheme.outlineVariant),
+            : Border.all(color: resolvedBorderColor),
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -69,7 +71,10 @@ class AppIconLabelPill extends StatelessWidget {
           fontWeight: FontWeight.w500,
           color: AppColors.pillContent,
         );
-    final resolvedIconColor = iconColor ?? resolvedTextStyle.color;
+    final resolvedIconColor =
+        iconColor ??
+        resolvedTextStyle.color ??
+        theme.colorScheme.onSurfaceVariant;
 
     return AppPill(
       color: backgroundColor,

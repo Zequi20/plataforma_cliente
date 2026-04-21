@@ -28,6 +28,38 @@ CatalogItemType catalogItemTypeFromRaw(
   return fallback;
 }
 
+enum ServiceMode {
+  delivery(apiValue: 'delivery', label: 'Solo domicilio'),
+  local(apiValue: 'local', label: 'Solo en local'),
+  both(apiValue: 'both', label: 'Domicilio y local');
+
+  const ServiceMode({required this.apiValue, required this.label});
+
+  final String apiValue;
+  final String label;
+
+  bool get supportsDelivery => this != ServiceMode.local;
+  bool get supportsLocal => this != ServiceMode.delivery;
+}
+
+ServiceMode serviceModeFromRaw(
+  String? raw, {
+  ServiceMode fallback = ServiceMode.both,
+}) {
+  if (raw == null) return fallback;
+  final normalized = raw.trim().toLowerCase().replaceAll('-', '_');
+  if (normalized == ServiceMode.delivery.apiValue) {
+    return ServiceMode.delivery;
+  }
+  if (normalized == ServiceMode.local.apiValue) {
+    return ServiceMode.local;
+  }
+  if (normalized == ServiceMode.both.apiValue) {
+    return ServiceMode.both;
+  }
+  return fallback;
+}
+
 @immutable
 class Product {
   const Product({
@@ -38,7 +70,9 @@ class Product {
     required this.price,
     this.currency = 'PYG',
     this.imageUrl,
+    this.metadataDescription,
     this.type = CatalogItemType.product,
+    this.serviceMode = ServiceMode.both,
     this.serviceDurationMinutes,
     this.serviceRequiresAppointment,
   });
@@ -50,7 +84,9 @@ class Product {
   final double price;
   final String currency;
   final String? imageUrl;
+  final String? metadataDescription;
   final CatalogItemType type;
+  final ServiceMode serviceMode;
   final int? serviceDurationMinutes;
   final bool? serviceRequiresAppointment;
 }

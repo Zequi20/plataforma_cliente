@@ -72,6 +72,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   double get _total =>
       _subtotal + (_shouldChargeDeliveryFee ? _deliveryFee : 0);
 
+  bool get _supportsDeliveryFulfillment =>
+      _supportsFulfillmentType(OrderFulfillmentType.delivery);
+
+  bool get _supportsPickupFulfillment =>
+      _supportsFulfillmentType(OrderFulfillmentType.pickup);
+
+  bool get _hasCompatibleFulfillmentType =>
+      _supportsDeliveryFulfillment || _supportsPickupFulfillment;
+
   String get _orderCurrency {
     if (widget.lines.isEmpty) return 'PYG';
     final normalizedCurrency = widget.lines.first.product.currency
@@ -82,10 +91,53 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _fulfillmentType = _resolveInitialFulfillmentType();
+  }
+
+  @override
   void dispose() {
     _addressController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  Iterable<Product> get _serviceProducts sync* {
+    for (final line in widget.lines) {
+      if (line.product.type.isService) {
+        yield line.product;
+      }
+    }
+  }
+
+  bool _supportsFulfillmentType(OrderFulfillmentType type) {
+    for (final product in _serviceProducts) {
+      final supportsMode = switch (type) {
+        OrderFulfillmentType.delivery => product.serviceMode.supportsDelivery,
+        OrderFulfillmentType.pickup => product.serviceMode.supportsLocal,
+      };
+      if (!supportsMode) return false;
+    }
+    return true;
+  }
+
+  OrderFulfillmentType _resolveInitialFulfillmentType() {
+    if (_supportsDeliveryFulfillment) return OrderFulfillmentType.delivery;
+    if (_supportsPickupFulfillment) return OrderFulfillmentType.pickup;
+    return OrderFulfillmentType.pickup;
+  }
+
+  String? get _fulfillmentRestrictionMessage {
+    if (_supportsDeliveryFulfillment && _supportsPickupFulfillment) return null;
+    if (_supportsDeliveryFulfillment) {
+      return 'Algunos servicios solo se realizan a domicilio.';
+    }
+    if (_supportsPickupFulfillment) {
+      return 'Algunos servicios solo se realizan en local.';
+    }
+    return 'Tu selección combina servicios solo a domicilio y solo en local. '
+        'Debes separarlos en pedidos distintos.';
   }
 
   String? _validateAddress(String? value) {
@@ -112,6 +164,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     if (_isUpdatingOrder) return;
     if (_fulfillmentType == nextType) return;
     if (_isSubmitting) return;
+    if (!_supportsFulfillmentType(nextType)) return;
 
     setState(() {
       _fulfillmentType = nextType;
@@ -123,6 +176,17 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   Future<void> _submit() async {
     if (_isSubmitting) return;
+
+    if (!_isUpdatingOrder && !_hasCompatibleFulfillmentType) {
+      await showGenericErrorDialog(
+        context,
+        title: 'Modalidad no disponible',
+        details:
+            'Los servicios seleccionados no comparten una modalidad de '
+            'atención en común. Separa tu pedido y vuelve a intentar.',
+      );
+      return;
+    }
 
     if (_isUpdatingOrder && !_canUpdateOrderVersion()) {
       await showGenericErrorDialog(
@@ -223,6 +287,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final confirmLabel = _isUpdatingOrder
         ? 'Agregar al pedido'
         : 'Confirmar pedido';
+    final canConfirm = _isUpdatingOrder
+        ? _canUpdateOrderVersion()
+        : _hasCompatibleFulfillmentType;
 
     return Scaffold(
       appBar: AppBar(
@@ -246,6 +313,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   selectedType: _fulfillmentType,
                   enabled: !_isSubmitting,
                   itemProfile: _itemProfile,
+                  allowsDelivery: _supportsDeliveryFulfillment,
+                  allowsPickup: _supportsPickupFulfillment,
+                  restrictionMessage: _fulfillmentRestrictionMessage,
                   onChanged: _selectFulfillmentType,
                 ),
                 if (_fulfillmentType.requiresAddress) ...[
@@ -323,10 +393,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         ),
         trailing: FilledButton(
           key: const ValueKey('checkout_confirm_button'),
-          onPressed:
-              _isSubmitting || (_isUpdatingOrder && !_canUpdateOrderVersion())
-              ? null
-              : _submit,
+          onPressed: _isSubmitting || !canConfirm ? null : _submit,
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
@@ -351,12 +418,18 @@ class _FulfillmentTypeCard extends StatelessWidget {
     required this.selectedType,
     required this.enabled,
     required this.itemProfile,
+    required this.allowsDelivery,
+    required this.allowsPickup,
+    required this.restrictionMessage,
     required this.onChanged,
   });
 
   final OrderFulfillmentType selectedType;
   final bool enabled;
   final _CheckoutItemProfile itemProfile;
+  final bool allowsDelivery;
+  final bool allowsPickup;
+  final String? restrictionMessage;
   final ValueChanged<OrderFulfillmentType> onChanged;
 
   @override
@@ -366,6 +439,11 @@ class _FulfillmentTypeCard extends StatelessWidget {
     final description = isDelivery
         ? presentation.deliveryDescription
         : presentation.pickupDescription;
+    final canChooseDelivery = enabled && allowsDelivery;
+    final canChoosePickup = enabled && allowsPickup;
+    final restrictionText = restrictionMessage?.trim();
+    final hasRestrictionText =
+        restrictionText != null && restrictionText.isNotEmpty;
 
     return Card(
       child: Padding(
@@ -384,10 +462,12 @@ class _FulfillmentTypeCard extends StatelessWidget {
                   child: _FulfillmentOptionCard(
                     key: const ValueKey('checkout_fulfillment_delivery'),
                     selected: isDelivery,
-                    enabled: enabled,
+                    enabled: canChooseDelivery,
                     icon: presentation.deliveryIcon,
                     title: presentation.deliveryLabel,
-                    subtitle: presentation.deliveryTagline,
+                    subtitle: allowsDelivery
+                        ? presentation.deliveryTagline
+                        : 'No disponible para estos servicios',
                     onTap: () => onChanged(OrderFulfillmentType.delivery),
                   ),
                 ),
@@ -396,10 +476,12 @@ class _FulfillmentTypeCard extends StatelessWidget {
                   child: _FulfillmentOptionCard(
                     key: const ValueKey('checkout_fulfillment_pickup'),
                     selected: !isDelivery,
-                    enabled: enabled,
+                    enabled: canChoosePickup,
                     icon: presentation.pickupIcon,
                     title: presentation.pickupLabel,
-                    subtitle: presentation.pickupTagline,
+                    subtitle: allowsPickup
+                        ? presentation.pickupTagline
+                        : 'No disponible para estos servicios',
                     onTap: () => onChanged(OrderFulfillmentType.pickup),
                   ),
                 ),
@@ -407,6 +489,15 @@ class _FulfillmentTypeCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(description, style: Theme.of(context).textTheme.bodySmall),
+            if (hasRestrictionText) ...[
+              const SizedBox(height: 4),
+              Text(
+                restrictionText,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -439,7 +530,24 @@ class _FulfillmentOptionCard extends StatelessWidget {
     final selectedSurfaceColor = theme.colorScheme.primary.withValues(
       alpha: 0.1,
     );
-    final normalBorderColor = theme.colorScheme.outlineVariant;
+    final disabledTextColor = theme.colorScheme.onSurfaceVariant.withValues(
+      alpha: 0.65,
+    );
+    final normalBorderColor = enabled
+        ? theme.colorScheme.outlineVariant
+        : theme.colorScheme.outlineVariant.withValues(alpha: 0.65);
+    final cardColor = enabled
+        ? (selected ? selectedSurfaceColor : theme.colorScheme.surface)
+        : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35);
+    final iconColor = enabled
+        ? (selected
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant)
+        : disabledTextColor;
+    final titleColor = enabled
+        ? (selected ? theme.colorScheme.primary : null)
+        : disabledTextColor;
+    final subtitleColor = enabled ? null : disabledTextColor;
 
     return Material(
       color: Colors.transparent,
@@ -450,7 +558,7 @@ class _FulfillmentOptionCard extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: selected ? selectedSurfaceColor : theme.colorScheme.surface,
+            color: cardColor,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected ? selectedBorderColor : normalBorderColor,
@@ -459,22 +567,19 @@ class _FulfillmentOptionCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                icon,
-                size: 18,
-                color: selected
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant,
-              ),
+              Icon(icon, size: 18, color: iconColor),
               const SizedBox(height: 8),
               Text(
                 title,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: selected ? theme.colorScheme.primary : null,
-                ),
+                style: theme.textTheme.titleSmall?.copyWith(color: titleColor),
               ),
               const SizedBox(height: 2),
-              Text(subtitle, style: theme.textTheme.bodySmall),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: subtitleColor,
+                ),
+              ),
             ],
           ),
         ),
@@ -762,6 +867,11 @@ class _CheckoutItemsCard extends StatelessWidget {
                               line.product.serviceDurationMinutes! > 0)
                             Text(
                               'Duración estimada: ${line.product.serviceDurationMinutes} min',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          if (line.product.type.isService)
+                            Text(
+                              'Modalidad: ${line.product.serviceMode.label}',
                               style: theme.textTheme.bodySmall,
                             ),
                         ],

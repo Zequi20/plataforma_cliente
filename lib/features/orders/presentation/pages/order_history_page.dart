@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
+import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -207,7 +208,7 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                   return Card(
                     child: InkWell(
                       key: ValueKey('order_history_item_${order.id}'),
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(AppRadii.medium),
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -218,29 +219,85 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                       },
                       child: Padding(
                         padding: AppInsets.cardCompact,
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _OrderMerchantAvatar(
-                              imageUrls: <String?>[order.merchantImageUrl],
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _summaryTitle(order),
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _OrderMerchantAvatar(
+                                  imageUrls: <String?>[
+                                    order.merchantImageUrl,
+                                    ...order.productImageUrls,
+                                  ],
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _summaryTitle(order),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.titleMedium,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Pedido #${order.id}',
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(_summarySubtitle(order)),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: 8),
+                                OrderStatusChip(status: order.status),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            OrderStatusChip(status: order.status),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                AppIconLabelPill(
+                                  icon: _fulfillmentIcon(order.fulfillmentType),
+                                  label: order.fulfillmentType.label,
+                                ),
+                                AppIconLabelPill(
+                                  icon: Icons.inventory_2_outlined,
+                                  label:
+                                      '${order.itemsCount} ${order.itemsCount == 1 ? 'ítem' : 'ítems'}',
+                                ),
+                                if (order.createdAt != null)
+                                  AppIconLabelPill(
+                                    icon: Icons.schedule_outlined,
+                                    label: _formatCompactDate(order.createdAt!),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Text(
+                                  'Total',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                const Spacer(),
+                                Text(
+                                  order.totalAmount == null
+                                      ? '-'
+                                      : CurrencyFormatter.formatGuarani(
+                                          order.totalAmount!,
+                                        ),
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -312,6 +369,22 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
     final hour = d.hour.toString().padLeft(2, '0');
     final minute = d.minute.toString().padLeft(2, '0');
     return '$day/$month/$year $hour:$minute';
+  }
+
+  String _formatCompactDate(DateTime date) {
+    final d = date.toLocal();
+    final day = d.day.toString().padLeft(2, '0');
+    final month = d.month.toString().padLeft(2, '0');
+    final hour = d.hour.toString().padLeft(2, '0');
+    final minute = d.minute.toString().padLeft(2, '0');
+    return '$day/$month $hour:$minute';
+  }
+
+  IconData _fulfillmentIcon(OrderFulfillmentType type) {
+    return switch (type) {
+      OrderFulfillmentType.delivery => Icons.delivery_dining_outlined,
+      OrderFulfillmentType.pickup => Icons.storefront_outlined,
+    };
   }
 }
 

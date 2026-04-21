@@ -99,13 +99,21 @@ class ApiCatalogRepository implements CatalogRepository {
     if (id == null || name == null) return null;
 
     final metadata = _asJsonMap(json['metadata']);
+    final metadataCategory = metadata == null
+        ? null
+        : _readString(metadata, const ['category', 'categoryName', 'type']);
+    final metadataDescription = metadata == null
+        ? null
+        : _readString(metadata, const ['description', 'details', 'summary']);
 
     return Commerce(
       id: id,
       name: name,
       category:
           _readString(json, const ['category', 'categoryName', 'type']) ??
+          metadataCategory ??
           'General',
+      description: metadataDescription,
       deliveryMinutes:
           _readInt(json, const [
             'deliveryMinutes',
@@ -152,9 +160,17 @@ class ApiCatalogRepository implements CatalogRepository {
               ? null
               : _readString(metadata, const ['imageUrl', 'image_url'])) ??
           _readString(json, const ['imageUrl', 'image_url']),
+      metadataDescription: metadata == null
+          ? null
+          : _readString(metadata, const ['description', 'details', 'summary']),
       type: catalogItemTypeFromRaw(
         _readString(json, const ['type', 'itemType', 'productType']),
         fallback: fallbackType,
+      ),
+      serviceMode: serviceModeFromRaw(
+        metadata == null
+            ? null
+            : _readString(metadata, const ['serviceMode', 'service_mode']),
       ),
       serviceDurationMinutes: metadata == null
           ? null
