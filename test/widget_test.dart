@@ -43,7 +43,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Inicio'), findsOneWidget);
-    expect(find.text('La Pizzería'), findsOneWidget);
+    final homeListScrollable = find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('commerce_c_pizza')),
+      180,
+      scrollable: homeListScrollable,
+    );
+    expect(find.byKey(const ValueKey('commerce_c_pizza')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('commerce_c_pizza')));
     await tester.pumpAndSettle();
@@ -110,6 +122,18 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('login_button')));
     await tester.pumpAndSettle();
 
+    final homeListScrollable = find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('commerce_c_pizza')),
+      180,
+      scrollable: homeListScrollable,
+    );
     await tester.tap(find.byKey(const ValueKey('commerce_c_pizza')));
     await tester.pumpAndSettle();
 
@@ -232,6 +256,58 @@ void main() {
     );
     expect(
       find.byKey(const ValueKey('search_suggestion_c_pizza_p_marg')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Home commerce filters and sorting work', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(const FakeAuthRepository()),
+          catalogRepositoryProvider.overrideWithValue(
+            const FakeCatalogRepository(),
+          ),
+          ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+        ],
+        child: const Y4PidoApp(),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('login_email')),
+      'user@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login_password')),
+      '1234',
+    );
+    await tester.tap(find.byKey(const ValueKey('login_button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('home_commerce_filter_category_all')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('home_commerce_filter_delivery_upTo30')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('home_commerce_clear_filters_button')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('home_commerce_sort_dropdown')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Entrega más rápida').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('home_commerce_clear_filters_button')),
       findsOneWidget,
     );
   });
