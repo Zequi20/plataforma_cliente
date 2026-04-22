@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/config/app_env.dart';
 import '../../../../core/network/problem_details.dart';
+import '../../domain/entities/delivery_location.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_item_input.dart';
@@ -25,6 +26,7 @@ class ApiOrdersRepository implements OrdersRepository {
     required String currency,
     required List<OrderItemInput> items,
     String? address,
+    DeliveryLocation? deliveryLocation,
     String? notes,
   }) async {
     if (items.isEmpty) {
@@ -38,9 +40,14 @@ class ApiOrdersRepository implements OrdersRepository {
       );
     }
 
+    final resolvedDeliveryLocation = _resolvedDeliveryLocation(
+      fulfillmentType: fulfillmentType,
+      deliveryLocation: deliveryLocation,
+    );
     final resolvedAddress = _resolvedAddress(
       fulfillmentType: fulfillmentType,
       address: address,
+      deliveryLocation: resolvedDeliveryLocation,
     );
     final payload = <String, Object?>{
       'merchantId': _intOrString(merchantId),
@@ -56,6 +63,12 @@ class ApiOrdersRepository implements OrdersRepository {
     };
     if (resolvedAddress != null) {
       payload['address'] = resolvedAddress;
+    }
+    if (resolvedDeliveryLocation != null) {
+      payload['deliveryLocation'] = _deliveryLocationPayload(
+        resolvedDeliveryLocation,
+        address: resolvedAddress,
+      );
     }
     final normalizedNotes = notes?.trim();
     if (normalizedNotes != null && normalizedNotes.isNotEmpty) {
@@ -290,6 +303,14 @@ class ApiOrdersRepository implements OrdersRepository {
     final id = _readString(json, const ['id', 'orderId', 'order_id']);
     if (id == null) return null;
     final merchant = _asMap(json['merchant']);
+    final resolvedAddress = _readString(json, const [
+      'address',
+      'deliveryAddress',
+    ]);
+    final resolvedDeliveryLocation = _readDeliveryLocation(
+      json,
+      fallbackAddress: resolvedAddress,
+    );
 
     final items = _readItems(
       json,
@@ -325,7 +346,8 @@ class ApiOrdersRepository implements OrdersRepository {
           (merchant == null
               ? null
               : _readString(merchant, const ['id', 'merchantId'])),
-      address: _readString(json, const ['address', 'deliveryAddress']),
+      address: resolvedAddress ?? resolvedDeliveryLocation?.addressLabel,
+      deliveryLocation: resolvedDeliveryLocation,
       notes: _readString(json, const ['notes', 'note', 'comment']),
       createdAt: _readDateTime(json, const [
         'createdAt',
@@ -385,19 +407,183 @@ class ApiOrdersRepository implements OrdersRepository {
   String? _resolvedAddress({
     required OrderFulfillmentType fulfillmentType,
     String? address,
+    DeliveryLocation? deliveryLocation,
   }) {
     if (!fulfillmentType.requiresAddress) {
       return null;
     }
 
     final trimmedAddress = address?.trim() ?? '';
-    if (trimmedAddress.isEmpty) {
-      throw const OrderCreationException('Ingresa la dirección de entrega.');
+    if (trimmedAddress.isNotEmpty) {
+      if (trimmedAddress.length < 6 && deliveryLocation == null) {
+        throw const OrderCreationException('La dirección es demasiado corta.');
+      }
+      return trimmedAddress;
     }
-    if (trimmedAddress.length < 6) {
-      throw const OrderCreationException('La dirección es demasiado corta.');
+
+    if (deliveryLocation != null) {
+      return _gpsAddressFallback(deliveryLocation);
     }
-    return trimmedAddress;
+
+    throw const OrderCreationException(
+      'Ingresa la dirección de entrega o usa tu ubicación GPS.',
+    );
+  }
+
+  DeliveryLocation? _resolvedDeliveryLocation({
+    required OrderFulfillmentType fulfillmentType,
+    DeliveryLocation? deliveryLocation,
+  }) {
+    if (!fulfillmentType.requiresAddress) {
+      return null;
+    }
+    if (deliveryLocation == null) {
+      return null;
+    }
+    if (!_isValidCoordinate(deliveryLocation.latitude, min: -90, max: 90) ||
+        !_isValidCoordinate(deliveryLocation.longitude, min: -180, max: 180)) {
+      throw const OrderCreationException(
+        'Las coordenadas GPS no son válidas para el pedido.',
+      );
+    }
+
+    final normalizedAddress = deliveryLocation.addressLabel?.trim();
+    return deliveryLocation.copyWith(
+      addressLabel: normalizedAddress == null || normalizedAddress.isEmpty
+          ? null
+          : normalizedAddress,
+    );
+  }
+
+  Map<String, Object?> _deliveryLocationPayload(
+    DeliveryLocation location, {
+    required String? address,
+  }) {
+    return <String, Object?>{
+      'latitude': location.latitude,
+      'longitude': location.longitude,
+      'lat': location.latitude,
+      'lng': location.longitude,
+      'accuracyMeters': location.accuracyMeters,
+      'source': location.source.apiValue,
+      'address': address,
+      'capturedAt': location.capturedAt?.toUtc().toIso8601String(),
+    };
+  }
+
+  DeliveryLocation? _readDeliveryLocation(
+    Map<String, dynamic> json, {
+    String? fallbackAddress,
+  }) {
+    final metadata = _asJsonMap(json['metadata']);
+    final candidates = <Map<String, dynamic>>[];
+
+    void addCandidate(Object? value) {
+      final map = _asMap(value);
+      if (map != null) {
+        candidates.add(map);
+      }
+    }
+
+    addCandidate(json['deliveryLocation']);
+    addCandidate(json['delivery_location']);
+    addCandidate(json['location']);
+    addCandidate(json['coordinates']);
+    addCandidate(json['deliveryCoordinates']);
+    if (metadata != null) {
+      addCandidate(metadata['deliveryLocation']);
+      addCandidate(metadata['location']);
+      addCandidate(metadata['coordinates']);
+    }
+
+    double? latitude;
+    double? longitude;
+    double? accuracyMeters;
+    String? address;
+    String? source;
+    DateTime? capturedAt;
+
+    for (final candidate in candidates) {
+      latitude ??= _readDouble(candidate, const ['latitude', 'lat']);
+      longitude ??= _readDouble(candidate, const [
+        'longitude',
+        'lng',
+        'lon',
+        'long',
+      ]);
+      accuracyMeters ??= _readDouble(candidate, const [
+        'accuracyMeters',
+        'accuracy',
+        'accuracy_meters',
+      ]);
+      address ??= _readString(candidate, const [
+        'address',
+        'displayAddress',
+        'display_address',
+        'label',
+      ]);
+      source ??= _readString(candidate, const ['source', 'provider']);
+      capturedAt ??= _readDateTime(candidate, const [
+        'capturedAt',
+        'captured_at',
+        'timestamp',
+        'createdAt',
+      ]);
+    }
+
+    latitude ??= _readDouble(json, const ['latitude', 'lat']);
+    longitude ??= _readDouble(json, const ['longitude', 'lng', 'lon', 'long']);
+    accuracyMeters ??= _readDouble(json, const [
+      'accuracyMeters',
+      'locationAccuracy',
+      'accuracy',
+    ]);
+    source ??= _readString(json, const [
+      'deliveryLocationSource',
+      'locationSource',
+    ]);
+    capturedAt ??= _readDateTime(json, const [
+      'capturedAt',
+      'captured_at',
+      'locationCapturedAt',
+    ]);
+
+    if (latitude == null || longitude == null) {
+      return null;
+    }
+    if (!_isValidCoordinate(latitude, min: -90, max: 90) ||
+        !_isValidCoordinate(longitude, min: -180, max: 180)) {
+      return null;
+    }
+
+    final resolvedAddress = address?.trim();
+    return DeliveryLocation(
+      latitude: latitude,
+      longitude: longitude,
+      accuracyMeters: accuracyMeters,
+      addressLabel: resolvedAddress == null || resolvedAddress.isEmpty
+          ? fallbackAddress
+          : resolvedAddress,
+      source: deliveryLocationSourceFromRaw(source),
+      capturedAt: capturedAt,
+    );
+  }
+
+  String _gpsAddressFallback(DeliveryLocation location) {
+    final normalizedAddress = location.addressLabel?.trim();
+    if (normalizedAddress != null && normalizedAddress.isNotEmpty) {
+      return normalizedAddress;
+    }
+    return 'GPS ${location.latitude.toStringAsFixed(6)}, '
+        '${location.longitude.toStringAsFixed(6)}';
+  }
+
+  bool _isValidCoordinate(
+    double coordinate, {
+    required double min,
+    required double max,
+  }) {
+    return coordinate.isFinite && coordinate >= min && coordinate <= max;
   }
 
   OrderFulfillmentType _readFulfillmentType(Map<String, dynamic> json) {

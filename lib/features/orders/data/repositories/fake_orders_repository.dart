@@ -1,3 +1,4 @@
+import '../../domain/entities/delivery_location.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_summary.dart';
@@ -45,6 +46,7 @@ class FakeOrdersRepository implements OrdersRepository {
     required String currency,
     required List<OrderItemInput> items,
     String? address,
+    DeliveryLocation? deliveryLocation,
     String? notes,
   }) async {
     await Future<void>.delayed(artificialDelay);
@@ -60,14 +62,13 @@ class FakeOrdersRepository implements OrdersRepository {
     }
 
     String? normalizedAddress;
+    DeliveryLocation? normalizedLocation;
     if (fulfillmentType.requiresAddress) {
-      normalizedAddress = address?.trim() ?? '';
-      if (normalizedAddress.isEmpty) {
-        throw const OrderCreationException('Ingresa la dirección de entrega.');
-      }
-      if (normalizedAddress.length < 6) {
-        throw const OrderCreationException('La dirección es demasiado corta.');
-      }
+      normalizedLocation = _normalizeDeliveryLocation(deliveryLocation);
+      normalizedAddress = _resolveDeliveryAddress(
+        address: address,
+        deliveryLocation: normalizedLocation,
+      );
     }
 
     final orderId = 'o_${_sequence++}';
@@ -89,6 +90,7 @@ class FakeOrdersRepository implements OrdersRepository {
         merchantId: merchantId,
         fulfillmentType: fulfillmentType,
         address: normalizedAddress,
+        deliveryLocation: normalizedLocation,
         notes: notes,
         currency: normalizedCurrency,
         createdAt: DateTime.now(),
@@ -165,6 +167,7 @@ class FakeOrdersRepository implements OrdersRepository {
       merchantName: existingOrder.merchantName,
       merchantId: existingOrder.merchantId,
       address: existingOrder.address,
+      deliveryLocation: existingOrder.deliveryLocation,
       notes: existingOrder.notes,
       createdAt: existingOrder.createdAt,
       updatedAt: DateTime.now(),
@@ -217,5 +220,59 @@ class FakeOrdersRepository implements OrdersRepository {
     return normalized == 'PENDING' ||
         normalized == 'CREATED' ||
         normalized == 'CONFIRMED';
+  }
+
+  String _resolveDeliveryAddress({
+    required String? address,
+    required DeliveryLocation? deliveryLocation,
+  }) {
+    final normalizedAddress = address?.trim() ?? '';
+    if (normalizedAddress.isNotEmpty) {
+      if (normalizedAddress.length < 6 && deliveryLocation == null) {
+        throw const OrderCreationException('La dirección es demasiado corta.');
+      }
+      return normalizedAddress;
+    }
+
+    if (deliveryLocation == null) {
+      throw const OrderCreationException(
+        'Ingresa la dirección de entrega o usa tu ubicación GPS.',
+      );
+    }
+    return _gpsAddressFallback(deliveryLocation);
+  }
+
+  DeliveryLocation? _normalizeDeliveryLocation(DeliveryLocation? location) {
+    if (location == null) return null;
+    if (!_isValidCoordinate(location.latitude, min: -90, max: 90) ||
+        !_isValidCoordinate(location.longitude, min: -180, max: 180)) {
+      throw const OrderCreationException(
+        'Las coordenadas GPS no son válidas para el pedido.',
+      );
+    }
+
+    final normalizedAddress = location.addressLabel?.trim();
+    return location.copyWith(
+      addressLabel: normalizedAddress == null || normalizedAddress.isEmpty
+          ? null
+          : normalizedAddress,
+    );
+  }
+
+  String _gpsAddressFallback(DeliveryLocation location) {
+    final normalizedAddress = location.addressLabel?.trim();
+    if (normalizedAddress != null && normalizedAddress.isNotEmpty) {
+      return normalizedAddress;
+    }
+    return 'GPS ${location.latitude.toStringAsFixed(6)}, '
+        '${location.longitude.toStringAsFixed(6)}';
+  }
+
+  bool _isValidCoordinate(
+    double coordinate, {
+    required double min,
+    required double max,
+  }) {
+    return coordinate.isFinite && coordinate >= min && coordinate <= max;
   }
 }

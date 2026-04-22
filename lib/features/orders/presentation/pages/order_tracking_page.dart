@@ -9,6 +9,7 @@ import '../../../catalog/domain/entities/commerce.dart';
 import '../../../catalog/domain/repositories/catalog_repository.dart';
 import '../../../catalog/presentation/pages/commerce_page.dart';
 import '../../../catalog/presentation/viewmodels/catalog_viewmodel.dart';
+import '../../domain/entities/delivery_location.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -338,6 +339,11 @@ class _OrderTrackingContent extends StatelessWidget {
                     order.address != null &&
                     order.address!.isNotEmpty)
                   _InfoLine(label: 'Dirección', value: order.address!),
+                if (order.deliveryLocation != null)
+                  _InfoLine(
+                    label: 'Coordenadas',
+                    value: _formatCoordinates(order.deliveryLocation!),
+                  ),
                 if (order.createdAt != null)
                   _InfoLine(
                     label: 'Creado',
@@ -449,6 +455,17 @@ class _OrderTrackingContent extends StatelessWidget {
     final hour = localDate.hour.toString().padLeft(2, '0');
     final minute = localDate.minute.toString().padLeft(2, '0');
     return '$day/$month/$year $hour:$minute';
+  }
+
+  String _formatCoordinates(DeliveryLocation location) {
+    final base =
+        '${location.latitude.toStringAsFixed(6)}, '
+        '${location.longitude.toStringAsFixed(6)}';
+    final accuracy = location.accuracyMeters;
+    if (accuracy != null && accuracy.isFinite && accuracy > 0) {
+      return '$base (±${accuracy.toStringAsFixed(0)} m)';
+    }
+    return base;
   }
 }
 

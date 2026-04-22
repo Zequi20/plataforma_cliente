@@ -1,7 +1,8 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:y4pido_app/app/y4pido_app.dart';
+import 'package:y4pido_app/core/location/device_location_service.dart';
 import 'package:y4pido_app/core/utils/currency_formatter.dart';
 import 'package:y4pido_app/features/auth/data/repositories/fake_auth_repository.dart';
 import 'package:y4pido_app/features/auth/presentation/viewmodels/auth_viewmodel.dart';
@@ -10,6 +11,20 @@ import 'package:y4pido_app/features/catalog/presentation/viewmodels/catalog_view
 import 'package:y4pido_app/features/orders/data/repositories/fake_orders_repository.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_detail.dart';
 import 'package:y4pido_app/features/orders/presentation/viewmodels/orders_viewmodel.dart';
+
+class _FakeDeviceLocationService implements DeviceLocationService {
+  const _FakeDeviceLocationService();
+
+  @override
+  Future<DeviceLocationResult> getCurrentLocation() async {
+    return DeviceLocationResult(
+      latitude: -25.286460,
+      longitude: -57.647000,
+      accuracyMeters: 8,
+      capturedAt: DateTime(2026, 1, 1, 10),
+    );
+  }
+}
 
 void main() {
   testWidgets('Login -> Commerce -> Checkout -> Tracking flow', (
@@ -23,6 +38,9 @@ void main() {
             const FakeCatalogRepository(),
           ),
           ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+          deviceLocationServiceProvider.overrideWithValue(
+            const _FakeDeviceLocationService(),
+          ),
         ],
         child: const Y4PidoApp(),
       ),
@@ -80,10 +98,19 @@ void main() {
       160,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.enterText(
-      find.byKey(const ValueKey('checkout_address')),
-      'Av. Santa Teresa 2450',
+    final useLocationButton = find.byKey(
+      const ValueKey('checkout_use_current_location_button'),
     );
+    await tester.scrollUntilVisible(
+      useLocationButton,
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final locationButtonWidget = tester.widget<OutlinedButton>(
+      useLocationButton,
+    );
+    locationButtonWidget.onPressed?.call();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
     await tester.pumpAndSettle();
 
@@ -106,6 +133,9 @@ void main() {
             const FakeCatalogRepository(),
           ),
           ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+          deviceLocationServiceProvider.overrideWithValue(
+            const _FakeDeviceLocationService(),
+          ),
         ],
         child: const Y4PidoApp(),
       ),
@@ -172,6 +202,9 @@ void main() {
             const FakeCatalogRepository(),
           ),
           ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+          deviceLocationServiceProvider.overrideWithValue(
+            const _FakeDeviceLocationService(),
+          ),
         ],
         child: const Y4PidoApp(),
       ),
@@ -220,6 +253,9 @@ void main() {
             const FakeCatalogRepository(),
           ),
           ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+          deviceLocationServiceProvider.overrideWithValue(
+            const _FakeDeviceLocationService(),
+          ),
         ],
         child: const Y4PidoApp(),
       ),
@@ -271,6 +307,9 @@ void main() {
             const FakeCatalogRepository(),
           ),
           ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+          deviceLocationServiceProvider.overrideWithValue(
+            const _FakeDeviceLocationService(),
+          ),
         ],
         child: const Y4PidoApp(),
       ),
@@ -359,6 +398,9 @@ void main() {
             ),
             ordersRepositoryProvider.overrideWithValue(
               FakeOrdersRepository(seededOrders: seededOrders),
+            ),
+            deviceLocationServiceProvider.overrideWithValue(
+              const _FakeDeviceLocationService(),
             ),
           ],
           child: const Y4PidoApp(),

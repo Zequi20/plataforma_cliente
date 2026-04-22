@@ -1,3 +1,4 @@
+import '../entities/delivery_location.dart';
 import '../entities/order_item_input.dart';
 import '../entities/order_detail.dart';
 import '../entities/order_fulfillment_type.dart';
@@ -10,6 +11,7 @@ abstract class OrdersRepository {
     required String currency,
     required List<OrderItemInput> items,
     String? address,
+    DeliveryLocation? deliveryLocation,
     String? notes,
   });
 

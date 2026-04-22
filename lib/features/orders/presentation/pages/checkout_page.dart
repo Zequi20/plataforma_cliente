@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/location/device_location_service.dart';
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_bottom_action_bar.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
@@ -8,6 +10,7 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/generic_error_dialog.dart';
 import '../../../catalog/domain/entities/commerce.dart';
 import '../../../catalog/domain/entities/product.dart';
+import '../../domain/entities/delivery_location.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_item_input.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -48,6 +51,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   final TextEditingController _notesController = TextEditingController();
 
   bool _isSubmitting = false;
+  bool _isRequestingLocation = false;
+  bool _didAutoCaptureLocation = false;
+  DeliveryLocation? _deliveryLocation;
   OrderFulfillmentType _fulfillmentType = OrderFulfillmentType.delivery;
   bool get _isUpdatingOrder =>
       (widget.orderIdToUpdate?.trim().isNotEmpty ?? false);
@@ -94,6 +100,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   void initState() {
     super.initState();
     _fulfillmentType = _resolveInitialFulfillmentType();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoCaptureLocationOnLoad();
+    });
   }
 
   @override
@@ -144,20 +153,17 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     if (!_fulfillmentType.requiresAddress) {
       return null;
     }
-    final normalized = value?.trim() ?? '';
-    if (normalized.isEmpty) {
-      return switch (_itemProfile) {
-        _CheckoutItemProfile.products => 'Ingresa la dirección de entrega.',
-        _CheckoutItemProfile.services =>
-          'Ingresa la dirección para realizar el servicio.',
-        _CheckoutItemProfile.mixed =>
-          'Ingresa la dirección para entrega y servicio.',
-      };
+    if (_deliveryLocation != null) {
+      return null;
     }
-    if (normalized.length < 6) {
-      return 'La dirección es demasiado corta.';
-    }
-    return null;
+    return switch (_itemProfile) {
+      _CheckoutItemProfile.products =>
+        'Usa tu ubicación GPS para completar la dirección de entrega.',
+      _CheckoutItemProfile.services =>
+        'Usa tu ubicación GPS para completar la dirección del servicio.',
+      _CheckoutItemProfile.mixed =>
+        'Usa tu ubicación GPS para completar la dirección.',
+    };
   }
 
   void _selectFulfillmentType(OrderFulfillmentType nextType) {
@@ -170,8 +176,123 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       _fulfillmentType = nextType;
       if (!nextType.requiresAddress) {
         _addressController.clear();
+        _deliveryLocation = null;
       }
     });
+  }
+
+  Future<void> _autoCaptureLocationOnLoad() async {
+    if (!mounted || _didAutoCaptureLocation) return;
+    if (_isUpdatingOrder || !_fulfillmentType.requiresAddress) return;
+
+    _didAutoCaptureLocation = true;
+    await _captureCurrentLocation();
+  }
+
+  Future<void> _captureCurrentLocation() async {
+    if (_isSubmitting || _isRequestingLocation) return;
+
+    setState(() {
+      _isRequestingLocation = true;
+    });
+
+    try {
+      final result = await ref
+          .read(deviceLocationServiceProvider)
+          .getCurrentLocation();
+      if (!mounted) return;
+
+      final gpsAddress = _gpsAddressFromCoordinates(
+        latitude: result.latitude,
+        longitude: result.longitude,
+      );
+      _addressController.text = gpsAddress;
+
+      setState(() {
+        _deliveryLocation = DeliveryLocation(
+          latitude: result.latitude,
+          longitude: result.longitude,
+          accuracyMeters: result.accuracyMeters,
+          capturedAt: result.capturedAt,
+          addressLabel: gpsAddress,
+          source: DeliveryLocationSource.gps,
+        );
+      });
+      _formKey.currentState?.validate();
+    } on DeviceLocationException catch (error) {
+      if (!mounted) return;
+      await showGenericErrorDialog(
+        context,
+        title: 'Ubicación no disponible',
+        details: error.message,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      await showGenericErrorDialog(
+        context,
+        title: 'Ubicación no disponible',
+        details: 'No se pudo obtener tu ubicación actual. Intenta nuevamente.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRequestingLocation = false;
+        });
+      }
+    }
+  }
+
+  void _clearCapturedLocation() {
+    if (_isSubmitting || _isRequestingLocation) return;
+    _addressController.clear();
+    setState(() {
+      _deliveryLocation = null;
+    });
+  }
+
+  String? _resolveSubmittedAddress() {
+    if (!_fulfillmentType.requiresAddress) {
+      return null;
+    }
+    final location = _deliveryLocation;
+    if (location == null) return null;
+    return _gpsAddressFromCoordinates(
+      latitude: location.latitude,
+      longitude: location.longitude,
+    );
+  }
+
+  DeliveryLocation? _resolveSubmittedLocation(String? resolvedAddress) {
+    if (!_fulfillmentType.requiresAddress) {
+      return null;
+    }
+    final location = _deliveryLocation;
+    if (location == null) {
+      return null;
+    }
+    return location.copyWith(addressLabel: resolvedAddress);
+  }
+
+  String _formatCoordinate(double value) => value.toStringAsFixed(6);
+
+  String _gpsAddressFromCoordinates({
+    required double latitude,
+    required double longitude,
+  }) {
+    return 'GPS ${_formatCoordinate(latitude)}, ${_formatCoordinate(longitude)}';
+  }
+
+  String get _locationSummary {
+    final location = _deliveryLocation;
+    if (location == null) return '';
+    final base =
+        '${_formatCoordinate(location.latitude)}, '
+        '${_formatCoordinate(location.longitude)}';
+    final accuracy = location.accuracyMeters;
+    if (accuracy != null && accuracy.isFinite && accuracy > 0) {
+      return '$base (±${accuracy.toStringAsFixed(0)} m)';
+    }
+    return base;
   }
 
   Future<void> _submit() async {
@@ -214,6 +335,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       final repository = ref.read(ordersRepositoryProvider);
       final orderIdToUpdate = widget.orderIdToUpdate?.trim();
       final orderVersionToUpdate = widget.orderVersionToUpdate;
+      final submittedAddress = _resolveSubmittedAddress();
+      final submittedLocation = _resolveSubmittedLocation(submittedAddress);
       final result = _isUpdatingOrder
           ? await repository.addItemsToOrder(
               orderId: orderIdToUpdate!,
@@ -224,9 +347,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               merchantId: widget.commerce.id,
               fulfillmentType: _fulfillmentType,
               currency: _orderCurrency,
-              address: _fulfillmentType.requiresAddress
-                  ? _addressController.text
-                  : null,
+              address: submittedAddress,
+              deliveryLocation: submittedLocation,
               notes: _notesController.text,
               items: items,
             );
@@ -273,10 +395,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   String get _addressHint {
     return switch (_itemProfile) {
-      _CheckoutItemProfile.products => 'Ej: Av. Santa Teresa 2450',
-      _CheckoutItemProfile.services =>
-        'Ej: Av. Santa Teresa 2450, consultorio 3B',
-      _CheckoutItemProfile.mixed => 'Ej: Av. Santa Teresa 2450, torre A',
+      _CheckoutItemProfile.products => 'Se completa automáticamente con GPS',
+      _CheckoutItemProfile.services => 'Se completa automáticamente con GPS',
+      _CheckoutItemProfile.mixed => 'Se completa automáticamente con GPS',
     };
   }
 
@@ -357,10 +478,53 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                             decoration: InputDecoration(
                               labelText: 'Dirección',
                               hintText: _addressHint,
+                              helperText: _deliveryLocation == null
+                                  ? 'Este campo solo se completa con tu GPS.'
+                                  : 'Ubicación GPS capturada.',
                             ),
                             validator: _validateAddress,
-                            enabled: !_isSubmitting,
+                            readOnly: true,
+                            showCursor: false,
+                            enabled: !_isSubmitting && !_isRequestingLocation,
                           ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            key: const ValueKey(
+                              'checkout_use_current_location_button',
+                            ),
+                            onPressed: _isSubmitting || _isRequestingLocation
+                                ? null
+                                : _captureCurrentLocation,
+                            icon: _isRequestingLocation
+                                ? const SizedBox.square(
+                                    dimension: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.my_location_rounded),
+                            label: Text(
+                              _isRequestingLocation
+                                  ? 'Obteniendo ubicación...'
+                                  : _deliveryLocation == null
+                                  ? 'Usar mi ubicación actual'
+                                  : 'Actualizar ubicación actual',
+                            ),
+                          ),
+                          if (_deliveryLocation != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              'Coordenadas: $_locationSummary',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: _clearCapturedLocation,
+                                child: const Text('Quitar ubicación'),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -708,6 +872,8 @@ class _CheckoutNotesCard extends StatelessWidget {
               controller: controller,
               minLines: 2,
               maxLines: 3,
+              maxLength: 200,
+              maxLengthEnforcement: MaxLengthEnforcement.enforced,
               decoration: InputDecoration(
                 labelText: 'Notas (opcional)',
                 hintText: hintText,

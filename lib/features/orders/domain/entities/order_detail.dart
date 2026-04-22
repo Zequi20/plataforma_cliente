@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'delivery_location.dart';
 import 'order_fulfillment_type.dart';
 
 @immutable
@@ -15,6 +16,7 @@ class OrderDetail {
     this.merchantName,
     this.merchantId,
     this.address,
+    this.deliveryLocation,
     this.notes,
     this.createdAt,
     this.updatedAt,
@@ -30,6 +32,7 @@ class OrderDetail {
   final String? merchantName;
   final String? merchantId;
   final String? address;
+  final DeliveryLocation? deliveryLocation;
   final String? notes;
   final DateTime? createdAt;
   final DateTime? updatedAt;
