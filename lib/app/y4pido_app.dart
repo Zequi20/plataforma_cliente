@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/ui/app_tokens.dart';
+import '../features/auth/domain/entities/app_role.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../features/catalog/presentation/pages/home_page.dart';
+import '../features/courier/presentation/pages/courier_home_page.dart';
+import '../features/merchant/presentation/pages/merchant_home_page.dart';
 import '../features/orders/presentation/realtime/orders_realtime_service.dart';
 
 class Y4PidoApp extends StatelessWidget {
@@ -302,14 +305,20 @@ class AuthGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(ordersRealtimeBootstrapProvider);
 
-    final isAuthenticated = ref.watch(
-      authViewModelProvider.select((state) => state.isAuthenticated),
-    );
+    final authState = ref.watch(authViewModelProvider);
+    final user = authState.user;
 
-    if (!isAuthenticated) {
+    if (!authState.isAuthenticated || user == null) {
       return const LoginPage();
     }
 
-    return const HomePage();
+    switch (user.role) {
+      case AppRole.customer:
+        return const HomePage();
+      case AppRole.merchant:
+        return const MerchantHomePage();
+      case AppRole.courier:
+        return const CourierHomePage();
+    }
   }
 }

@@ -122,6 +122,43 @@ void main() {
     );
   });
 
+  testWidgets('Login routes merchant users to merchant portal', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(const FakeAuthRepository()),
+          catalogRepositoryProvider.overrideWithValue(
+            const FakeCatalogRepository(),
+          ),
+          ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+          deviceLocationServiceProvider.overrideWithValue(
+            const _FakeDeviceLocationService(),
+          ),
+        ],
+        child: const Y4PidoApp(),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('login_role_merchant')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('login_email')),
+      'merchant@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login_password')),
+      '1234',
+    );
+    await tester.tap(find.byKey(const ValueKey('login_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('merchant_home_title')), findsOneWidget);
+    expect(find.text('Portal comercio'), findsOneWidget);
+  });
+
   testWidgets('Checkout supports pickup flow without address', (
     WidgetTester tester,
   ) async {

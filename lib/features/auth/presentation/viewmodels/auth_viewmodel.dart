@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/network/dio_provider.dart';
 import '../../../../core/network/problem_details.dart';
 import '../../data/repositories/api_auth_repository.dart';
+import '../../domain/entities/app_role.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 
@@ -56,14 +57,22 @@ class AuthViewModel extends Notifier<AuthState> {
     return const AuthState();
   }
 
-  Future<void> login({required String email, required String password}) async {
+  Future<void> login({
+    required String email,
+    required String password,
+    required AppRole role,
+  }) async {
     if (state.isSubmitting) return;
 
     state = state.copyWith(isSubmitting: true, clearError: true);
 
     final repo = ref.read(authRepositoryProvider);
     try {
-      final session = await repo.login(email: email, password: password);
+      final session = await repo.login(
+        email: email,
+        password: password,
+        requestedRole: role,
+      );
       if (session == null) {
         state = state.copyWith(
           isSubmitting: false,
@@ -100,6 +109,9 @@ class AuthViewModel extends Notifier<AuthState> {
   }
 
   String _resolveLoginError(Object error) {
+    if (error is AuthRoleMismatchException) {
+      return error.message;
+    }
     if (error is DioException) {
       final problem = error.problemDetails;
       final statusCode = resolveErrorStatusCode(error, details: problem);

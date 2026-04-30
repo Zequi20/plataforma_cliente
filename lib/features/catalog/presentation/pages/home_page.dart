@@ -261,7 +261,6 @@ enum _CommerceRatingFilter {
   atLeast45('4.5+', 4.5);
 
   const _CommerceRatingFilter(this.label, [this.minimumRating]);
-
   final String label;
   final double? minimumRating;
 

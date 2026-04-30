@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../../../../core/config/app_env.dart';
+import '../../../auth/domain/entities/app_role.dart';
 import '../../data/repositories/api_orders_repository.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
@@ -23,18 +24,15 @@ final ordersRealtimeBootstrapProvider = Provider<void>((ref) {
     return;
   }
 
-  ref.listen<String?>(
-    authViewModelProvider.select((state) => state.accessToken),
-    (previous, next) {
-      final token = next?.trim();
-      if (token == null || token.isEmpty) {
-        service.disconnect();
-        return;
-      }
-      service.connect(token: token);
-    },
-    fireImmediately: true,
-  );
+  ref.listen<AuthState>(authViewModelProvider, (previous, next) {
+    final token = next.accessToken?.trim();
+    final role = next.user?.role;
+    if (token == null || token.isEmpty || role != AppRole.customer) {
+      service.disconnect();
+      return;
+    }
+    service.connect(token: token);
+  }, fireImmediately: true);
 });
 
 class OrdersRealtimeService {

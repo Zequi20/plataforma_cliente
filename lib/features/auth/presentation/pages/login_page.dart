@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/generic_error_dialog.dart';
+import '../../domain/entities/app_role.dart';
 import '../viewmodels/auth_viewmodel.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -48,6 +49,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         .login(
           email: _emailController.text,
           password: _passwordController.text,
+          role: AppRole.customer,
         );
   }
 

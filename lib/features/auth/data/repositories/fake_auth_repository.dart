@@ -1,3 +1,4 @@
+import '../../domain/entities/app_role.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/auth_session.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -16,6 +17,7 @@ class FakeAuthRepository implements AuthRepository {
   Future<AuthSession?> login({
     required String email,
     required String password,
+    required AppRole requestedRole,
   }) async {
     await Future<void>.delayed(artificialDelay);
 
@@ -25,7 +27,11 @@ class FakeAuthRepository implements AuthRepository {
     }
 
     return AuthSession(
-      user: AppUser(email: normalizedEmail),
+      user: AppUser(
+        email: normalizedEmail,
+        role: requestedRole,
+        availableRoles: <AppRole>[requestedRole],
+      ),
       accessToken: 'fake-access-token',
     );
   }
