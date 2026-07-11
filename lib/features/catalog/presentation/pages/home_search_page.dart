@@ -548,9 +548,10 @@ class _SearchResultItem extends StatelessWidget {
     final product = result.product;
     final commerce = result.commerce;
     final description = product.description.trim();
+    final isOpen = commerce.isOpen;
 
     return Material(
-      color: scheme.surface,
+      color: isOpen ? scheme.surface : scheme.surfaceContainerHighest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadii.medium),
         side: BorderSide(color: scheme.outlineVariant),
@@ -558,14 +559,16 @@ class _SearchResultItem extends StatelessWidget {
       child: InkWell(
         key: ValueKey('search_suggestion_${commerce.id}_${product.id}'),
         borderRadius: BorderRadius.circular(AppRadii.medium),
-        onTap: () {
-          FocusScope.of(context).unfocus();
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => CommercePage(commerce: commerce),
-            ),
-          );
-        },
+        onTap: isOpen
+            ? () {
+                FocusScope.of(context).unfocus();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CommercePage(commerce: commerce),
+                  ),
+                );
+              }
+            : null,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Row(
@@ -603,13 +606,32 @@ class _SearchResultItem extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      commerce.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            commerce.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        if (!isOpen) ...[
+                          const SizedBox(width: 6),
+                          AppPill(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              'Cerrado',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     if (description.isNotEmpty) ...[
                       const SizedBox(height: 2),
@@ -624,7 +646,12 @@ class _SearchResultItem extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              const Icon(Icons.arrow_outward_rounded, size: 18),
+              Icon(
+                isOpen
+                    ? Icons.arrow_outward_rounded
+                    : Icons.lock_clock_outlined,
+                size: 18,
+              ),
             ],
           ),
         ),

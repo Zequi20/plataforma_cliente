@@ -7,8 +7,12 @@ import 'package:y4pido_app/core/utils/currency_formatter.dart';
 import 'package:y4pido_app/features/auth/data/repositories/fake_auth_repository.dart';
 import 'package:y4pido_app/features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:y4pido_app/features/catalog/data/repositories/fake_catalog_repository.dart';
+import 'package:y4pido_app/features/catalog/domain/entities/commerce.dart';
+import 'package:y4pido_app/features/catalog/domain/entities/product.dart';
+import 'package:y4pido_app/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:y4pido_app/features/catalog/presentation/viewmodels/catalog_viewmodel.dart';
 import 'package:y4pido_app/features/orders/data/repositories/fake_orders_repository.dart';
+import 'package:y4pido_app/features/orders/domain/entities/courier_location.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_detail.dart';
 import 'package:y4pido_app/features/orders/presentation/viewmodels/orders_viewmodel.dart';
 
@@ -23,6 +27,53 @@ class _FakeDeviceLocationService implements DeviceLocationService {
       accuracyMeters: 8,
       capturedAt: DateTime(2026, 1, 1, 10),
     );
+  }
+}
+
+class _CatalogRepositoryWithClosedCommerce implements CatalogRepository {
+  const _CatalogRepositoryWithClosedCommerce();
+
+  static const List<Commerce> _commerces = [
+    Commerce(
+      id: 'c_open',
+      name: 'Comercio Abierto',
+      category: 'General',
+      deliveryMinutes: 18,
+      rating: 4.5,
+    ),
+    Commerce(
+      id: 'c_closed',
+      name: 'Comercio Cerrado',
+      category: 'General',
+      deliveryMinutes: 22,
+      rating: 4.1,
+      isOpen: false,
+    ),
+  ];
+
+  static const List<Product> _products = [
+    Product(
+      id: 'p_hidden',
+      commerceId: 'c_closed',
+      name: 'Producto oculto',
+      description: 'No debe mostrarse cuando el comercio está cerrado.',
+      price: 12000,
+    ),
+  ];
+
+  @override
+  Future<List<Commerce>> listCommerces() async => _commerces;
+
+  @override
+  Future<List<Product>> listProducts({required String commerceId}) async {
+    return _products
+        .where((product) => product.commerceId == commerceId)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<Product>> listServices({required String commerceId}) async {
+    return const <Product>[];
   }
 }
 
@@ -231,6 +282,17 @@ void main() {
   testWidgets('Open orders history and navigate to tracking page', (
     WidgetTester tester,
   ) async {
+    final courierLocation = CourierLocation(
+      orderId: 'o_1001',
+      courierId: '501',
+      latitude: -25.28646,
+      longitude: -57.647,
+      accuracyMeters: 8.4,
+      heading: 145.2,
+      speedMetersPerSecond: 6.1,
+      capturedAt: DateTime(2026, 7, 11, 15, 30),
+      receivedAt: DateTime(2026, 7, 11, 15, 30, 1),
+    );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -238,7 +300,13 @@ void main() {
           catalogRepositoryProvider.overrideWithValue(
             const FakeCatalogRepository(),
           ),
-          ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+          ordersRepositoryProvider.overrideWithValue(
+            FakeOrdersRepository(
+              seededCourierLocations: <String, CourierLocation>{
+                'o_1001': courierLocation,
+              },
+            ),
+          ),
           deviceLocationServiceProvider.overrideWithValue(
             const _FakeDeviceLocationService(),
           ),
@@ -277,6 +345,16 @@ void main() {
       find.text('Total: ${CurrencyFormatter.formatGuarani(49.8)}'),
       findsOneWidget,
     );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('courier_location_card')),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Ubicación del repartidor'), findsOneWidget);
+    expect(find.text('Coordenadas: -25.286460, -57.647000'), findsOneWidget);
+    expect(find.text('Precisión: ±8.4 m'), findsOneWidget);
+    expect(find.text('Rumbo: 145.2°'), findsOneWidget);
+    expect(find.text('Velocidad: 6.10 m/s (22.0 km/h)'), findsOneWidget);
   });
 
   testWidgets('Home search page opens and shows catalog results', (
@@ -331,6 +409,57 @@ void main() {
       find.byKey(const ValueKey('search_suggestion_c_pizza_p_marg')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Closed commerces are hidden from home and search', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(const FakeAuthRepository()),
+          catalogRepositoryProvider.overrideWithValue(
+            const _CatalogRepositoryWithClosedCommerce(),
+          ),
+          ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+          deviceLocationServiceProvider.overrideWithValue(
+            const _FakeDeviceLocationService(),
+          ),
+        ],
+        child: const Y4PidoApp(),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('login_email')),
+      'user@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login_password')),
+      '1234',
+    );
+    await tester.tap(find.byKey(const ValueKey('login_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('commerce_c_open')), findsOneWidget);
+    expect(find.byKey(const ValueKey('commerce_c_closed')), findsNothing);
+    expect(find.text('Comercio Cerrado'), findsNothing);
+
+    await tester.tap(
+      find.byKey(const ValueKey('open_home_search_page_button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('home_search_input')),
+      'oculto',
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('search_suggestion_c_closed_p_hidden')),
+      findsNothing,
+    );
+    expect(find.text('Producto oculto'), findsNothing);
   });
 
   testWidgets('Home commerce filters and sorting work', (

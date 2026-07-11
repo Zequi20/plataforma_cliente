@@ -8,6 +8,7 @@ class Commerce {
     required this.category,
     required this.deliveryMinutes,
     required this.rating,
+    this.isOpen = true,
     this.imageUrl,
     this.description,
   });
@@ -17,6 +18,7 @@ class Commerce {
   final String category;
   final int deliveryMinutes;
   final double rating;
+  final bool isOpen;
   final String? imageUrl;
   final String? description;
 }

@@ -5,7 +5,9 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../../../core/config/app_env.dart';
 import '../../../auth/domain/entities/app_role.dart';
 import '../../data/repositories/api_orders_repository.dart';
+import '../../domain/entities/courier_location.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import '../viewmodels/courier_location_viewmodel.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
 import '../viewmodels/orders_viewmodel.dart';
 
@@ -103,6 +105,8 @@ class OrdersRealtimeService {
     if (!shouldLeave) return;
 
     _emitOrderLeave(normalizedOrderId);
+    _ref.invalidate(courierLocationProvider(normalizedOrderId));
+    _ref.invalidate(realtimeCourierLocationProvider(normalizedOrderId));
   }
 
   void disconnect() {
@@ -151,12 +155,14 @@ class OrdersRealtimeService {
     socket.on('order.assigned', _handleUserScopeEvent);
     socket.on('order.updated', _handleUserScopeEvent);
     socket.on('orders.updated', _handleOrderScopeEvent);
+    socket.on('courier.location.updated', _handleCourierLocationEvent);
   }
 
   void _rejoinTrackedOrders() {
     for (final orderId in _joinedOrderIds) {
       _emitOrderJoin(orderId);
       _invalidateOrderDetail(orderId);
+      _ref.invalidate(courierLocationProvider(orderId));
     }
   }
 
@@ -206,6 +212,21 @@ class OrdersRealtimeService {
     for (final orderId in orderIds) {
       _invalidateOrderDetail(orderId);
     }
+  }
+
+  void _handleCourierLocationEvent(dynamic payload) {
+    if (_isDisposed) return;
+    final location = courierLocationFromJson(payload);
+    if (location == null || !_joinedOrderIds.contains(location.orderId)) {
+      return;
+    }
+
+    final provider = realtimeCourierLocationProvider(location.orderId);
+    final current = _ref.read(provider);
+    if (current != null && !location.capturedAt.isAfter(current.capturedAt)) {
+      return;
+    }
+    _ref.read(provider.notifier).state = location;
   }
 
   void _invalidateOrdersHistory() {

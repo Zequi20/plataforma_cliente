@@ -352,6 +352,10 @@ class _CommercePageState extends ConsumerState<CommercePage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.commerce.isOpen) {
+      return _buildClosedCommerceScaffold(context, commerce: widget.commerce);
+    }
+
     final productsState = ref.watch(
       commerceProductsViewModelProvider(widget.commerce.id),
     );
@@ -361,6 +365,25 @@ class _CommercePageState extends ConsumerState<CommercePage> {
       ref,
       productsState,
       commerce: widget.commerce,
+    );
+  }
+
+  Widget _buildClosedCommerceScaffold(
+    BuildContext context, {
+    required Commerce commerce,
+  }) {
+    return Scaffold(
+      appBar: AppBar(title: Text(commerce.name)),
+      body: AppGradientSurface(
+        child: AppScrollableState(
+          horizontalPadding: AppInsets.messageHorizontal,
+          child: Text(
+            'Este comercio está cerrado en este momento.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+        ),
+      ),
     );
   }
 

@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/config/app_env.dart';
 import '../../../../core/network/problem_details.dart';
+import '../../domain/entities/courier_location.dart';
 import '../../domain/entities/delivery_location.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
@@ -172,6 +173,35 @@ class ApiOrdersRepository implements OrdersRepository {
     } catch (_) {
       throw const OrderHistoryException(
         'No se pudo leer el detalle del pedido.',
+      );
+    }
+  }
+
+  @override
+  Future<CourierLocation?> getCourierLocation({required String orderId}) async {
+    try {
+      final response = await _dio.get<Object?>(
+        '$baseUrl/orders/$orderId/courier-location',
+        options: Options(headers: const {'Accept': apiAcceptHeader}),
+      );
+      final responseJson = _asMap(response.data);
+      final rawLocation = responseJson?['data'];
+      if (rawLocation == null) return null;
+
+      final location = courierLocationFromJson(rawLocation);
+      if (location == null) {
+        throw const CourierLocationException(
+          'No se pudieron leer los datos de ubicación del repartidor.',
+        );
+      }
+      return location;
+    } on DioException catch (error) {
+      throw CourierLocationException(_resolveOrderHistoryError(error));
+    } on CourierLocationException {
+      rethrow;
+    } catch (_) {
+      throw const CourierLocationException(
+        'No se pudo obtener la ubicación del repartidor.',
       );
     }
   }

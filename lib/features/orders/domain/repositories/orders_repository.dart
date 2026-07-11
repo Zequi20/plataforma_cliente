@@ -1,4 +1,5 @@
 import '../entities/delivery_location.dart';
+import '../entities/courier_location.dart';
 import '../entities/order_item_input.dart';
 import '../entities/order_detail.dart';
 import '../entities/order_fulfillment_type.dart';
@@ -24,6 +25,8 @@ abstract class OrdersRepository {
   Future<List<OrderSummary>> listOrders({int limit = 20});
 
   Future<OrderDetail> getOrderDetail({required String orderId});
+
+  Future<CourierLocation?> getCourierLocation({required String orderId});
 }
 
 class OrderCreationResult {
@@ -42,6 +45,12 @@ class OrderCreationException implements Exception {
 
 class OrderHistoryException implements Exception {
   const OrderHistoryException(this.message);
+
+  final String message;
+}
+
+class CourierLocationException implements Exception {
+  const CourierLocationException(this.message);
 
   final String message;
 }

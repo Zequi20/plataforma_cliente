@@ -1,4 +1,5 @@
 import '../../domain/entities/delivery_location.dart';
+import '../../domain/entities/courier_location.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_summary.dart';
@@ -9,10 +10,15 @@ class FakeOrdersRepository implements OrdersRepository {
   FakeOrdersRepository({
     this.artificialDelay = const Duration(milliseconds: 250),
     List<OrderDetail>? seededOrders,
-  }) : _orders = List<OrderDetail>.from(seededOrders ?? _defaultOrders);
+    Map<String, CourierLocation>? seededCourierLocations,
+  }) : _orders = List<OrderDetail>.from(seededOrders ?? _defaultOrders),
+       _courierLocations = Map<String, CourierLocation>.from(
+         seededCourierLocations ?? const <String, CourierLocation>{},
+       );
 
   final Duration artificialDelay;
   final List<OrderDetail> _orders;
+  final Map<String, CourierLocation> _courierLocations;
   int _sequence = 2000;
 
   static final List<OrderDetail> _defaultOrders = <OrderDetail>[
@@ -213,6 +219,12 @@ class FakeOrdersRepository implements OrdersRepository {
     }
 
     throw const OrderHistoryException('No se encontro el pedido solicitado.');
+  }
+
+  @override
+  Future<CourierLocation?> getCourierLocation({required String orderId}) async {
+    await Future<void>.delayed(artificialDelay);
+    return _courierLocations[orderId];
   }
 
   bool _canAddItemsToOrder(String status) {

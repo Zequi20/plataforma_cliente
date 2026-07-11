@@ -9,12 +9,14 @@ import '../../../catalog/domain/entities/commerce.dart';
 import '../../../catalog/domain/repositories/catalog_repository.dart';
 import '../../../catalog/presentation/pages/commerce_page.dart';
 import '../../../catalog/presentation/viewmodels/catalog_viewmodel.dart';
+import '../../domain/entities/courier_location.dart';
 import '../../domain/entities/delivery_location.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../realtime/orders_realtime_service.dart';
 import '../utils/order_status_presenter.dart';
+import '../viewmodels/courier_location_viewmodel.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
 import '../widgets/order_status_chip.dart';
 
@@ -56,15 +58,22 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   @override
   Widget build(BuildContext context) {
     final detailState = ref.watch(orderDetailProvider(widget.orderId));
+    final courierLocationState = ref.watch(
+      courierLocationProvider(widget.orderId),
+    );
+    final realtimeCourierLocation = ref.watch(
+      realtimeCourierLocationProvider(widget.orderId),
+    );
+    final courierLocation = _latestCourierLocation(
+      courierLocationState.valueOrNull,
+      realtimeCourierLocation,
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text('Pedido #${widget.orderId}')),
       body: AppGradientSurface(
         child: RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(orderDetailProvider(widget.orderId));
-            await ref.read(orderDetailProvider(widget.orderId).future);
-          },
+          onRefresh: _refreshTracking,
           child: detailState.when(
             loading: _buildLoadingState,
             error: (error, _) => _ErrorState(
@@ -75,9 +84,18 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
             ),
             data: (order) => _OrderTrackingContent(
               order: order,
+              courierLocation: courierLocation,
+              isCourierLocationLoading:
+                  courierLocation == null && courierLocationState.isLoading,
+              courierLocationError: courierLocation == null
+                  ? courierLocationState.error
+                  : null,
               isOpeningCommerce: _isNavigatingToCommerce,
               addItemsUnavailableReason: _addItemsUnavailableReason(order),
               onOpenCommerce: () => _openCommerce(order),
+              onRetryCourierLocation: () {
+                ref.invalidate(courierLocationProvider(widget.orderId));
+              },
             ),
           ),
         ),
@@ -108,16 +126,18 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
     });
 
     try {
-      final commerces = await _loadCommerces();
-      if (!mounted) return;
-
-      final commerce = _findCommerce(
-        commerces,
+      final commerce = await _loadCommerceForOrder(
         merchantId: merchantId,
         merchantName: merchantName,
       );
+      if (!mounted) return;
+
       if (commerce == null) {
         _showMessage('No encontramos el comercio para este pedido.');
+        return;
+      }
+      if (!commerce.isOpen) {
+        _showMessage('El comercio está cerrado en este momento.');
         return;
       }
 
@@ -145,12 +165,42 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
     }
   }
 
-  Future<List<Commerce>> _loadCommerces() async {
-    final cachedCommerces = ref.read(catalogViewModelProvider).valueOrNull;
-    if (cachedCommerces != null && cachedCommerces.isNotEmpty) {
-      return cachedCommerces;
+  Future<void> _refreshTracking() async {
+    ref.invalidate(orderDetailProvider(widget.orderId));
+    ref.invalidate(courierLocationProvider(widget.orderId));
+    final orderFuture = ref.read(orderDetailProvider(widget.orderId).future);
+    final locationFuture = ref.read(
+      courierLocationProvider(widget.orderId).future,
+    );
+
+    await orderFuture;
+    try {
+      await locationFuture;
+    } catch (_) {
+      // La tarjeta de ubicación muestra su propio error sin bloquear el pedido.
     }
-    return ref.read(catalogRepositoryProvider).listCommerces();
+  }
+
+  Future<Commerce?> _loadCommerceForOrder({
+    required String merchantId,
+    required String merchantName,
+  }) async {
+    final cachedCommerces = ref.read(catalogViewModelProvider).valueOrNull;
+    if (cachedCommerces != null) {
+      final cachedCommerce = _findCommerce(
+        cachedCommerces,
+        merchantId: merchantId,
+        merchantName: merchantName,
+      );
+      if (cachedCommerce != null) return cachedCommerce;
+    }
+
+    final commerces = await ref.read(catalogRepositoryProvider).listCommerces();
+    return _findCommerce(
+      commerces,
+      merchantId: merchantId,
+      merchantName: merchantName,
+    );
   }
 
   Commerce? _findCommerce(
@@ -254,6 +304,15 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
       child: CircularProgressIndicator(),
     );
   }
+
+  CourierLocation? _latestCourierLocation(
+    CourierLocation? initial,
+    CourierLocation? realtime,
+  ) {
+    if (initial == null) return realtime;
+    if (realtime == null) return initial;
+    return realtime.capturedAt.isAfter(initial.capturedAt) ? realtime : initial;
+  }
 }
 
 class _ErrorState extends StatelessWidget {
@@ -285,15 +344,23 @@ class _ErrorState extends StatelessWidget {
 class _OrderTrackingContent extends StatelessWidget {
   const _OrderTrackingContent({
     required this.order,
+    required this.courierLocation,
+    required this.isCourierLocationLoading,
+    required this.courierLocationError,
     required this.isOpeningCommerce,
     required this.addItemsUnavailableReason,
     required this.onOpenCommerce,
+    required this.onRetryCourierLocation,
   });
 
   final OrderDetail order;
+  final CourierLocation? courierLocation;
+  final bool isCourierLocationLoading;
+  final Object? courierLocationError;
   final bool isOpeningCommerce;
   final String? addItemsUnavailableReason;
   final VoidCallback onOpenCommerce;
+  final VoidCallback onRetryCourierLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -420,6 +487,13 @@ class _OrderTrackingContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+        _CourierLocationCard(
+          location: courierLocation,
+          isLoading: isCourierLocationLoading,
+          error: courierLocationError,
+          onRetry: onRetryCourierLocation,
+        ),
+        const SizedBox(height: 12),
         FilledButton.icon(
           key: const ValueKey('tracking_add_products_button'),
           onPressed: isOpeningCommerce || addItemsUnavailableReason != null
@@ -467,6 +541,126 @@ class _OrderTrackingContent extends StatelessWidget {
     }
     return base;
   }
+}
+
+class _CourierLocationCard extends StatelessWidget {
+  const _CourierLocationCard({
+    required this.location,
+    required this.isLoading,
+    required this.error,
+    required this.onRetry,
+  });
+
+  final CourierLocation? location;
+  final bool isLoading;
+  final Object? error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final location = this.location;
+    return Card(
+      key: const ValueKey('courier_location_card'),
+      child: Padding(
+        padding: AppInsets.card,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.delivery_dining_outlined,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Ubicación del repartidor',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (location != null) ...[
+              _InfoLine(
+                label: 'Coordenadas',
+                value:
+                    '${location.latitude.toStringAsFixed(6)}, '
+                    '${location.longitude.toStringAsFixed(6)}',
+              ),
+              if (location.accuracyMeters != null)
+                _InfoLine(
+                  label: 'Precisión',
+                  value: '±${location.accuracyMeters!.toStringAsFixed(1)} m',
+                ),
+              if (location.heading != null)
+                _InfoLine(
+                  label: 'Rumbo',
+                  value: '${location.heading!.toStringAsFixed(1)}°',
+                ),
+              if (location.speedMetersPerSecond != null)
+                _InfoLine(
+                  label: 'Velocidad',
+                  value:
+                      '${location.speedMetersPerSecond!.toStringAsFixed(2)} m/s '
+                      '(${(location.speedMetersPerSecond! * 3.6).toStringAsFixed(1)} km/h)',
+                ),
+              _InfoLine(
+                label: 'Capturada',
+                value: _formatLocationDate(location.capturedAt),
+              ),
+              _InfoLine(
+                label: 'Recibida',
+                value: _formatLocationDate(location.receivedAt),
+              ),
+            ] else if (isLoading)
+              const Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text('Consultando ubicación del repartidor...'),
+                  ),
+                ],
+              )
+            else if (error != null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('No se pudo obtener la ubicación del repartidor.'),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const ValueKey('courier_location_retry_button'),
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Reintentar ubicación'),
+                  ),
+                ],
+              )
+            else
+              const Text(
+                'El repartidor todavía no compartió una ubicación reciente.',
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _formatLocationDate(DateTime date) {
+  final localDate = date.toLocal();
+  final day = localDate.day.toString().padLeft(2, '0');
+  final month = localDate.month.toString().padLeft(2, '0');
+  final year = localDate.year.toString();
+  final hour = localDate.hour.toString().padLeft(2, '0');
+  final minute = localDate.minute.toString().padLeft(2, '0');
+  final second = localDate.second.toString().padLeft(2, '0');
+  return '$day/$month/$year $hour:$minute:$second';
 }
 
 class _TrackingTimeline extends StatelessWidget {

@@ -862,9 +862,10 @@ class _CommerceListItem extends StatelessWidget {
     final descriptionLabel = commerce.description?.trim();
     final hasDescription =
         descriptionLabel != null && descriptionLabel.isNotEmpty;
+    final isOpen = commerce.isOpen;
 
     return Material(
-      color: scheme.surface,
+      color: isOpen ? scheme.surface : scheme.surfaceContainerHighest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadii.medium),
         side: BorderSide(color: scheme.outlineVariant),
@@ -872,13 +873,15 @@ class _CommerceListItem extends StatelessWidget {
       child: InkWell(
         key: ValueKey('commerce_${commerce.id}'),
         borderRadius: BorderRadius.circular(AppRadii.medium),
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => CommercePage(commerce: commerce),
-            ),
-          );
-        },
+        onTap: isOpen
+            ? () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CommercePage(commerce: commerce),
+                  ),
+                );
+              }
+            : null,
         child: Padding(
           padding: AppInsets.card,
           child: Row(
@@ -889,7 +892,27 @@ class _CommerceListItem extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(commerce.name, style: theme.textTheme.titleMedium),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            commerce.name,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                        if (!isOpen) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          AppPill(
+                            borderColor: scheme.outlineVariant,
+                            padding: AppInsets.pillCompact,
+                            child: Text(
+                              'Cerrado',
+                              style: theme.textTheme.labelMedium,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       categoryLabel,
@@ -930,7 +953,9 @@ class _CommerceListItem extends StatelessWidget {
                 ),
               ),
               Icon(
-                Icons.chevron_right_rounded,
+                isOpen
+                    ? Icons.chevron_right_rounded
+                    : Icons.lock_clock_outlined,
                 size: 20,
                 color: scheme.onSurfaceVariant,
               ),

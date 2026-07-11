@@ -18,14 +18,22 @@ class CatalogViewModel extends AsyncNotifier<List<Commerce>> {
   @override
   Future<List<Commerce>> build() async {
     final repo = ref.read(catalogRepositoryProvider);
-    return repo.listCommerces();
+    final commerces = await repo.listCommerces();
+    return _openCommerces(commerces);
   }
 
   Future<void> refresh() async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final repo = ref.read(catalogRepositoryProvider);
-      return repo.listCommerces();
+      final commerces = await repo.listCommerces();
+      return _openCommerces(commerces);
     });
+  }
+
+  List<Commerce> _openCommerces(List<Commerce> commerces) {
+    return commerces
+        .where((commerce) => commerce.isOpen)
+        .toList(growable: false);
   }
 }

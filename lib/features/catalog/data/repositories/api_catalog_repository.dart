@@ -124,12 +124,40 @@ class ApiCatalogRepository implements CatalogRepository {
       rating:
           _readDouble(json, const ['rating', 'avgRating', 'averageRating']) ??
           0,
+      isOpen: _readCommerceIsOpen(json, metadata),
       imageUrl:
           (metadata == null
               ? null
               : _readString(metadata, const ['imageUrl'])) ??
           _readString(json, const ['imageUrl']),
     );
+  }
+
+  bool _readCommerceIsOpen(
+    Map<String, dynamic> json,
+    Map<String, dynamic>? metadata,
+  ) {
+    final directValue = _readBool(json, const ['isOpen', 'is_open', 'open']);
+    if (directValue != null) return directValue;
+
+    final metadataValue = metadata == null
+        ? null
+        : _readBool(metadata, const ['isOpen', 'is_open', 'open']);
+    if (metadataValue != null) return metadataValue;
+
+    final directClosedValue = _readBool(json, const [
+      'isClosed',
+      'is_closed',
+      'closed',
+    ]);
+    if (directClosedValue != null) return !directClosedValue;
+
+    final metadataClosedValue = metadata == null
+        ? null
+        : _readBool(metadata, const ['isClosed', 'is_closed', 'closed']);
+    if (metadataClosedValue != null) return !metadataClosedValue;
+
+    return true;
   }
 
   Product? _mapProduct(
