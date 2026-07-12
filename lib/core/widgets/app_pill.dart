@@ -69,8 +69,7 @@ class AppIconLabelPill extends StatelessWidget {
         const TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w500,
-          color: AppColors.pillContent,
-        );
+        ).copyWith(color: theme.colorScheme.onSurfaceVariant);
     final resolvedIconColor =
         iconColor ??
         resolvedTextStyle.color ??

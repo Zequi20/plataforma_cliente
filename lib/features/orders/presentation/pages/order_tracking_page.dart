@@ -500,11 +500,13 @@ class _OrderTrackingContent extends StatelessWidget {
               ? null
               : onOpenCommerce,
           icon: isOpeningCommerce
-              ? const SizedBox.square(
+              ? SizedBox.square(
                   dimension: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      Theme.of(context).colorScheme.onPrimary,
+                    ),
                   ),
                 )
               : const Icon(Icons.add_shopping_cart_rounded),

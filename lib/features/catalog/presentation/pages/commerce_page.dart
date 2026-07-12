@@ -423,7 +423,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                   Text(
                     'Total: ${CurrencyFormatter.formatGuarani(selectedTotal)}',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.bottomBarSecondaryText,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -434,16 +434,16 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                     ? null
                     : () => _openCheckout(products),
                 style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
+                  backgroundColor: theme.colorScheme.primary,
+                  foregroundColor: theme.colorScheme.onPrimary,
                 ),
                 child: _isNavigatingToCheckout
-                    ? const SizedBox.square(
+                    ? SizedBox.square(
                         dimension: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            Colors.white,
+                            theme.colorScheme.onPrimary,
                           ),
                         ),
                       )
@@ -1148,7 +1148,7 @@ class _ItemSelector extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
             onPressed: onRemove,
-            color: Colors.white,
+            color: theme.colorScheme.onPrimary,
             icon: const Icon(Icons.remove_rounded, size: 18),
           ),
           SizedBox(
@@ -1157,7 +1157,9 @@ class _ItemSelector extends StatelessWidget {
               '$quantity',
               key: ValueKey('quantity_product_${product.id}'),
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleSmall?.copyWith(color: Colors.white),
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.onPrimary,
+              ),
             ),
           ),
           IconButton(
@@ -1166,7 +1168,7 @@ class _ItemSelector extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
             onPressed: onAdd,
-            color: Colors.white,
+            color: theme.colorScheme.onPrimary,
             icon: const Icon(Icons.add_rounded, size: 18),
           ),
         ],

@@ -20,14 +20,21 @@ samples, guidance on mobile development, and a full API reference.
 API base URLs are defined in the root `.env` file:
 
 ```env
-AUTH_BASE_URL=http://localhost:3001/api/v1
-PRODUCTS_BASE_URL=http://localhost:3004/api/v1
-ORDERS_BASE_URL=http://localhost:3002/api/v1
-NOTIFY_BASE_URL=http://localhost:3003/api/v1
+AUTH_BASE_URL=https://yapido-auth-svc.onrender.com/api/v1
+PRODUCTS_BASE_URL=https://yapido-products-svc.onrender.com/api/v1
+ORDERS_BASE_URL=https://yapido-orders-svc.onrender.com/api/v1
+NOTIFY_BASE_URL=https://yapido-notify-svc.onrender.com/api/v1
+SOCKET_PATH=/ws
 ```
 
 Run the app loading those variables:
 
 ```bash
 flutter run --dart-define-from-file=.env
+```
+
+Build the release APK with the same environment:
+
+```bash
+flutter build apk --release --dart-define-from-file=.env
 ```

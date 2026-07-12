@@ -560,14 +560,16 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           onPressed: _isSubmitting || !canConfirm ? null : _submit,
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.primary,
-            foregroundColor: Colors.white,
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
           ),
           child: _isSubmitting
-              ? const SizedBox.square(
+              ? SizedBox.square(
                   dimension: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      Theme.of(context).colorScheme.onPrimary,
+                    ),
                   ),
                 )
               : Text(confirmLabel),

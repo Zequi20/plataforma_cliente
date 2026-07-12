@@ -157,14 +157,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   key: const ValueKey('login_button'),
                                   onPressed: isSubmitting ? null : _submit,
                                   child: isSubmitting
-                                      ? const SizedBox(
+                                      ? SizedBox(
                                           height: 18,
                                           width: 18,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
                                             valueColor:
                                                 AlwaysStoppedAnimation<Color>(
-                                                  Colors.white,
+                                                  Theme.of(
+                                                    context,
+                                                  ).colorScheme.onPrimary,
                                                 ),
                                           ),
                                         )
