@@ -384,13 +384,15 @@ class _OrderTrackingContent extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
                   children: [
-                    Expanded(
-                      child: Text(
-                        'Estado del pedido',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+                    Text(
+                      'Estado del pedido',
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     OrderStatusChip(status: order.status),
                   ],
@@ -466,9 +468,13 @@ class _OrderTrackingContent extends StatelessWidget {
                         Expanded(
                           child: Text('${item.quantity} x ${item.productName}'),
                         ),
+                        const SizedBox(width: 8),
                         if (item.lineTotal != null)
-                          Text(
-                            CurrencyFormatter.formatGuarani(item.lineTotal!),
+                          Flexible(
+                            child: Text(
+                              CurrencyFormatter.formatGuarani(item.lineTotal!),
+                              textAlign: TextAlign.end,
+                            ),
                           ),
                       ],
                     ),
@@ -490,6 +496,7 @@ class _OrderTrackingContent extends StatelessWidget {
         const SizedBox(height: 12),
         _CourierLocationCard(
           location: courierLocation,
+          userLocation: order.deliveryLocation,
           isLoading: isCourierLocationLoading,
           error: courierLocationError,
           onRetry: onRetryCourierLocation,
@@ -500,6 +507,7 @@ class _OrderTrackingContent extends StatelessWidget {
           onPressed: isOpeningCommerce || addItemsUnavailableReason != null
               ? null
               : onOpenCommerce,
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           icon: isOpeningCommerce
               ? SizedBox.square(
                   dimension: 16,
@@ -511,7 +519,10 @@ class _OrderTrackingContent extends StatelessWidget {
                   ),
                 )
               : const Icon(Icons.add_shopping_cart_rounded),
-          label: const Text('Agregar más ítems de este comercio'),
+          label: const Text(
+            'Agregar más ítems de este comercio',
+            textAlign: TextAlign.center,
+          ),
         ),
         if (addItemsUnavailableReason != null) ...[
           const SizedBox(height: 8),
@@ -549,12 +560,14 @@ class _OrderTrackingContent extends StatelessWidget {
 class _CourierLocationCard extends StatelessWidget {
   const _CourierLocationCard({
     required this.location,
+    required this.userLocation,
     required this.isLoading,
     required this.error,
     required this.onRetry,
   });
 
   final CourierLocation? location;
+  final DeliveryLocation? userLocation;
   final bool isLoading;
   final Object? error;
   final VoidCallback onRetry;
@@ -565,7 +578,7 @@ class _CourierLocationCard extends StatelessWidget {
     return Card(
       key: const ValueKey('courier_location_card'),
       child: Padding(
-        padding: AppInsets.card,
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -584,10 +597,13 @@ class _CourierLocationCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             if (location != null) ...[
-              CourierLocationMap(location: location),
-              const SizedBox(height: 12),
+              CourierLocationMap(
+                location: location,
+                userLocation: userLocation,
+              ),
+              const SizedBox(height: 8),
               _InfoLine(
                 label: 'Coordenadas',
                 value:
@@ -641,8 +657,14 @@ class _CourierLocationCard extends StatelessWidget {
                   OutlinedButton.icon(
                     key: const ValueKey('courier_location_retry_button'),
                     onPressed: onRetry,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
                     icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Reintentar ubicación'),
+                    label: const Text(
+                      'Reintentar ubicación',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 ],
               )
@@ -728,13 +750,15 @@ class _TimelineStep extends StatelessWidget {
           ],
         ),
         const SizedBox(width: 12),
-        Padding(
-          padding: const EdgeInsets.only(top: 1),
-          child: Text(
-            label,
-            style: isCurrent
-                ? Theme.of(context).textTheme.titleSmall
-                : Theme.of(context).textTheme.bodyMedium,
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Text(
+              label,
+              style: isCurrent
+                  ? Theme.of(context).textTheme.titleSmall
+                  : Theme.of(context).textTheme.bodyMedium,
+            ),
           ),
         ),
       ],
@@ -751,8 +775,11 @@ class _InfoLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text('$label: $value'),
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Text(
+        '$label: $value',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
     );
   }
 }

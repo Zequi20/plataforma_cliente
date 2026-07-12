@@ -465,9 +465,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              Text(
-                                _addressTitle,
-                                style: Theme.of(context).textTheme.titleMedium,
+                              Expanded(
+                                child: Text(
+                                  _addressTitle,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
                               ),
                             ],
                           ),
@@ -475,6 +479,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           TextFormField(
                             key: const ValueKey('checkout_address'),
                             controller: _addressController,
+                            minLines: 1,
+                            maxLines: 4,
                             decoration: InputDecoration(
                               labelText: 'Dirección',
                               hintText: _addressHint,
@@ -495,6 +501,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                             onPressed: _isSubmitting || _isRequestingLocation
                                 ? null
                                 : _captureCurrentLocation,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                            ),
                             icon: _isRequestingLocation
                                 ? const SizedBox.square(
                                     dimension: 16,
@@ -509,6 +518,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                                   : _deliveryLocation == null
                                   ? 'Usar mi ubicación actual'
                                   : 'Actualizar ubicación actual',
+                              textAlign: TextAlign.center,
                             ),
                           ),
                           if (_deliveryLocation != null) ...[
@@ -865,15 +875,20 @@ class _CheckoutNotesCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text('Notas', style: Theme.of(context).textTheme.titleMedium),
+                Expanded(
+                  child: Text(
+                    'Notas',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
             TextFormField(
               key: const ValueKey('checkout_notes'),
               controller: controller,
-              minLines: 2,
-              maxLines: 3,
+              minLines: 3,
+              maxLines: 6,
               maxLength: 200,
               maxLengthEnforcement: MaxLengthEnforcement.enforced,
               decoration: InputDecoration(

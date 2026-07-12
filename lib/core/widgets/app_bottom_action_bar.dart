@@ -30,11 +30,28 @@ class AppBottomActionBar extends StatelessWidget {
         ),
         child: Padding(
           padding: AppInsets.bottomBarContent,
-          child: Row(
-            children: [
-              Expanded(child: leading),
-              trailing,
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(1);
+              final useVerticalLayout =
+                  constraints.maxWidth < 360 || textScale > 1.25;
+
+              if (useVerticalLayout) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [leading, const SizedBox(height: 8), trailing],
+                );
+              }
+
+              return Row(
+                children: [
+                  Expanded(child: leading),
+                  const SizedBox(width: 12),
+                  Flexible(child: trailing),
+                ],
+              );
+            },
           ),
         ),
       ),
