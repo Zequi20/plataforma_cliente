@@ -18,6 +18,7 @@ import '../realtime/orders_realtime_service.dart';
 import '../utils/order_status_presenter.dart';
 import '../viewmodels/courier_location_viewmodel.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
+import '../widgets/courier_location_map.dart';
 import '../widgets/order_status_chip.dart';
 
 class OrderTrackingPage extends ConsumerStatefulWidget {
@@ -585,6 +586,8 @@ class _CourierLocationCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             if (location != null) ...[
+              CourierLocationMap(location: location),
+              const SizedBox(height: 12),
               _InfoLine(
                 label: 'Coordenadas',
                 value:
