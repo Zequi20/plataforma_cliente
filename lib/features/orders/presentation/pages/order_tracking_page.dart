@@ -277,6 +277,9 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   }
 
   String? _addItemsUnavailableReason(OrderDetail order) {
+    if (order.isCustom) {
+      return 'Los pedidos libres no utilizan productos de catálogo.';
+    }
     if (!OrderStatusPresenter.canAddItems(order.status)) {
       return 'Este pedido ya no permite agregar ítems.';
     }
@@ -400,7 +403,10 @@ class _OrderTrackingContent extends StatelessWidget {
                 const SizedBox(height: 8),
                 if (order.merchantName != null &&
                     order.merchantName!.isNotEmpty)
-                  _InfoLine(label: 'Comercio', value: order.merchantName!),
+                  _InfoLine(
+                    label: order.isCustom ? 'Origen' : 'Comercio',
+                    value: order.merchantName!,
+                  ),
                 _InfoLine(
                   label: 'Modalidad',
                   value: order.fulfillmentType.label,
@@ -421,6 +427,22 @@ class _OrderTrackingContent extends StatelessWidget {
                   ),
                 if (order.notes != null && order.notes!.isNotEmpty)
                   _InfoLine(label: 'Notas', value: order.notes!),
+                if (order.isCustom && order.customRequest != null) ...[
+                  _InfoLine(
+                    label: 'Producto solicitado',
+                    value: order.customRequest!.productDescription,
+                  ),
+                  _InfoLine(
+                    label: 'Contacto',
+                    value: order.customRequest!.contactPhone,
+                  ),
+                  _InfoLine(
+                    label: 'Precio',
+                    value: order.isPriceConfirmed
+                        ? 'Confirmado'
+                        : 'Pendiente de confirmación',
+                  ),
+                ],
               ],
             ),
           ),
@@ -460,31 +482,49 @@ class _OrderTrackingContent extends StatelessWidget {
               children: [
                 Text('Resumen', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 12),
-                for (final item in order.items)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text('${item.quantity} x ${item.productName}'),
-                        ),
-                        const SizedBox(width: 8),
-                        if (item.lineTotal != null)
-                          Flexible(
+                if (order.isCustom && order.customRequest != null)
+                  Text(order.customRequest!.productDescription)
+                else
+                  for (final item in order.items)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
                             child: Text(
-                              CurrencyFormatter.formatGuarani(item.lineTotal!),
-                              textAlign: TextAlign.end,
+                              '${item.quantity} x ${item.productName}',
                             ),
                           ),
-                      ],
+                          const SizedBox(width: 8),
+                          if (item.lineTotal != null)
+                            Flexible(
+                              child: Text(
+                                CurrencyFormatter.formatGuarani(
+                                  item.lineTotal!,
+                                ),
+                                textAlign: TextAlign.end,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                if (order.isCustom && order.estimatedDeliveryCost != null) ...[
+                  const SizedBox(height: 8),
+                  _InfoLine(
+                    label: 'Delivery estimado',
+                    value: CurrencyFormatter.formatGuarani(
+                      order.estimatedDeliveryCost!,
                     ),
                   ),
+                ],
                 const Divider(height: 20),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Text(
                     order.totalAmount == null
-                        ? 'Total: -'
+                        ? (order.isCustom
+                              ? 'Total: pendiente de confirmación'
+                              : 'Total: -')
                         : 'Total: ${CurrencyFormatter.formatGuarani(order.totalAmount!)}',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
@@ -502,29 +542,32 @@ class _OrderTrackingContent extends StatelessWidget {
           onRetry: onRetryCourierLocation,
         ),
         const SizedBox(height: 12),
-        FilledButton.icon(
-          key: const ValueKey('tracking_add_products_button'),
-          onPressed: isOpeningCommerce || addItemsUnavailableReason != null
-              ? null
-              : onOpenCommerce,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          icon: isOpeningCommerce
-              ? SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      Theme.of(context).colorScheme.onPrimary,
+        if (!order.isCustom)
+          FilledButton.icon(
+            key: const ValueKey('tracking_add_products_button'),
+            onPressed: isOpeningCommerce || addItemsUnavailableReason != null
+                ? null
+                : onOpenCommerce,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            icon: isOpeningCommerce
+                ? SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        Theme.of(context).colorScheme.onPrimary,
+                      ),
                     ),
-                  ),
-                )
-              : const Icon(Icons.add_shopping_cart_rounded),
-          label: const Text(
-            'Agregar más ítems de este comercio',
-            textAlign: TextAlign.center,
+                  )
+                : const Icon(Icons.add_shopping_cart_rounded),
+            label: const Text(
+              'Agregar más ítems de este comercio',
+              textAlign: TextAlign.center,
+            ),
           ),
-        ),
-        if (addItemsUnavailableReason != null) ...[
+        if (!order.isCustom && addItemsUnavailableReason != null) ...[
           const SizedBox(height: 8),
           Text(
             addItemsUnavailableReason!,

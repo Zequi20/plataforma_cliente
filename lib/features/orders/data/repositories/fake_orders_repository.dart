@@ -1,5 +1,6 @@
 import '../../domain/entities/delivery_location.dart';
 import '../../domain/entities/courier_location.dart';
+import '../../domain/entities/custom_delivery_request.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_summary.dart';
@@ -107,6 +108,41 @@ class FakeOrdersRepository implements OrdersRepository {
   }
 
   @override
+  Future<OrderCreationResult> createCustomOrder({
+    required CustomDeliveryRequest request,
+    String currency = 'PYG',
+    String? notes,
+  }) async {
+    await Future<void>.delayed(artificialDelay);
+    final orderId = 'o_${_sequence++}';
+    const estimate = 12000.0;
+    _orders.insert(
+      0,
+      OrderDetail(
+        id: orderId,
+        status: 'PLACED',
+        version: 0,
+        items: const <OrderDetailItem>[],
+        currency: currency,
+        address: request.destination.address,
+        notes: notes,
+        createdAt: DateTime.now(),
+        isCustom: true,
+        customRequest: request,
+        estimatedDeliveryCost: estimate,
+        priceStatus: 'PENDING',
+      ),
+    );
+    return OrderCreationResult(
+      orderId: orderId,
+      status: 'PLACED',
+      version: 0,
+      estimatedDeliveryCost: estimate,
+      priceStatus: 'PENDING',
+    );
+  }
+
+  @override
   Future<OrderCreationResult> addItemsToOrder({
     required String orderId,
     required int expectedVersion,
@@ -203,6 +239,10 @@ class FakeOrdersRepository implements OrdersRepository {
             merchantImageUrl: null,
             productImageUrls: const <String>[],
             createdAt: order.createdAt,
+            isCustom: order.isCustom,
+            productDescription: order.customRequest?.productDescription,
+            estimatedDeliveryCost: order.estimatedDeliveryCost,
+            priceStatus: order.priceStatus,
           ),
         )
         .toList(growable: false);

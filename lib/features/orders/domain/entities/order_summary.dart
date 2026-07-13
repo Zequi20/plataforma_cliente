@@ -15,6 +15,10 @@ class OrderSummary {
     this.merchantImageUrl,
     this.productImageUrls = const <String>[],
     this.createdAt,
+    this.isCustom = false,
+    this.productDescription,
+    this.estimatedDeliveryCost,
+    this.priceStatus,
   });
 
   final String id;
@@ -27,4 +31,8 @@ class OrderSummary {
   final String? merchantImageUrl;
   final List<String> productImageUrls;
   final DateTime? createdAt;
+  final bool isCustom;
+  final String? productDescription;
+  final double? estimatedDeliveryCost;
+  final String? priceStatus;
 }

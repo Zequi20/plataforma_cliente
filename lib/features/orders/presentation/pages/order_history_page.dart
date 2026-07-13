@@ -269,9 +269,12 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                                   label: order.fulfillmentType.label,
                                 ),
                                 AppIconLabelPill(
-                                  icon: Icons.inventory_2_outlined,
-                                  label:
-                                      '${order.itemsCount} ${order.itemsCount == 1 ? 'ítem' : 'ítems'}',
+                                  icon: order.isCustom
+                                      ? Icons.edit_note_outlined
+                                      : Icons.inventory_2_outlined,
+                                  label: order.isCustom
+                                      ? 'Pedido libre'
+                                      : '${order.itemsCount} ${order.itemsCount == 1 ? 'ítem' : 'ítems'}',
                                 ),
                                 if (order.createdAt != null)
                                   AppIconLabelPill(
@@ -290,7 +293,9 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                                 const Spacer(),
                                 Text(
                                   order.totalAmount == null
-                                      ? '-'
+                                      ? (order.isCustom
+                                            ? 'Pendiente de confirmación'
+                                            : '-')
                                       : CurrencyFormatter.formatGuarani(
                                           order.totalAmount!,
                                         ),
@@ -335,6 +340,12 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
   }
 
   String _summaryTitle(OrderSummary order) {
+    if (order.isCustom) {
+      final description = order.productDescription?.trim();
+      return description == null || description.isEmpty
+          ? 'Pedido libre'
+          : description;
+    }
     final merchantName = order.merchantName?.trim();
     if (merchantName != null && merchantName.isNotEmpty) {
       return merchantName;
@@ -346,7 +357,11 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
     final values = <String>['Pedido #${order.id}'];
     values.add(order.fulfillmentType.label);
 
-    values.add('${order.itemsCount} item${order.itemsCount == 1 ? '' : 's'}');
+    values.add(
+      order.isCustom
+          ? 'Pedido libre'
+          : '${order.itemsCount} item${order.itemsCount == 1 ? '' : 's'}',
+    );
 
     final totalAmount = order.totalAmount;
     if (totalAmount != null) {

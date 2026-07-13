@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../orders/presentation/pages/order_history_page.dart';
+import '../../../orders/presentation/pages/custom_delivery_page.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/repositories/catalog_repository.dart';
 import '../viewmodels/catalog_viewmodel.dart';
@@ -40,6 +41,11 @@ class HomePage extends ConsumerWidget {
           MaterialPageRoute<void>(builder: (_) => const OrderHistoryPage()),
         );
       },
+      onOpenCustomDelivery: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const CustomDeliveryPage()),
+        );
+      },
       onOpenSearchPage: () {
         Navigator.of(
           context,
@@ -57,6 +63,7 @@ class _HomeScaffold extends StatelessWidget {
     required this.onRefresh,
     required this.onOpenOrderHistory,
     required this.onOpenSearchPage,
+    required this.onOpenCustomDelivery,
   });
 
   final String userEmail;
@@ -65,6 +72,7 @@ class _HomeScaffold extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenOrderHistory;
   final VoidCallback onOpenSearchPage;
+  final VoidCallback onOpenCustomDelivery;
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +84,11 @@ class _HomeScaffold extends StatelessWidget {
       body: AppGradientSurface(
         child: Column(
           children: [
-            _WelcomeBlock(email: userEmail, onOpenSearchPage: onOpenSearchPage),
+            _WelcomeBlock(
+              email: userEmail,
+              onOpenSearchPage: onOpenSearchPage,
+              onOpenCustomDelivery: onOpenCustomDelivery,
+            ),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: onRefresh,
@@ -122,10 +134,15 @@ class _HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
 }
 
 class _WelcomeBlock extends StatelessWidget {
-  const _WelcomeBlock({required this.email, required this.onOpenSearchPage});
+  const _WelcomeBlock({
+    required this.email,
+    required this.onOpenSearchPage,
+    required this.onOpenCustomDelivery,
+  });
 
   final String email;
   final VoidCallback onOpenSearchPage;
+  final VoidCallback onOpenCustomDelivery;
 
   String capitalize(String text) {
     if (text.isEmpty) return text;
@@ -196,6 +213,13 @@ class _WelcomeBlock extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton.icon(
+            key: const ValueKey('open_custom_delivery_button'),
+            onPressed: onOpenCustomDelivery,
+            icon: const Icon(Icons.local_shipping_outlined),
+            label: const Text('Pedir de cualquier lugar'),
           ),
         ],
       ),

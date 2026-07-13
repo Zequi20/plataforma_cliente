@@ -154,6 +154,7 @@ class OrdersRealtimeService {
     socket.on('order.created', _handleUserScopeEvent);
     socket.on('order.assigned', _handleUserScopeEvent);
     socket.on('order.updated', _handleUserScopeEvent);
+    socket.on('order.price_confirmed', _handleUserScopeEvent);
     socket.on('orders.updated', _handleOrderScopeEvent);
     socket.on('courier.location.updated', _handleCourierLocationEvent);
   }

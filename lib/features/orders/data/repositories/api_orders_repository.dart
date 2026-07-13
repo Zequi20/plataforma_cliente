@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/config/app_env.dart';
 import '../../../../core/network/problem_details.dart';
 import '../../domain/entities/courier_location.dart';
+import '../../domain/entities/custom_delivery_request.dart';
 import '../../domain/entities/delivery_location.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
@@ -79,6 +80,37 @@ class ApiOrdersRepository implements OrdersRepository {
     try {
       final response = await _dio.post<Object?>(
         '$baseUrl/orders',
+        data: payload,
+        options: Options(
+          headers: <String, String>{
+            'Accept': apiAcceptHeader,
+            'Content-Type': apiJsonMediaType,
+            'Idempotency-Key': _idempotencyKey(),
+          },
+        ),
+      );
+      return _mapOrderCreationResult(response.data);
+    } on DioException catch (error) {
+      throw OrderCreationException(_resolveCreateOrderError(error));
+    }
+  }
+
+  @override
+  Future<OrderCreationResult> createCustomOrder({
+    required CustomDeliveryRequest request,
+    String currency = 'PYG',
+    String? notes,
+  }) async {
+    final normalizedCurrency = currency.trim().toUpperCase();
+    final payload = <String, Object?>{
+      ...request.toJson(),
+      'currency': normalizedCurrency.isEmpty ? 'PYG' : normalizedCurrency,
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+    };
+
+    try {
+      final response = await _dio.post<Object?>(
+        '$baseUrl/orders/custom',
         data: payload,
         options: Options(
           headers: <String, String>{
@@ -270,6 +302,9 @@ class ApiOrdersRepository implements OrdersRepository {
       orderId: _readString(json, const ['id', 'orderId', 'order_id']),
       status: _readString(json, const ['status', 'orderStatus']),
       version: _readInt(json, const ['version']),
+      estimatedDeliveryCost: _readDouble(json, const ['estimatedDeliveryCost']),
+      totalAmount: _readDouble(json, const ['total', 'totalAmount']),
+      priceStatus: _readString(json, const ['priceStatus']),
     );
   }
 
@@ -281,9 +316,12 @@ class ApiOrdersRepository implements OrdersRepository {
     if (id == null) return null;
 
     final items = _readItems(json);
+    final customRequest = _readCustomDeliveryRequest(json['customRequest']);
+    final isCustom =
+        _readString(json, const ['orderType'])?.toUpperCase() == 'CUSTOM';
     final itemsCount =
         _readInt(json, const ['itemsCount', 'itemCount', 'totalItems']) ??
-        items.length;
+        (isCustom ? 1 : items.length);
     final merchant = _asMap(json['merchant']);
     final metadata = _asJsonMap(json['metadata']);
     final merchantMetadata = _asJsonMap(merchant?['metadata']);
@@ -301,6 +339,7 @@ class ApiOrdersRepository implements OrdersRepository {
       ]),
       currency: _readString(json, const ['currency', 'orderCurrency']),
       merchantName:
+          customRequest?.origin.label ??
           _readString(json, const [
             'merchantName',
             'commerceName',
@@ -323,6 +362,10 @@ class ApiOrdersRepository implements OrdersRepository {
         'createdOn',
         'date',
       ]),
+      isCustom: isCustom,
+      productDescription: customRequest?.productDescription,
+      estimatedDeliveryCost: _readDouble(json, const ['estimatedDeliveryCost']),
+      priceStatus: _readString(json, const ['priceStatus']),
     );
   }
 
@@ -333,14 +376,21 @@ class ApiOrdersRepository implements OrdersRepository {
     final id = _readString(json, const ['id', 'orderId', 'order_id']);
     if (id == null) return null;
     final merchant = _asMap(json['merchant']);
+    final customRequest = _readCustomDeliveryRequest(json['customRequest']);
+    final isCustom =
+        _readString(json, const ['orderType'])?.toUpperCase() == 'CUSTOM';
     final resolvedAddress = _readString(json, const [
       'address',
       'deliveryAddress',
     ]);
-    final resolvedDeliveryLocation = _readDeliveryLocation(
-      json,
-      fallbackAddress: resolvedAddress,
-    );
+    final resolvedDeliveryLocation = customRequest == null
+        ? _readDeliveryLocation(json, fallbackAddress: resolvedAddress)
+        : DeliveryLocation(
+            latitude: customRequest.destination.latitude,
+            longitude: customRequest.destination.longitude,
+            addressLabel: customRequest.destination.address ?? resolvedAddress,
+            source: DeliveryLocationSource.mapPin,
+          );
 
     final items = _readItems(
       json,
@@ -363,6 +413,7 @@ class ApiOrdersRepository implements OrdersRepository {
       totalAmount: total,
       currency: _readString(json, const ['currency', 'orderCurrency']),
       merchantName:
+          customRequest?.origin.label ??
           _readString(json, const [
             'merchantName',
             'commerceName',
@@ -386,6 +437,45 @@ class ApiOrdersRepository implements OrdersRepository {
         'date',
       ]),
       updatedAt: _readDateTime(json, const ['updatedAt', 'updated_at']),
+      isCustom: isCustom,
+      customRequest: customRequest,
+      estimatedDeliveryCost: _readDouble(json, const ['estimatedDeliveryCost']),
+      priceStatus: _readString(json, const ['priceStatus']),
+    );
+  }
+
+  CustomDeliveryRequest? _readCustomDeliveryRequest(Object? value) {
+    final json = _asMap(value);
+    if (json == null) return null;
+    final origin = _readCustomLocation(json['origin']);
+    final destination = _readCustomLocation(json['destination']);
+    final productDescription = _readString(json, const ['productDescription']);
+    final contactPhone = _readString(json, const ['contactPhone']);
+    if (origin == null ||
+        destination == null ||
+        productDescription == null ||
+        contactPhone == null) {
+      return null;
+    }
+    return CustomDeliveryRequest(
+      origin: origin,
+      productDescription: productDescription,
+      destination: destination,
+      contactPhone: contactPhone,
+    );
+  }
+
+  CustomDeliveryLocation? _readCustomLocation(Object? value) {
+    final json = _asMap(value);
+    if (json == null) return null;
+    final latitude = _readDouble(json, const ['latitude', 'lat']);
+    final longitude = _readDouble(json, const ['longitude', 'lng']);
+    if (latitude == null || longitude == null) return null;
+    return CustomDeliveryLocation(
+      latitude: latitude,
+      longitude: longitude,
+      label: _readString(json, const ['label']),
+      address: _readString(json, const ['address']),
     );
   }
 

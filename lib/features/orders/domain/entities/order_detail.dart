@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'delivery_location.dart';
+import 'custom_delivery_request.dart';
 import 'order_fulfillment_type.dart';
 
 @immutable
@@ -20,6 +21,10 @@ class OrderDetail {
     this.notes,
     this.createdAt,
     this.updatedAt,
+    this.isCustom = false,
+    this.customRequest,
+    this.estimatedDeliveryCost,
+    this.priceStatus,
   });
 
   final String id;
@@ -36,6 +41,12 @@ class OrderDetail {
   final String? notes;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final bool isCustom;
+  final CustomDeliveryRequest? customRequest;
+  final double? estimatedDeliveryCost;
+  final String? priceStatus;
+
+  bool get isPriceConfirmed => priceStatus?.toUpperCase() == 'CONFIRMED';
 }
 
 @immutable

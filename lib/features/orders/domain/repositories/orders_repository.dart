@@ -1,5 +1,6 @@
 import '../entities/delivery_location.dart';
 import '../entities/courier_location.dart';
+import '../entities/custom_delivery_request.dart';
 import '../entities/order_item_input.dart';
 import '../entities/order_detail.dart';
 import '../entities/order_fulfillment_type.dart';
@@ -13,6 +14,12 @@ abstract class OrdersRepository {
     required List<OrderItemInput> items,
     String? address,
     DeliveryLocation? deliveryLocation,
+    String? notes,
+  });
+
+  Future<OrderCreationResult> createCustomOrder({
+    required CustomDeliveryRequest request,
+    String currency = 'PYG',
     String? notes,
   });
 
@@ -30,11 +37,21 @@ abstract class OrdersRepository {
 }
 
 class OrderCreationResult {
-  const OrderCreationResult({this.orderId, this.status, this.version});
+  const OrderCreationResult({
+    this.orderId,
+    this.status,
+    this.version,
+    this.estimatedDeliveryCost,
+    this.totalAmount,
+    this.priceStatus,
+  });
 
   final String? orderId;
   final String? status;
   final int? version;
+  final double? estimatedDeliveryCost;
+  final double? totalAmount;
+  final String? priceStatus;
 }
 
 class OrderCreationException implements Exception {
