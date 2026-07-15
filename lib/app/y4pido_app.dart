@@ -8,6 +8,7 @@ import '../features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../features/catalog/presentation/pages/home_page.dart';
 import '../features/courier/presentation/pages/courier_home_page.dart';
 import '../features/merchant/presentation/pages/merchant_home_page.dart';
+import '../features/notifications/data/notification_device_service.dart';
 import '../features/orders/presentation/realtime/orders_realtime_service.dart';
 
 class Y4PidoApp extends StatelessWidget {
@@ -303,6 +304,26 @@ class AuthGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(foregroundNotificationProvider, (previous, next) {
+      next.whenData((message) {
+        final title = message.notification?.title ?? message.data['title'];
+        final body = message.notification?.body ?? message.data['body'];
+        if (title == null && body == null) return;
+
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!context.mounted) return;
+          final messenger = ScaffoldMessenger.maybeOf(context);
+          messenger
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text([title, body].whereType<String>().join('\n')),
+              ),
+            );
+        });
+      });
+    });
+
     ref.watch(ordersRealtimeBootstrapProvider);
 
     final authState = ref.watch(authViewModelProvider);
