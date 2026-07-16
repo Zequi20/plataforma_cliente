@@ -243,7 +243,7 @@ class ApiOrdersRepository implements OrdersRepository {
       return await _dio.get<Object?>(
         '$baseUrl/orders',
         queryParameters: <String, Object>{
-          'roleScope': 'admin',
+          'roleScope': 'customer',
           'limit': limit,
           'expand': 'customer,merchant,courier',
         },
@@ -253,7 +253,11 @@ class ApiOrdersRepository implements OrdersRepository {
       if (!_supportsExpandedOrdersQuery(error)) rethrow;
       return _dio.get<Object?>(
         '$baseUrl/orders',
-        queryParameters: <String, Object>{'limit': limit, 'expand': 'merchant'},
+        queryParameters: <String, Object>{
+          'roleScope': 'customer',
+          'limit': limit,
+          'expand': 'merchant',
+        },
         options: Options(headers: const {'Accept': apiAcceptHeader}),
       );
     }
