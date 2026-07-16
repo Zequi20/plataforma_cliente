@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
+import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../catalog/domain/entities/commerce.dart';
 import '../../../catalog/domain/repositories/catalog_repository.dart';
@@ -107,18 +108,18 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   Future<void> _openCommerce(OrderDetail order) async {
     if (_isNavigatingToCommerce) return;
     if (!OrderStatusPresenter.canAddItems(order.status)) {
-      _showMessage('Este pedido ya no permite agregar ítems.');
+      _showMessage('Ya no es posible agregar productos a este pedido.');
       return;
     }
     if (order.version == null) {
-      _showMessage('No se pudo obtener la versión actual del pedido.');
+      _showMessage('Actualiza el pedido para ver la información más reciente.');
       return;
     }
 
     final merchantId = order.merchantId?.trim() ?? '';
     final merchantName = order.merchantName?.trim() ?? '';
     if (merchantId.isEmpty && merchantName.isEmpty) {
-      _showMessage('No se pudo identificar el comercio de este pedido.');
+      _showMessage('No pudimos identificar el comercio de este pedido.');
       return;
     }
 
@@ -134,11 +135,13 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
       if (!mounted) return;
 
       if (commerce == null) {
-        _showMessage('No encontramos el comercio para este pedido.');
+        _showMessage('No encontramos el comercio asociado a este pedido.');
         return;
       }
       if (!commerce.isOpen) {
-        _showMessage('El comercio está cerrado en este momento.');
+        _showMessage(
+          'Este comercio está cerrado ahora. Intenta nuevamente durante su horario de atención.',
+        );
         return;
       }
 
@@ -155,8 +158,12 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
       if (!mounted) return;
       final message = error is CatalogException
           ? error.message.trim()
-          : 'No se pudo abrir el comercio.';
-      _showMessage(message.isEmpty ? 'No se pudo abrir el comercio.' : message);
+          : 'No pudimos abrir el comercio. Intenta nuevamente.';
+      _showMessage(
+        message.isEmpty
+            ? 'No pudimos abrir el comercio. Intenta nuevamente.'
+            : message,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -271,9 +278,7 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppToast.show(context, message: message, type: AppToastType.error);
   }
 
   String? _addItemsUnavailableReason(OrderDetail order) {

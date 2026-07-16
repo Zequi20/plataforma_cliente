@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
+import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
@@ -172,14 +173,12 @@ class _CommercePageState extends ConsumerState<CommercePage> {
         ref.invalidate(orderDetailProvider(widget.orderIdToUpdate!.trim()));
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isUpdatingOrder
-                ? 'Ítems agregados al pedido.'
-                : 'Pedido confirmado.',
-          ),
-        ),
+      AppToast.show(
+        context,
+        type: AppToastType.success,
+        message: _isUpdatingOrder
+            ? 'Los productos se agregaron correctamente a tu pedido.'
+            : 'Tu pedido fue confirmado y ya estamos procesándolo.',
       );
 
       if (_isUpdatingOrder) {

@@ -749,21 +749,21 @@ class ApiOrdersRepository implements OrdersRepository {
     }
 
     if (statusCode == null) {
-      return 'No se pudo conectar con el servidor de pedidos.';
+      return 'No pudimos conectarnos. Revisa tu conexión e intenta nuevamente.';
     }
     if (statusCode == 400) {
-      return 'Los datos del pedido no son validos.';
+      return 'Revisa los datos de tu pedido antes de continuar.';
     }
     if (statusCode == 401 || statusCode == 403) {
-      return 'No tienes permisos para crear pedidos.';
+      return 'Tu sesión no permite crear este pedido. Vuelve a iniciar sesión.';
     }
     if (statusCode == 409) {
-      return 'Hubo un conflicto al crear el pedido. Intenta nuevamente.';
+      return 'El pedido cambió mientras lo preparábamos. Revisa la información e intenta nuevamente.';
     }
     if (statusCode >= 500) {
-      return 'El servidor de pedidos no responde correctamente.';
+      return 'El servicio de pedidos no está disponible por el momento. Intenta más tarde.';
     }
-    return 'No se pudo enviar el pedido. Intenta nuevamente.';
+    return 'No pudimos enviar tu pedido. Intenta nuevamente.';
   }
 
   String _resolveOrderHistoryError(DioException error) {
@@ -775,7 +775,7 @@ class ApiOrdersRepository implements OrdersRepository {
     }
 
     if (statusCode == null) {
-      return 'No se pudo conectar con el servidor de pedidos.';
+      return 'No pudimos conectarnos. Revisa tu conexión e intenta nuevamente.';
     }
     if (statusCode == 400) {
       return 'La solicitud para consultar pedidos no es valida.';
@@ -810,18 +810,18 @@ class ApiOrdersRepository implements OrdersRepository {
       return 'Los ítems seleccionados no son válidos para este pedido.';
     }
     if (statusCode == 401 || statusCode == 403) {
-      return 'No tienes permisos para actualizar este pedido.';
+      return 'Tu sesión no permite actualizar este pedido. Vuelve a iniciar sesión.';
     }
     if (statusCode == 404) {
-      return 'No se encontro el pedido solicitado.';
+      return 'No encontramos el pedido que quieres actualizar.';
     }
     if (statusCode == 409) {
-      return 'Este pedido ya no permite agregar ítems.';
+      return 'Ya no es posible agregar productos a este pedido.';
     }
     if (statusCode >= 500) {
-      return 'El servidor de pedidos no responde correctamente.';
+      return 'El servicio de pedidos no está disponible por el momento. Intenta más tarde.';
     }
-    return 'No se pudo actualizar el pedido.';
+    return 'No pudimos actualizar tu pedido. Intenta nuevamente.';
   }
 
   Map<String, dynamic>? _extractObject(Object? payload) {

@@ -8,6 +8,7 @@ import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_bottom_action_bar.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
+import '../../../../core/widgets/app_toast.dart';
 import '../../domain/entities/custom_delivery_request.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
@@ -204,7 +205,9 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_originPoint == null || _destinationPoint == null) {
-      _showMessage('Marca el origen y el destino en el mapa.');
+      _showMessage(
+        'Selecciona en el mapa dónde retiramos y dónde entregamos tu pedido.',
+      );
       return;
     }
 
@@ -277,9 +280,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppToast.show(context, message: message, type: AppToastType.error);
   }
 }
 
