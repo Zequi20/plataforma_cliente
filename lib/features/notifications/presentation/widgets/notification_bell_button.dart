@@ -93,75 +93,78 @@ class _NotificationPreviewSheet extends StatelessWidget {
         : 150.0 + (notifications.length * 96);
     final height = desiredHeight.clamp(0.0, screenHeight * 0.78).toDouble();
 
-    return SizedBox(
-      height: height,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Notificaciones',
-                    style: theme.textTheme.titleLarge,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Cerrar',
-                  onPressed: onClose,
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-          ),
-          Divider(color: scheme.outlineVariant),
-          Expanded(
-            child: notifications.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: AppInsets.messageHorizontal,
-                      child: Text(
-                        'Aún no hay notificaciones.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: height,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Notificaciones',
+                      style: theme.textTheme.titleLarge,
                     ),
-                  )
-                : ListView.separated(
-                    key: const ValueKey('notification_preview_list'),
-                    itemCount: notifications.length,
-                    separatorBuilder: (_, _) =>
-                        Divider(indent: 76, color: scheme.outlineVariant),
-                    itemBuilder: (context, index) {
-                      final notification = notifications[index];
-                      return NotificationListItem(
-                        key: ValueKey(
-                          'notification_preview_item_${notification.id}',
-                        ),
-                        notification: notification,
-                        compact: true,
-                      );
-                    },
                   ),
-          ),
-          Divider(color: scheme.outlineVariant),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
-            child: SizedBox(
-              width: double.infinity,
-              child: TextButton.icon(
-                key: const ValueKey('view_all_notifications_button'),
-                onPressed: onOpenAll,
-                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                iconAlignment: IconAlignment.end,
-                label: const Text('Ver todas las notificaciones'),
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    onPressed: onClose,
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+            Divider(color: scheme.outlineVariant),
+            Expanded(
+              child: notifications.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: AppInsets.messageHorizontal,
+                        child: Text(
+                          'Aún no hay notificaciones.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      key: const ValueKey('notification_preview_list'),
+                      itemCount: notifications.length,
+                      separatorBuilder: (_, _) =>
+                          Divider(indent: 76, color: scheme.outlineVariant),
+                      itemBuilder: (context, index) {
+                        final notification = notifications[index];
+                        return NotificationListItem(
+                          key: ValueKey(
+                            'notification_preview_item_${notification.id}',
+                          ),
+                          notification: notification,
+                          compact: true,
+                        );
+                      },
+                    ),
+            ),
+            Divider(color: scheme.outlineVariant),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
+              child: SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  key: const ValueKey('view_all_notifications_button'),
+                  onPressed: onOpenAll,
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                  iconAlignment: IconAlignment.end,
+                  label: const Text('Ver todas las notificaciones'),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

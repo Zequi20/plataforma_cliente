@@ -134,6 +134,41 @@ void main() {
     expect(completeDelegate.childCount, 13);
   });
 
+  testWidgets('notification preview stays above the bottom system inset', (
+    tester,
+  ) async {
+    const systemBottomInset = 40.0;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          builder: (context, child) {
+            return MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                padding: const EdgeInsets.only(bottom: systemBottomInset),
+                viewPadding: const EdgeInsets.only(bottom: systemBottomInset),
+              ),
+              child: child!,
+            );
+          },
+          home: Scaffold(
+            appBar: AppBar(actions: const [NotificationBellButton()]),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('open_notifications_button')));
+    await tester.pumpAndSettle();
+
+    final screenBottom = tester.getRect(find.byType(Scaffold)).bottom;
+    final actionBottom = tester
+        .getRect(find.byKey(const ValueKey('view_all_notifications_button')))
+        .bottom;
+
+    expect(actionBottom, lessThanOrEqualTo(screenBottom - systemBottomInset));
+  });
+
   test('formats recent notification timestamps', () {
     final now = DateTime(2026, 7, 15, 12);
 
