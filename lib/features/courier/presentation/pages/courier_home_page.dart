@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import '../../../notifications/presentation/widgets/notification_bell_button.dart';
 
 class CourierHomePage extends ConsumerWidget {
   const CourierHomePage({super.key});
@@ -14,6 +15,7 @@ class CourierHomePage extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Portal repartidor'),
         actions: [
+          const NotificationBellButton(),
           IconButton(
             tooltip: 'Cerrar sesión',
             onPressed: () => ref.read(authViewModelProvider.notifier).logout(),

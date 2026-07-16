@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import '../../../notifications/presentation/widgets/notification_bell_button.dart';
 import '../../../orders/presentation/pages/order_history_page.dart';
 import '../../../orders/presentation/pages/custom_delivery_page.dart';
 import '../../domain/entities/commerce.dart';
@@ -113,6 +114,7 @@ class _HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     return AppBar(
       title: const Text('Inicio'),
       actions: [
+        const NotificationBellButton(),
         IconButton(
           key: const ValueKey('open_order_history_button'),
           tooltip: 'Pedidos',
