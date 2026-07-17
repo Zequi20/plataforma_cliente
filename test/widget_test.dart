@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:y4pido_app/app/y4pido_app.dart';
@@ -22,8 +23,8 @@ class _FakeDeviceLocationService implements DeviceLocationService {
   @override
   Future<DeviceLocationResult> getCurrentLocation() async {
     return DeviceLocationResult(
-      latitude: -25.286460,
-      longitude: -57.647000,
+      latitude: -25.300000,
+      longitude: -57.660000,
       accuracyMeters: 8,
       capturedAt: DateTime(2026, 1, 1, 10),
     );
@@ -351,7 +352,14 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Ubicación del repartidor'), findsOneWidget);
-    expect(find.text('Coordenadas: -25.286460, -57.647000'), findsOneWidget);
+    expect(find.text('Mi ubicación: -25.300000, -57.660000'), findsOneWidget);
+    expect(find.text('Repartidor: -25.286460, -57.647000'), findsOneWidget);
+    final markerLayer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
+    final userMarker = markerLayer.markers.singleWhere(
+      (marker) => marker.key == const ValueKey('user_location_marker'),
+    );
+    expect(userMarker.point.latitude, -25.3);
+    expect(userMarker.point.longitude, -57.66);
     expect(find.text('Precisión: ±8.4 m'), findsOneWidget);
     expect(find.text('Rumbo: 145.2°'), findsOneWidget);
     expect(find.text('Velocidad: 6.10 m/s (22.0 km/h)'), findsOneWidget);

@@ -66,6 +66,9 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
     final realtimeCourierLocation = ref.watch(
       realtimeCourierLocationProvider(widget.orderId),
     );
+    final userLocationState = ref.watch(
+      orderTrackingUserLocationProvider(widget.orderId),
+    );
     final courierLocation = _latestCourierLocation(
       courierLocationState.valueOrNull,
       realtimeCourierLocation,
@@ -87,16 +90,30 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
             data: (order) => _OrderTrackingContent(
               order: order,
               courierLocation: courierLocation,
+              userLocation:
+                  userLocationState.valueOrNull ?? order.deliveryLocation,
+              isCurrentUserLocation: userLocationState.valueOrNull != null,
               isCourierLocationLoading:
                   courierLocation == null && courierLocationState.isLoading,
               courierLocationError: courierLocation == null
                   ? courierLocationState.error
+                  : null,
+              isUserLocationLoading:
+                  userLocationState.valueOrNull == null &&
+                  userLocationState.isLoading,
+              userLocationError: userLocationState.valueOrNull == null
+                  ? userLocationState.error
                   : null,
               isOpeningCommerce: _isNavigatingToCommerce,
               addItemsUnavailableReason: _addItemsUnavailableReason(order),
               onOpenCommerce: () => _openCommerce(order),
               onRetryCourierLocation: () {
                 ref.invalidate(courierLocationProvider(widget.orderId));
+              },
+              onRetryUserLocation: () {
+                ref.invalidate(
+                  orderTrackingUserLocationProvider(widget.orderId),
+                );
               },
             ),
           ),
@@ -176,9 +193,13 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   Future<void> _refreshTracking() async {
     ref.invalidate(orderDetailProvider(widget.orderId));
     ref.invalidate(courierLocationProvider(widget.orderId));
+    ref.invalidate(orderTrackingUserLocationProvider(widget.orderId));
     final orderFuture = ref.read(orderDetailProvider(widget.orderId).future);
     final locationFuture = ref.read(
       courierLocationProvider(widget.orderId).future,
+    );
+    final userLocationFuture = ref.read(
+      orderTrackingUserLocationProvider(widget.orderId).future,
     );
 
     await orderFuture;
@@ -186,6 +207,11 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
       await locationFuture;
     } catch (_) {
       // La tarjeta de ubicación muestra su propio error sin bloquear el pedido.
+    }
+    try {
+      await userLocationFuture;
+    } catch (_) {
+      // El mapa mantiene el destino guardado cuando el GPS no está disponible.
     }
   }
 
@@ -354,22 +380,32 @@ class _OrderTrackingContent extends StatelessWidget {
   const _OrderTrackingContent({
     required this.order,
     required this.courierLocation,
+    required this.userLocation,
+    required this.isCurrentUserLocation,
     required this.isCourierLocationLoading,
     required this.courierLocationError,
+    required this.isUserLocationLoading,
+    required this.userLocationError,
     required this.isOpeningCommerce,
     required this.addItemsUnavailableReason,
     required this.onOpenCommerce,
     required this.onRetryCourierLocation,
+    required this.onRetryUserLocation,
   });
 
   final OrderDetail order;
   final CourierLocation? courierLocation;
+  final DeliveryLocation? userLocation;
+  final bool isCurrentUserLocation;
   final bool isCourierLocationLoading;
   final Object? courierLocationError;
+  final bool isUserLocationLoading;
+  final Object? userLocationError;
   final bool isOpeningCommerce;
   final String? addItemsUnavailableReason;
   final VoidCallback onOpenCommerce;
   final VoidCallback onRetryCourierLocation;
+  final VoidCallback onRetryUserLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -541,10 +577,14 @@ class _OrderTrackingContent extends StatelessWidget {
         const SizedBox(height: 12),
         _CourierLocationCard(
           location: courierLocation,
-          userLocation: order.deliveryLocation,
+          userLocation: userLocation,
+          isCurrentUserLocation: isCurrentUserLocation,
           isLoading: isCourierLocationLoading,
           error: courierLocationError,
+          isUserLocationLoading: isUserLocationLoading,
+          userLocationError: userLocationError,
           onRetry: onRetryCourierLocation,
+          onRetryUserLocation: onRetryUserLocation,
         ),
         const SizedBox(height: 12),
         if (!order.isCustom)
@@ -609,16 +649,24 @@ class _CourierLocationCard extends StatelessWidget {
   const _CourierLocationCard({
     required this.location,
     required this.userLocation,
+    required this.isCurrentUserLocation,
     required this.isLoading,
     required this.error,
+    required this.isUserLocationLoading,
+    required this.userLocationError,
     required this.onRetry,
+    required this.onRetryUserLocation,
   });
 
   final CourierLocation? location;
   final DeliveryLocation? userLocation;
+  final bool isCurrentUserLocation;
   final bool isLoading;
   final Object? error;
+  final bool isUserLocationLoading;
+  final Object? userLocationError;
   final VoidCallback onRetry;
+  final VoidCallback onRetryUserLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -652,8 +700,21 @@ class _CourierLocationCard extends StatelessWidget {
                 userLocation: userLocation,
               ),
               const SizedBox(height: 8),
+              if (userLocation != null)
+                _InfoLine(
+                  label: isCurrentUserLocation
+                      ? 'Mi ubicación'
+                      : 'Punto de entrega',
+                  value:
+                      '${userLocation!.latitude.toStringAsFixed(6)}, '
+                      '${userLocation!.longitude.toStringAsFixed(6)}',
+                ),
+              if (!isCurrentUserLocation && isUserLocationLoading)
+                const _UserLocationLoading()
+              else if (!isCurrentUserLocation && userLocationError != null)
+                _UserLocationError(onRetry: onRetryUserLocation),
               _InfoLine(
-                label: 'Coordenadas',
+                label: 'Repartidor',
                 value:
                     '${location.latitude.toStringAsFixed(6)}, '
                     '${location.longitude.toStringAsFixed(6)}',
@@ -722,6 +783,51 @@ class _CourierLocationCard extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _UserLocationLoading extends StatelessWidget {
+  const _UserLocationLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          SizedBox.square(
+            dimension: 14,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          SizedBox(width: 8),
+          Expanded(child: Text('Obteniendo mi ubicación...')),
+        ],
+      ),
+    );
+  }
+}
+
+class _UserLocationError extends StatelessWidget {
+  const _UserLocationError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          const Expanded(child: Text('No se pudo obtener mi ubicación.')),
+          TextButton.icon(
+            key: const ValueKey('user_location_retry_button'),
+            onPressed: onRetry,
+            icon: const Icon(Icons.my_location_rounded, size: 18),
+            label: const Text('Reintentar'),
+          ),
+        ],
       ),
     );
   }
