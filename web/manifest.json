@@ -1,6 +1,6 @@
 {
-    "name": "y4pido_app",
-    "short_name": "y4pido_app",
+    "name": "Pedidos",
+    "short_name": "Pedidos",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

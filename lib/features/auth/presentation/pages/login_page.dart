@@ -110,7 +110,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Text(
-                                  'Bienvenido a Y4Pido',
+                                  'Bienvenido a Pedidos',
                                   style: Theme.of(
                                     context,
                                   ).textTheme.headlineSmall,

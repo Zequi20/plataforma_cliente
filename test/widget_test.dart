@@ -99,6 +99,7 @@ void main() {
     );
 
     expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(find.text('Bienvenido a Pedidos'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('login_email')),
