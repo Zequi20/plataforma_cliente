@@ -1,6 +1,7 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import '../domain/entities/app_notification.dart';
+import 'notification_copy_resolver.dart';
 
 AppNotification? appNotificationFromRemoteMessage(RemoteMessage message) {
   final title =
@@ -12,25 +13,30 @@ AppNotification? appNotificationFromRemoteMessage(RemoteMessage message) {
   if (title == null && body == null) return null;
 
   final receivedAt = (message.sentTime ?? DateTime.now()).toLocal();
+  final source =
+      _readText(message.data['template']) ??
+      _readText(message.data['source']) ??
+      _readText(message.data['type']);
   final explicitId =
       _readText(message.messageId) ??
       _readText(message.data['notificationId']) ??
       _readText(message.data['notification_id']) ??
       _readText(message.data['id']);
-  final resolvedTitle = title ?? 'Nueva notificación';
-  final resolvedBody = body ?? '';
+  final copy = resolveFriendlyNotificationCopy(
+    source: source,
+    data: message.data,
+    fallbackTitle: title ?? 'Tienes una novedad',
+    fallbackBody: body ?? '',
+  );
 
   return AppNotification(
     id:
         explicitId ??
-        '${receivedAt.microsecondsSinceEpoch}_${resolvedTitle.hashCode}_${resolvedBody.hashCode}',
-    title: resolvedTitle,
-    body: resolvedBody,
+        '${receivedAt.microsecondsSinceEpoch}_${copy.title.hashCode}_${copy.body.hashCode}',
+    title: copy.title,
+    body: copy.body,
     receivedAt: receivedAt,
-    source:
-        _readText(message.data['template']) ??
-        _readText(message.data['source']) ??
-        _readText(message.data['type']),
+    source: source,
   );
 }
 

@@ -70,10 +70,10 @@ class _EmptyNotifications extends StatelessWidget {
             color: scheme.onSurfaceVariant,
           ),
           const SizedBox(height: AppSpacing.md),
-          Text('Aún no hay notificaciones', style: theme.textTheme.titleMedium),
+          Text('Todo al día', style: theme.textTheme.titleMedium),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Cuando haya novedades importantes, aparecerán aquí.',
+            'Cuando haya cambios en tus pedidos, te avisaremos por aquí.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,

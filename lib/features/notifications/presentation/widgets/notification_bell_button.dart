@@ -124,7 +124,7 @@ class _NotificationPreviewSheet extends StatelessWidget {
                       child: Padding(
                         padding: AppInsets.messageHorizontal,
                         child: Text(
-                          'Aún no hay notificaciones.',
+                          'Todo al día. Te avisaremos por aquí cuando haya novedades sobre tus pedidos.',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,

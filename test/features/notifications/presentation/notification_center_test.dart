@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:y4pido_app/features/notifications/data/remote_message_notification_mapper.dart';
 import 'package:y4pido_app/features/notifications/domain/entities/app_notification.dart';
+import 'package:y4pido_app/features/notifications/presentation/pages/notifications_page.dart';
 import 'package:y4pido_app/features/notifications/presentation/viewmodels/notification_center_viewmodel.dart';
 import 'package:y4pido_app/features/notifications/presentation/widgets/notification_bell_button.dart';
 import 'package:y4pido_app/features/notifications/presentation/widgets/notification_list_item.dart';
@@ -29,6 +30,94 @@ void main() {
     expect(notification.body, 'Tu pedido está en camino.');
     expect(notification.source, 'order.updated');
     expect(notification.isRead, isFalse);
+  });
+
+  test(
+    'uses friendly copy when a courier is assigned to the customer order',
+    () {
+      final notification = appNotificationFromRemoteMessage(
+        RemoteMessage(
+          data: const <String, dynamic>{
+            'template': 'order.assigned.customer',
+            'status': 'ASSIGNED',
+          },
+          notification: const RemoteNotification(
+            title: 'Pedido en camino',
+            body: 'Tu pedido fue asignado a un repartidor.',
+          ),
+        ),
+      );
+
+      expect(notification, isNotNull);
+      expect(notification!.title, '¡Tu pedido ya tiene repartidor!');
+      expect(
+        notification.body,
+        'Ya asignamos un repartidor. Te avisaremos cuando retire tu pedido.',
+      );
+    },
+  );
+
+  test('replaces technical status changes with useful customer updates', () {
+    const expectedCopies = <String, (String, String)>{
+      'CONFIRMED': (
+        '¡Tu pedido fue confirmado!',
+        'El comercio ya está preparando tu pedido.',
+      ),
+      'PICKED_UP': (
+        '¡Tu pedido está en camino!',
+        'El repartidor ya lo retiró y va hacia la dirección de entrega.',
+      ),
+      'DELIVERED': (
+        '¡Pedido entregado!',
+        'Tu pedido llegó a destino. ¡Que lo disfrutes!',
+      ),
+      'CANCELED': (
+        'Tu pedido fue cancelado',
+        'Este pedido ya no seguirá en curso. Revisa el detalle para más información.',
+      ),
+    };
+
+    for (final entry in expectedCopies.entries) {
+      final notification = appNotificationFromRemoteMessage(
+        RemoteMessage(
+          data: <String, dynamic>{
+            'template': 'order.status_changed',
+            'status': entry.key,
+          },
+          notification: RemoteNotification(
+            title: 'Pedido ${entry.key.toLowerCase()}',
+            body: 'El pedido cambió de estado: ASSIGNED → ${entry.key}',
+          ),
+        ),
+      );
+
+      expect(notification, isNotNull);
+      expect(notification!.title, entry.value.$1);
+      expect(notification.body, entry.value.$2);
+    }
+  });
+
+  test('formats a confirmed price as part of the friendly message', () {
+    final notification = appNotificationFromRemoteMessage(
+      RemoteMessage(
+        data: const <String, dynamic>{
+          'template': 'order.price_confirmed.customer',
+          'total': '350000',
+          'currency': 'PYG',
+        },
+        notification: const RemoteNotification(
+          title: 'Precio confirmado',
+          body: 'El precio final de tu pedido es 350000 PYG.',
+        ),
+      ),
+    );
+
+    expect(notification, isNotNull);
+    expect(notification!.title, '¡El precio está confirmado!');
+    expect(
+      notification.body,
+      'El total de tu pedido es ₲ 350.000. Ya puedes verlo en el detalle.',
+    );
   });
 
   test('notification center keeps newest first and avoids duplicate IDs', () {
@@ -167,6 +256,21 @@ void main() {
         .bottom;
 
     expect(actionBottom, lessThanOrEqualTo(screenBottom - systemBottomInset));
+  });
+
+  testWidgets('empty notification center explains what will appear there', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: NotificationsPage())),
+    );
+    await tester.pump();
+
+    expect(find.text('Todo al día'), findsOneWidget);
+    expect(
+      find.text('Cuando haya cambios en tus pedidos, te avisaremos por aquí.'),
+      findsOneWidget,
+    );
   });
 
   test('formats recent notification timestamps', () {
