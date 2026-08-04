@@ -91,7 +91,7 @@ class ApiOrdersRepository implements OrdersRepository {
       );
       return _mapOrderCreationResult(response.data);
     } on DioException catch (error) {
-      throw OrderCreationException(_resolveCreateOrderError(error));
+      throw _orderCreationException(error, isUpdatingOrder: false);
     }
   }
 
@@ -122,7 +122,7 @@ class ApiOrdersRepository implements OrdersRepository {
       );
       return _mapOrderCreationResult(response.data);
     } on DioException catch (error) {
-      throw OrderCreationException(_resolveCreateOrderError(error));
+      throw _orderCreationException(error, isUpdatingOrder: false);
     }
   }
 
@@ -166,7 +166,7 @@ class ApiOrdersRepository implements OrdersRepository {
       }
       return OrderCreationResult(orderId: orderId, status: mappedResult.status);
     } on DioException catch (error) {
-      throw OrderCreationException(_resolveUpdateOrderError(error));
+      throw _orderCreationException(error, isUpdatingOrder: true);
     }
   }
 
@@ -740,9 +740,70 @@ class ApiOrdersRepository implements OrdersRepository {
     return '${hex(8)}-${hex(4)}-4${hex(3)}-$variant${hex(3)}-${hex(12)}';
   }
 
+  OrderCreationException _orderCreationException(
+    DioException error, {
+    required bool isUpdatingOrder,
+  }) {
+    final problem = error.problemDetails;
+    final statusCode = resolveErrorStatusCode(error, details: problem);
+    final isAvailabilityConflict = _isUnavailableProductsProblem(
+      problem,
+      statusCode,
+    );
+    return OrderCreationException(
+      isUpdatingOrder
+          ? _resolveUpdateOrderError(error)
+          : _resolveCreateOrderError(error),
+      failure: isAvailabilityConflict
+          ? OrderCreationFailure.unavailableProducts
+          : OrderCreationFailure.unknown,
+      unavailableProductIds: isAvailabilityConflict
+          ? _readUnavailableProductIds(problem)
+          : const <String>[],
+    );
+  }
+
+  bool _isUnavailableProductsProblem(ProblemDetails? problem, int? statusCode) {
+    if (statusCode != 409 || problem == null) return false;
+    final code = problem.extensions['code']?.toString().trim().toUpperCase();
+    if (code == 'CART_PRODUCTS_UNAVAILABLE') return true;
+    if (problem.type?.contains('cart-products-unavailable') ?? false) {
+      return true;
+    }
+
+    final technicalText = '${problem.title ?? ''} ${problem.detail ?? ''}'
+        .toLowerCase();
+    return technicalText.contains('unavailable items') ||
+        technicalText.contains('catalog items not available') ||
+        technicalText.contains('catalog items not found') ||
+        technicalText.contains('productos no disponibles');
+  }
+
+  List<String> _readUnavailableProductIds(ProblemDetails? problem) {
+    final rawProducts = problem?.extensions['unavailableProducts'];
+    final rawIds = problem?.extensions['unavailableProductIds'];
+    final values = rawProducts is List
+        ? rawProducts
+        : rawIds is List
+        ? rawIds
+        : const <Object?>[];
+    final ids = <String>{};
+    for (final value in values) {
+      final rawId = value is Map
+          ? value['productId'] ?? value['product_id'] ?? value['id']
+          : value;
+      final productId = rawId?.toString().trim();
+      if (productId != null && productId.isNotEmpty) ids.add(productId);
+    }
+    return List<String>.unmodifiable(ids);
+  }
+
   String _resolveCreateOrderError(DioException error) {
     final problem = error.problemDetails;
     final statusCode = resolveErrorStatusCode(error, details: problem);
+    if (_isUnavailableProductsProblem(problem, statusCode)) {
+      return 'Algunos productos de tu carrito ya no están disponibles. Actualiza el carrito y elimínalos o reemplázalos para continuar.';
+    }
     final problemMessage = problem?.message(preferViolation: statusCode == 400);
     if (problemMessage != null) {
       return problemMessage;
@@ -798,6 +859,9 @@ class ApiOrdersRepository implements OrdersRepository {
   String _resolveUpdateOrderError(DioException error) {
     final problem = error.problemDetails;
     final statusCode = resolveErrorStatusCode(error, details: problem);
+    if (_isUnavailableProductsProblem(problem, statusCode)) {
+      return 'Algunos productos seleccionados ya no están disponibles. Actualiza el carrito y elimínalos o reemplázalos para continuar.';
+    }
     final problemMessage = problem?.message(preferViolation: statusCode == 400);
     if (problemMessage != null) {
       return problemMessage;

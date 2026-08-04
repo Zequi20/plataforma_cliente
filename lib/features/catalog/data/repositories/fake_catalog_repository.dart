@@ -132,4 +132,23 @@ class FakeCatalogRepository implements CatalogRepository {
         .where((item) => item.commerceId == commerceId && item.type.isService)
         .toList();
   }
+
+  @override
+  Future<List<ProductAvailabilityCheck>> checkProductAvailability({
+    required String commerceId,
+    required Iterable<String> productIds,
+  }) async {
+    await Future<void>.delayed(artificialDelay);
+    final productsById = <String, Product>{
+      for (final product in _products)
+        if (product.commerceId == commerceId) product.id: product,
+    };
+    return <ProductAvailabilityCheck>[
+      for (final productId in productIds.toSet())
+        ProductAvailabilityCheck(
+          productId: productId,
+          currentProduct: productsById[productId],
+        ),
+    ];
+  }
 }

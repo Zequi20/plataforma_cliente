@@ -1,0 +1,353 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:y4pido_app/core/location/device_location_service.dart';
+import 'package:y4pido_app/core/utils/currency_formatter.dart';
+import 'package:y4pido_app/features/catalog/domain/entities/commerce.dart';
+import 'package:y4pido_app/features/catalog/domain/entities/product.dart';
+import 'package:y4pido_app/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:y4pido_app/features/catalog/presentation/viewmodels/catalog_viewmodel.dart';
+import 'package:y4pido_app/features/orders/data/repositories/fake_orders_repository.dart';
+import 'package:y4pido_app/features/orders/domain/entities/delivery_location.dart';
+import 'package:y4pido_app/features/orders/domain/entities/order_fulfillment_type.dart';
+import 'package:y4pido_app/features/orders/domain/entities/order_item_input.dart';
+import 'package:y4pido_app/features/orders/domain/repositories/orders_repository.dart';
+import 'package:y4pido_app/features/orders/presentation/pages/checkout_page.dart';
+import 'package:y4pido_app/features/orders/presentation/viewmodels/orders_viewmodel.dart';
+
+const _commerce = Commerce(
+  id: '10',
+  name: 'Comercio QA',
+  category: 'General',
+  deliveryMinutes: 20,
+  rating: 4.5,
+);
+
+const _availableProduct = Product(
+  id: '1',
+  commerceId: '10',
+  name: 'Producto disponible',
+  description: 'Disponible para confirmar.',
+  price: 12000,
+);
+
+const _outOfStockProduct = Product(
+  id: '2',
+  commerceId: '10',
+  name: 'Producto agotado',
+  description: 'Ya no tiene stock.',
+  price: 9000,
+  available: false,
+  availabilityStatus: ProductAvailabilityStatus.outOfStock,
+);
+
+const _pausedProduct = Product(
+  id: '1',
+  commerceId: '10',
+  name: 'Producto disponible',
+  description: 'Pausado temporalmente.',
+  price: 12000,
+  available: false,
+  availabilityStatus: ProductAvailabilityStatus.paused,
+);
+
+const _selectedProductOutOfStock = Product(
+  id: '1',
+  commerceId: '10',
+  name: 'Producto disponible',
+  description: 'Se agotó antes de confirmar.',
+  price: 12000,
+  available: false,
+  availabilityStatus: ProductAvailabilityStatus.outOfStock,
+);
+
+class _CheckoutCatalogRepository implements CatalogRepository {
+  _CheckoutCatalogRepository({required Map<String, Product?> products})
+    : products = Map<String, Product?>.of(products);
+
+  final Map<String, Product?> products;
+  List<Map<String, Product?>>? availabilitySequence;
+  int availabilityChecks = 0;
+
+  @override
+  Future<List<ProductAvailabilityCheck>> checkProductAvailability({
+    required String commerceId,
+    required Iterable<String> productIds,
+  }) async {
+    final sequence = availabilitySequence;
+    final currentProducts = sequence == null || sequence.isEmpty
+        ? products
+        : sequence[availabilityChecks < sequence.length
+              ? availabilityChecks
+              : sequence.length - 1];
+    availabilityChecks += 1;
+    return <ProductAvailabilityCheck>[
+      for (final productId in productIds.toSet())
+        ProductAvailabilityCheck(
+          productId: productId,
+          currentProduct: currentProducts[productId],
+        ),
+    ];
+  }
+
+  @override
+  Future<List<Commerce>> listCommerces() async => const <Commerce>[_commerce];
+
+  @override
+  Future<List<Product>> listProducts({required String commerceId}) async {
+    return products.values
+        .whereType<Product>()
+        .where((product) => product.type.isProduct)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<Product>> listServices({required String commerceId}) async {
+    return products.values
+        .whereType<Product>()
+        .where((product) => product.type.isService)
+        .toList(growable: false);
+  }
+}
+
+class _RecordingOrdersRepository extends FakeOrdersRepository {
+  int createCalls = 0;
+  List<OrderItemInput> submittedItems = const <OrderItemInput>[];
+  OrderCreationException? createError;
+
+  @override
+  Future<OrderCreationResult> createOrder({
+    required String merchantId,
+    required OrderFulfillmentType fulfillmentType,
+    required String currency,
+    required List<OrderItemInput> items,
+    String? address,
+    DeliveryLocation? deliveryLocation,
+    String? notes,
+  }) async {
+    createCalls += 1;
+    submittedItems = List<OrderItemInput>.of(items);
+    final error = createError;
+    if (error != null) throw error;
+    return const OrderCreationResult(orderId: 'order-qa', status: 'CREATED');
+  }
+}
+
+class _CheckoutLocationService implements DeviceLocationService {
+  const _CheckoutLocationService();
+
+  @override
+  Future<DeviceLocationResult> getCurrentLocation() async {
+    return DeviceLocationResult(
+      latitude: -25.3,
+      longitude: -57.66,
+      accuracyMeters: 8,
+      capturedAt: DateTime(2026, 8, 3, 10),
+    );
+  }
+}
+
+Future<void> _pumpCheckout(
+  WidgetTester tester, {
+  required CatalogRepository catalogRepository,
+  required OrdersRepository ordersRepository,
+  required List<CheckoutLine> lines,
+  ValueChanged<List<CheckoutLine>>? onCartChanged,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: <Override>[
+        catalogRepositoryProvider.overrideWithValue(catalogRepository),
+        ordersRepositoryProvider.overrideWithValue(ordersRepository),
+        deviceLocationServiceProvider.overrideWithValue(
+          const _CheckoutLocationService(),
+        ),
+      ],
+      child: MaterialApp(
+        home: CheckoutPage(
+          commerce: _commerce,
+          lines: lines,
+          onCartChanged: onCartChanged,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'blocks checkout and lets the customer remove unavailable items',
+    (tester) async {
+      final catalog = _CheckoutCatalogRepository(
+        products: const <String, Product?>{
+          '1': _availableProduct,
+          '2': _outOfStockProduct,
+        },
+      );
+      final orders = _RecordingOrdersRepository();
+      List<CheckoutLine>? updatedCart;
+      await _pumpCheckout(
+        tester,
+        catalogRepository: catalog,
+        ordersRepository: orders,
+        lines: const <CheckoutLine>[
+          CheckoutLine(product: _availableProduct, quantity: 1),
+          CheckoutLine(product: _outOfStockProduct, quantity: 1),
+        ],
+        onCartChanged: (lines) => updatedCart = lines,
+      );
+
+      expect(find.text('Revisa tu carrito'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('checkout_unavailable_2')),
+        findsOneWidget,
+      );
+      expect(find.text('Se quedó sin stock.'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const ValueKey('checkout_confirm_button')),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(orders.createCalls, 0);
+
+      final removeButton = find.byKey(
+        const ValueKey('checkout_remove_unavailable_2'),
+      );
+      await tester.ensureVisible(removeButton);
+      await tester.tap(removeButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('checkout_line_2')), findsNothing);
+      expect(updatedCart?.map((line) => line.product.id), <String>['1']);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const ValueKey('checkout_confirm_button')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+    },
+  );
+
+  testWidgets('refreshes paused products and updates their current price', (
+    tester,
+  ) async {
+    final catalog = _CheckoutCatalogRepository(
+      products: const <String, Product?>{'1': _pausedProduct},
+    );
+    final orders = _RecordingOrdersRepository();
+    await _pumpCheckout(
+      tester,
+      catalogRepository: catalog,
+      ordersRepository: orders,
+      lines: const <CheckoutLine>[
+        CheckoutLine(product: _availableProduct, quantity: 1),
+      ],
+    );
+
+    expect(
+      find.text('El comercio pausó temporalmente este producto.'),
+      findsOneWidget,
+    );
+
+    catalog.products['1'] = const Product(
+      id: '1',
+      commerceId: '10',
+      name: 'Producto actualizado',
+      description: 'Disponible otra vez.',
+      price: 18000,
+    );
+    final refreshButton = find.byKey(
+      const ValueKey('checkout_refresh_availability'),
+    );
+    await tester.ensureVisible(refreshButton);
+    await tester.tap(refreshButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Disponibilidad verificada'), findsOneWidget);
+    expect(find.text('1 x Producto actualizado'), findsOneWidget);
+    expect(find.text(CurrencyFormatter.formatGuarani(18000)), findsWidgets);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const ValueKey('checkout_confirm_button')),
+          )
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('rechecks immediately before submit and rejects a stale cart', (
+    tester,
+  ) async {
+    final catalog =
+        _CheckoutCatalogRepository(
+            products: const <String, Product?>{'1': _availableProduct},
+          )
+          ..availabilitySequence = const <Map<String, Product?>>[
+            <String, Product?>{'1': _availableProduct},
+            <String, Product?>{'1': _selectedProductOutOfStock},
+          ];
+    final orders = _RecordingOrdersRepository();
+    await _pumpCheckout(
+      tester,
+      catalogRepository: catalog,
+      ordersRepository: orders,
+      lines: const <CheckoutLine>[
+        CheckoutLine(product: _availableProduct, quantity: 1),
+      ],
+    );
+
+    expect(find.text('Disponibilidad verificada'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Hay productos no disponibles'), findsOneWidget);
+    expect(orders.createCalls, 0);
+    expect(catalog.availabilityChecks, 2);
+  });
+
+  testWidgets(
+    'replaces technical backend errors with product names and guidance',
+    (tester) async {
+      final catalog = _CheckoutCatalogRepository(
+        products: const <String, Product?>{'1': _availableProduct},
+      );
+      final orders = _RecordingOrdersRepository()
+        ..createError = const OrderCreationException(
+          'Catalog items not available: 1',
+          failure: OrderCreationFailure.unavailableProducts,
+          unavailableProductIds: <String>['1'],
+        );
+      await _pumpCheckout(
+        tester,
+        catalogRepository: catalog,
+        ordersRepository: orders,
+        lines: const <CheckoutLine>[
+          CheckoutLine(product: _availableProduct, quantity: 1),
+        ],
+      );
+
+      await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Revisa tu carrito'), findsOneWidget);
+      expect(
+        find.text(
+          '“Producto disponible” ya no está disponible. Elimínalo del carrito o toca Actualizar disponibilidad antes de continuar.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Catalog items not available'), findsNothing);
+      expect(orders.createCalls, 1);
+      expect(catalog.availabilityChecks, 3);
+    },
+  );
+}

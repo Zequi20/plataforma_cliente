@@ -7,6 +7,7 @@ import '../features/auth/domain/entities/app_role.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../features/catalog/presentation/pages/home_page.dart';
+import '../features/catalog/presentation/realtime/catalog_realtime_service.dart';
 import '../features/courier/presentation/pages/courier_home_page.dart';
 import '../features/merchant/presentation/pages/merchant_home_page.dart';
 import '../features/notifications/data/notification_device_service.dart';
@@ -330,9 +331,20 @@ class AuthGate extends ConsumerWidget {
     });
 
     ref.watch(ordersRealtimeBootstrapProvider);
+    ref.watch(catalogRealtimeBootstrapProvider);
 
     final authState = ref.watch(authViewModelProvider);
     final user = authState.user;
+
+    if (authState.isInitializing) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(
+            key: ValueKey('auth_session_loading'),
+          ),
+        ),
+      );
+    }
 
     if (!authState.isAuthenticated || user == null) {
       return const LoginPage();

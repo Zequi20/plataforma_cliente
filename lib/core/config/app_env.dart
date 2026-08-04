@@ -26,10 +26,25 @@ class AppEnv {
     defaultValue: '/ws',
   );
 
+  static const String productsSocketPath = String.fromEnvironment(
+    'PRODUCTS_SOCKET_PATH',
+    defaultValue: '/ws',
+  );
+
   static String get ordersSocketBaseUrl {
     final uri = Uri.tryParse(ordersBaseUrl);
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
       return ordersBaseUrl;
+    }
+
+    final port = uri.hasPort ? ':${uri.port}' : '';
+    return '${uri.scheme}://${uri.host}$port';
+  }
+
+  static String get productsSocketBaseUrl {
+    final uri = Uri.tryParse(productsBaseUrl);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      return productsBaseUrl;
     }
 
     final port = uri.hasPort ? ':${uri.port}' : '';

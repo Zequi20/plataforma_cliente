@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/product.dart';
 import '../../domain/repositories/catalog_repository.dart';
+import 'catalog_revision_provider.dart';
 import 'catalog_viewmodel.dart';
 
 final commerceProductsViewModelProvider =
@@ -15,6 +16,7 @@ class CommerceProductsViewModel
     extends FamilyAsyncNotifier<List<Product>, String> {
   @override
   Future<List<Product>> build(String commerceId) async {
+    ref.watch(catalogRevisionProvider);
     final repo = ref.read(catalogRepositoryProvider);
     return _loadCommerceCatalog(repo, commerceId: commerceId);
   }

@@ -16,7 +16,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  AppRole _selectedRole = AppRole.customer;
   bool _isShowingErrorDialog = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual<AuthState>(
+      authViewModelProvider,
+      _onAuthStateChanged,
+      fireImmediately: true,
+    );
+  }
 
   @override
   void dispose() {
@@ -35,7 +46,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   String? _validatePassword(String? value) {
     final v = value ?? '';
     if (v.isEmpty) return 'Ingresa tu contraseña.';
-    if (v.length < 4) return 'Mínimo 4 caracteres.';
+    if (v.length < 8) return 'Mínimo 8 caracteres.';
     return null;
   }
 
@@ -49,36 +60,36 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         .login(
           email: _emailController.text,
           password: _passwordController.text,
-          role: AppRole.customer,
+          role: _selectedRole,
         );
+  }
+
+  void _onAuthStateChanged(AuthState? previous, AuthState next) {
+    final nextError = next.errorMessage;
+    if (nextError == null) return;
+    if (nextError == previous?.errorMessage) return;
+    if (_isShowingErrorDialog) return;
+
+    _isShowingErrorDialog = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        if (!mounted) return;
+        await showGenericErrorDialog(
+          context,
+          title: 'Error',
+          details: nextError,
+        );
+      } finally {
+        _isShowingErrorDialog = false;
+      }
+
+      if (!mounted) return;
+      ref.read(authViewModelProvider.notifier).clearError();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AuthState>(authViewModelProvider, (previous, next) {
-      final nextError = next.errorMessage;
-      if (nextError == null) return;
-      if (nextError == previous?.errorMessage) return;
-      if (_isShowingErrorDialog) return;
-
-      _isShowingErrorDialog = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        try {
-          if (!mounted) return;
-          await showGenericErrorDialog(
-            context,
-            title: 'Error',
-            details: nextError,
-          );
-        } finally {
-          _isShowingErrorDialog = false;
-        }
-
-        if (!mounted) return;
-        ref.read(authViewModelProvider.notifier).clearError();
-      });
-    });
-
     final authState = ref.watch(authViewModelProvider);
     final isSubmitting = authState.isSubmitting;
 
@@ -124,6 +135,34 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                           context,
                                         ).colorScheme.onSurfaceVariant,
                                       ),
+                                ),
+                                const SizedBox(height: 20),
+                                Text(
+                                  'Ingresar como',
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final role in AppRole.values)
+                                      ChoiceChip(
+                                        key: ValueKey(
+                                          'login_role_${role.apiValue}',
+                                        ),
+                                        label: Text(role.label),
+                                        selected: _selectedRole == role,
+                                        onSelected: isSubmitting
+                                            ? null
+                                            : (selected) {
+                                                if (!selected) return;
+                                                setState(() {
+                                                  _selectedRole = role;
+                                                });
+                                              },
+                                      ),
+                                  ],
                                 ),
                                 const SizedBox(height: 20),
                                 TextFormField(

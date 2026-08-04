@@ -93,8 +93,12 @@ class _CommercePageState extends ConsumerState<CommercePage> {
 
   int _quantityFor(Product product) => _selectedQuantities[product.id] ?? 0;
 
-  int get _selectedUnitsCount =>
-      _selectedQuantities.values.fold(0, (sum, quantity) => sum + quantity);
+  int _selectedUnitsCountFor(List<Product> products) {
+    final availableIds = <String>{for (final product in products) product.id};
+    return _selectedQuantities.entries
+        .where((entry) => availableIds.contains(entry.key))
+        .fold(0, (sum, entry) => sum + entry.value);
+  }
 
   double _selectedTotal(List<Product> products) {
     final priceByProduct = <String, double>{
@@ -118,6 +122,21 @@ class _CommercePageState extends ConsumerState<CommercePage> {
       lines.add(CheckoutLine(product: product, quantity: entry.value));
     }
     return lines;
+  }
+
+  void _syncCartFromCheckout(List<CheckoutLine> lines) {
+    if (!mounted) return;
+    setState(() {
+      _selectedQuantities
+        ..clear()
+        ..addEntries(
+          lines
+              .where((line) => line.quantity > 0)
+              .map(
+                (line) => MapEntry<String, int>(line.product.id, line.quantity),
+              ),
+        );
+    });
   }
 
   void _addProduct(Product product) {
@@ -159,6 +178,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
             lines: lines,
             orderIdToUpdate: widget.orderIdToUpdate,
             orderVersionToUpdate: widget.orderVersionToUpdate,
+            onCartChanged: _syncCartFromCheckout,
           ),
         ),
       );
@@ -394,7 +414,9 @@ class _CommercePageState extends ConsumerState<CommercePage> {
   }) {
     final theme = Theme.of(context);
     final products = productsState.valueOrNull;
-    final selectedUnits = _selectedUnitsCount;
+    final selectedUnits = products == null
+        ? 0
+        : _selectedUnitsCountFor(products);
     final selectedTotal = products == null ? 0.0 : _selectedTotal(products);
     final selectedLabel = products == null
         ? _selectedItemsLabel(selectedUnits)

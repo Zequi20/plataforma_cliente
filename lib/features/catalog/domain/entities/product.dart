@@ -28,6 +28,22 @@ CatalogItemType catalogItemTypeFromRaw(
   return fallback;
 }
 
+enum ProductAvailabilityStatus { available, paused, outOfStock, inactive }
+
+ProductAvailabilityStatus productAvailabilityStatusFromRaw(
+  String? raw, {
+  ProductAvailabilityStatus fallback = ProductAvailabilityStatus.available,
+}) {
+  final normalized = raw?.trim().toUpperCase().replaceAll('-', '_');
+  return switch (normalized) {
+    'AVAILABLE' => ProductAvailabilityStatus.available,
+    'PAUSED' => ProductAvailabilityStatus.paused,
+    'OUT_OF_STOCK' => ProductAvailabilityStatus.outOfStock,
+    'INACTIVE' => ProductAvailabilityStatus.inactive,
+    _ => fallback,
+  };
+}
+
 enum ServiceMode {
   delivery(apiValue: 'delivery', label: 'Solo domicilio'),
   local(apiValue: 'local', label: 'Solo en local'),
@@ -69,6 +85,8 @@ class Product {
     required this.description,
     required this.price,
     this.currency = 'PYG',
+    this.available = true,
+    this.availabilityStatus = ProductAvailabilityStatus.available,
     this.imageUrl,
     this.metadataDescription,
     this.type = CatalogItemType.product,
@@ -83,10 +101,17 @@ class Product {
   final String description;
   final double price;
   final String currency;
+  final bool available;
+  final ProductAvailabilityStatus availabilityStatus;
   final String? imageUrl;
   final String? metadataDescription;
   final CatalogItemType type;
   final ServiceMode serviceMode;
   final int? serviceDurationMinutes;
   final bool? serviceRequiresAppointment;
+
+  bool get isPurchasable {
+    return available &&
+        availabilityStatus == ProductAvailabilityStatus.available;
+  }
 }

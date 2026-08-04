@@ -76,6 +76,24 @@ class _CatalogRepositoryWithClosedCommerce implements CatalogRepository {
   Future<List<Product>> listServices({required String commerceId}) async {
     return const <Product>[];
   }
+
+  @override
+  Future<List<ProductAvailabilityCheck>> checkProductAvailability({
+    required String commerceId,
+    required Iterable<String> productIds,
+  }) async {
+    final productsById = <String, Product>{
+      for (final product in _products)
+        if (product.commerceId == commerceId) product.id: product,
+    };
+    return <ProductAvailabilityCheck>[
+      for (final productId in productIds.toSet())
+        ProductAvailabilityCheck(
+          productId: productId,
+          currentProduct: productsById[productId],
+        ),
+    ];
+  }
 }
 
 void main() {
@@ -97,6 +115,7 @@ void main() {
         child: const Y4PidoApp(),
       ),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('Iniciar sesión'), findsOneWidget);
     expect(find.text('Bienvenido a Pedidos'), findsOneWidget);
@@ -107,7 +126,7 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const ValueKey('login_password')),
-      '1234',
+      '12345678',
     );
     await tester.tap(find.byKey(const ValueKey('login_button')));
 
@@ -193,6 +212,7 @@ void main() {
         child: const Y4PidoApp(),
       ),
     );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('login_role_merchant')));
     await tester.pumpAndSettle();
@@ -203,13 +223,49 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const ValueKey('login_password')),
-      '1234',
+      '12345678',
     );
     await tester.tap(find.byKey(const ValueKey('login_button')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('merchant_home_title')), findsOneWidget);
     expect(find.text('Portal comercio'), findsOneWidget);
+  });
+
+  testWidgets('Login routes courier users to courier portal', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(const FakeAuthRepository()),
+          catalogRepositoryProvider.overrideWithValue(
+            const FakeCatalogRepository(),
+          ),
+          ordersRepositoryProvider.overrideWithValue(FakeOrdersRepository()),
+          deviceLocationServiceProvider.overrideWithValue(
+            const _FakeDeviceLocationService(),
+          ),
+        ],
+        child: const Y4PidoApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('login_role_courier')));
+    await tester.enterText(
+      find.byKey(const ValueKey('login_email')),
+      'courier@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login_password')),
+      '12345678',
+    );
+    await tester.tap(find.byKey(const ValueKey('login_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('courier_home_title')), findsOneWidget);
+    expect(find.text('Portal repartidor'), findsOneWidget);
   });
 
   testWidgets('Checkout supports pickup flow without address', (
@@ -230,6 +286,7 @@ void main() {
         child: const Y4PidoApp(),
       ),
     );
+    await tester.pumpAndSettle();
 
     await tester.enterText(
       find.byKey(const ValueKey('login_email')),
@@ -237,7 +294,7 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const ValueKey('login_password')),
-      '1234',
+      '12345678',
     );
     await tester.tap(find.byKey(const ValueKey('login_button')));
     await tester.pumpAndSettle();
@@ -316,6 +373,7 @@ void main() {
         child: const Y4PidoApp(),
       ),
     );
+    await tester.pumpAndSettle();
 
     await tester.enterText(
       find.byKey(const ValueKey('login_email')),
@@ -323,7 +381,7 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const ValueKey('login_password')),
-      '1234',
+      '12345678',
     );
     await tester.tap(find.byKey(const ValueKey('login_button')));
     await tester.pumpAndSettle();
@@ -384,6 +442,7 @@ void main() {
         child: const Y4PidoApp(),
       ),
     );
+    await tester.pumpAndSettle();
 
     await tester.enterText(
       find.byKey(const ValueKey('login_email')),
@@ -391,7 +450,7 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const ValueKey('login_password')),
-      '1234',
+      '12345678',
     );
     await tester.tap(find.byKey(const ValueKey('login_button')));
     await tester.pumpAndSettle();
@@ -438,6 +497,7 @@ void main() {
         child: const Y4PidoApp(),
       ),
     );
+    await tester.pumpAndSettle();
 
     await tester.enterText(
       find.byKey(const ValueKey('login_email')),
@@ -445,7 +505,7 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const ValueKey('login_password')),
-      '1234',
+      '12345678',
     );
     await tester.tap(find.byKey(const ValueKey('login_button')));
     await tester.pumpAndSettle();
@@ -489,6 +549,7 @@ void main() {
         child: const Y4PidoApp(),
       ),
     );
+    await tester.pumpAndSettle();
 
     await tester.enterText(
       find.byKey(const ValueKey('login_email')),
@@ -496,7 +557,7 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const ValueKey('login_password')),
-      '1234',
+      '12345678',
     );
     await tester.tap(find.byKey(const ValueKey('login_button')));
     await tester.pumpAndSettle();
@@ -581,6 +642,7 @@ void main() {
           child: const Y4PidoApp(),
         ),
       );
+      await tester.pumpAndSettle();
 
       await tester.enterText(
         find.byKey(const ValueKey('login_email')),
@@ -588,7 +650,7 @@ void main() {
       );
       await tester.enterText(
         find.byKey(const ValueKey('login_password')),
-        '1234',
+        '12345678',
       );
       await tester.tap(find.byKey(const ValueKey('login_button')));
       await tester.pumpAndSettle();

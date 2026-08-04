@@ -10,6 +10,8 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/generic_error_dialog.dart';
 import '../../../catalog/domain/entities/commerce.dart';
 import '../../../catalog/domain/entities/product.dart';
+import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../catalog/presentation/viewmodels/catalog_viewmodel.dart';
 import '../../domain/entities/delivery_location.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_item_input.dart';
@@ -23,12 +25,14 @@ class CheckoutPage extends ConsumerStatefulWidget {
     required this.lines,
     this.orderIdToUpdate,
     this.orderVersionToUpdate,
+    this.onCartChanged,
   });
 
   final Commerce commerce;
   final List<CheckoutLine> lines;
   final String? orderIdToUpdate;
   final int? orderVersionToUpdate;
+  final ValueChanged<List<CheckoutLine>>? onCartChanged;
 
   @override
   ConsumerState<CheckoutPage> createState() => _CheckoutPageState();
@@ -50,26 +54,33 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   final TextEditingController _addressController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
 
+  late List<CheckoutLine> _lines;
   bool _isSubmitting = false;
+  bool _isCheckingAvailability = true;
+  bool _hasVerifiedAvailability = false;
   bool _isRequestingLocation = false;
   bool _didAutoCaptureLocation = false;
+  Map<String, String> _availabilityIssues = const <String, String>{};
+  String? _availabilityError;
   DeliveryLocation? _deliveryLocation;
   OrderFulfillmentType _fulfillmentType = OrderFulfillmentType.delivery;
   bool get _isUpdatingOrder =>
       (widget.orderIdToUpdate?.trim().isNotEmpty ?? false);
   _CheckoutItemProfile get _itemProfile {
-    final hasProducts = widget.lines.any((line) => line.product.type.isProduct);
-    final hasServices = widget.lines.any((line) => line.product.type.isService);
+    final hasProducts = _lines.any((line) => line.product.type.isProduct);
+    final hasServices = _lines.any((line) => line.product.type.isService);
     if (hasProducts && hasServices) return _CheckoutItemProfile.mixed;
     if (hasServices) return _CheckoutItemProfile.services;
     return _CheckoutItemProfile.products;
   }
 
   double get _subtotal {
-    return widget.lines.fold<double>(
-      0,
-      (sum, line) => sum + (line.product.price * line.quantity),
-    );
+    return _lines
+        .where((line) => !_availabilityIssues.containsKey(line.product.id))
+        .fold<double>(
+          0,
+          (sum, line) => sum + (line.product.price * line.quantity),
+        );
   }
 
   bool get _shouldChargeDeliveryFee =>
@@ -88,8 +99,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       _supportsDeliveryFulfillment || _supportsPickupFulfillment;
 
   String get _orderCurrency {
-    if (widget.lines.isEmpty) return 'PYG';
-    final normalizedCurrency = widget.lines.first.product.currency
+    if (_lines.isEmpty) return 'PYG';
+    final normalizedCurrency = _lines.first.product.currency
         .trim()
         .toUpperCase();
     if (normalizedCurrency.isNotEmpty) return normalizedCurrency;
@@ -99,9 +110,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   @override
   void initState() {
     super.initState();
+    _lines = List<CheckoutLine>.of(widget.lines);
     _fulfillmentType = _resolveInitialFulfillmentType();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _autoCaptureLocationOnLoad();
+      _revalidateAvailability();
     });
   }
 
@@ -113,7 +126,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   }
 
   Iterable<Product> get _serviceProducts sync* {
-    for (final line in widget.lines) {
+    for (final line in _lines) {
       if (line.product.type.isService) {
         yield line.product;
       }
@@ -295,8 +308,172 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     return base;
   }
 
+  Future<bool> _revalidateAvailability({bool showFailureDialog = false}) async {
+    if (_lines.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _isCheckingAvailability = false;
+          _hasVerifiedAvailability = false;
+          _availabilityIssues = const <String, String>{};
+          _availabilityError = null;
+        });
+      }
+      return false;
+    }
+
+    final checkedProductIds = <String>[
+      for (final line in _lines) line.product.id,
+    ];
+    setState(() {
+      _isCheckingAvailability = true;
+      _hasVerifiedAvailability = false;
+      _availabilityError = null;
+    });
+
+    try {
+      final checks = await ref
+          .read(catalogRepositoryProvider)
+          .checkProductAvailability(
+            commerceId: widget.commerce.id,
+            productIds: checkedProductIds,
+          );
+      if (!mounted) return false;
+
+      final checksById = <String, ProductAvailabilityCheck>{
+        for (final check in checks) check.productId: check,
+      };
+      final nextLines = <CheckoutLine>[];
+      final nextIssues = <String, String>{};
+
+      for (final line in _lines) {
+        final check = checksById[line.product.id];
+        final currentProduct = check?.currentProduct;
+        final resolvedProduct = currentProduct?.commerceId == widget.commerce.id
+            ? currentProduct!
+            : line.product;
+        nextLines.add(
+          CheckoutLine(product: resolvedProduct, quantity: line.quantity),
+        );
+
+        if (check == null || !check.isPurchasableFor(widget.commerce.id)) {
+          nextIssues[line.product.id] = _availabilityIssueMessage(check);
+        }
+      }
+
+      setState(() {
+        _lines = nextLines;
+        _availabilityIssues = nextIssues;
+        _availabilityError = null;
+        _hasVerifiedAvailability = true;
+        _isCheckingAvailability = false;
+        _fulfillmentType = _resolveCompatibleFulfillmentType(_fulfillmentType);
+      });
+      return nextIssues.isEmpty;
+    } catch (error) {
+      if (!mounted) return false;
+      final message =
+          error is CatalogException && error.message.trim().isNotEmpty
+          ? error.message.trim()
+          : 'No pudimos comprobar el catálogo. Revisa tu conexión e intenta nuevamente.';
+      setState(() {
+        _availabilityError = message;
+        _hasVerifiedAvailability = false;
+        _isCheckingAvailability = false;
+      });
+      if (showFailureDialog) {
+        await showGenericErrorDialog(
+          context,
+          title: 'No pudimos verificar el carrito',
+          details: message,
+        );
+      }
+      return false;
+    }
+  }
+
+  OrderFulfillmentType _resolveCompatibleFulfillmentType(
+    OrderFulfillmentType current,
+  ) {
+    if (_supportsFulfillmentType(current)) return current;
+    return _resolveInitialFulfillmentType();
+  }
+
+  String _availabilityIssueMessage(ProductAvailabilityCheck? check) {
+    final product = check?.currentProduct;
+    if (product == null || product.commerceId != widget.commerce.id) {
+      return 'Ya no está disponible en este comercio.';
+    }
+    return switch (product.availabilityStatus) {
+      ProductAvailabilityStatus.paused =>
+        'El comercio pausó temporalmente este producto.',
+      ProductAvailabilityStatus.outOfStock => 'Se quedó sin stock.',
+      ProductAvailabilityStatus.inactive => 'Fue desactivado por el comercio.',
+      ProductAvailabilityStatus.available =>
+        'No está disponible para comprar en este momento.',
+    };
+  }
+
+  void _removeUnavailableProduct(String productId) {
+    if (_isSubmitting || _isCheckingAvailability) return;
+    if (!_availabilityIssues.containsKey(productId)) return;
+
+    setState(() {
+      _lines = <CheckoutLine>[
+        for (final line in _lines)
+          if (line.product.id != productId) line,
+      ];
+      _availabilityIssues = <String, String>{
+        for (final entry in _availabilityIssues.entries)
+          if (entry.key != productId) entry.key: entry.value,
+      };
+      _availabilityError = null;
+      _hasVerifiedAvailability = _lines.isNotEmpty;
+      _fulfillmentType = _resolveCompatibleFulfillmentType(_fulfillmentType);
+    });
+    widget.onCartChanged?.call(List<CheckoutLine>.unmodifiable(_lines));
+  }
+
+  String _invalidProductsSummary() {
+    final invalidProductIds = <String>[
+      for (final line in _lines)
+        if (_availabilityIssues.containsKey(line.product.id)) line.product.id,
+    ];
+    return _unavailableProductsGuidance(invalidProductIds);
+  }
+
+  String _unavailableProductsGuidance(Iterable<String> productIds) {
+    final requestedIds = productIds.toSet();
+    final matchingLines = requestedIds.isEmpty
+        ? _lines
+        : <CheckoutLine>[
+            for (final line in _lines)
+              if (requestedIds.contains(line.product.id)) line,
+          ];
+    final resolvedLines = matchingLines.isEmpty ? _lines : matchingLines;
+    final names = <String>{
+      for (final line in resolvedLines)
+        if (line.product.name.trim().isNotEmpty) line.product.name.trim(),
+    }.toList(growable: false);
+
+    if (names.length == 1) {
+      return '“${names.single}” ya no está disponible. Elimínalo del carrito o toca Actualizar disponibilidad antes de continuar.';
+    }
+    if (names.length > 1) {
+      return 'Estos productos ya no están disponibles: ${names.join(', ')}. Elimínalos del carrito o toca Actualizar disponibilidad antes de continuar.';
+    }
+    return 'Uno o más productos ya no están disponibles. Actualiza el carrito y elimina los productos marcados antes de continuar.';
+  }
+
+  bool _isAvailabilityConflict(OrderCreationException error) {
+    if (error.failure == OrderCreationFailure.unavailableProducts) return true;
+    final message = error.message.toLowerCase();
+    return message.contains('catalog items not available') ||
+        message.contains('catalog items not found') ||
+        message.contains('unavailable items');
+  }
+
   Future<void> _submit() async {
-    if (_isSubmitting) return;
+    if (_isSubmitting || _isCheckingAvailability) return;
 
     if (!_isUpdatingOrder && !_hasCompatibleFulfillmentType) {
       await showGenericErrorDialog(
@@ -328,8 +505,22 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     });
 
     try {
+      final cartIsAvailable = await _revalidateAvailability(
+        showFailureDialog: true,
+      );
+      if (!cartIsAvailable) {
+        if (mounted && _availabilityIssues.isNotEmpty) {
+          await showGenericErrorDialog(
+            context,
+            title: 'Hay productos no disponibles',
+            details: _invalidProductsSummary(),
+          );
+        }
+        return;
+      }
+
       final items = <OrderItemInput>[
-        for (final line in widget.lines)
+        for (final line in _lines)
           OrderItemInput(productId: line.product.id, quantity: line.quantity),
       ];
       final repository = ref.read(ordersRepositoryProvider);
@@ -355,20 +546,46 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
       if (!mounted) return;
       Navigator.of(context).pop(result);
-    } catch (error) {
+    } on OrderCreationException catch (error) {
       if (!mounted) return;
 
-      final errorMessage = error is OrderCreationException
-          ? error.message
-          : _isUpdatingOrder
-          ? 'No se pudo actualizar el pedido. Intenta nuevamente.'
-          : 'No se pudo enviar el pedido. Intenta nuevamente.';
+      final cartIsStillAvailable = await _revalidateAvailability();
+      if (!mounted) return;
+      if (!cartIsStillAvailable && _availabilityIssues.isNotEmpty) {
+        await showGenericErrorDialog(
+          context,
+          title: 'Revisa tu carrito',
+          details: _invalidProductsSummary(),
+        );
+        return;
+      }
+
+      if (_isAvailabilityConflict(error)) {
+        await showGenericErrorDialog(
+          context,
+          title: 'Revisa tu carrito',
+          details: _unavailableProductsGuidance(error.unavailableProductIds),
+        );
+        return;
+      }
+
       await showGenericErrorDialog(
         context,
         title: _isUpdatingOrder
             ? 'Error al actualizar pedido'
             : 'Error en checkout',
-        details: errorMessage,
+        details: error.message,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      await showGenericErrorDialog(
+        context,
+        title: _isUpdatingOrder
+            ? 'Error al actualizar pedido'
+            : 'Error en checkout',
+        details: _isUpdatingOrder
+            ? 'No se pudo actualizar el pedido. Intenta nuevamente.'
+            : 'No se pudo enviar el pedido. Intenta nuevamente.',
       );
     } finally {
       if (mounted) {
@@ -408,9 +625,16 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final confirmLabel = _isUpdatingOrder
         ? 'Agregar al pedido'
         : 'Confirmar pedido';
-    final canConfirm = _isUpdatingOrder
-        ? _canUpdateOrderVersion()
-        : _hasCompatibleFulfillmentType;
+    final hasValidCart =
+        _lines.isNotEmpty &&
+        _hasVerifiedAvailability &&
+        !_isCheckingAvailability &&
+        _availabilityIssues.isEmpty;
+    final canConfirm =
+        hasValidCart &&
+        (_isUpdatingOrder
+            ? _canUpdateOrderVersion()
+            : _hasCompatibleFulfillmentType);
 
     return Scaffold(
       appBar: AppBar(
@@ -424,15 +648,27 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             children: [
               _CommerceCard(commerce: widget.commerce),
               const SizedBox(height: 12),
+              _CheckoutAvailabilityCard(
+                isChecking: _isCheckingAvailability,
+                hasVerifiedAvailability: _hasVerifiedAvailability,
+                errorMessage: _availabilityError,
+                unavailableCount: _availabilityIssues.length,
+                enabled: !_isSubmitting,
+                onRefresh: _revalidateAvailability,
+              ),
+              const SizedBox(height: 12),
               _CheckoutItemsCard(
-                lines: widget.lines,
+                lines: _lines,
                 showDeliveryFee: _shouldChargeDeliveryFee,
+                availabilityIssues: _availabilityIssues,
+                enabled: !_isSubmitting && !_isCheckingAvailability,
+                onRemoveUnavailable: _removeUnavailableProduct,
               ),
               if (!_isUpdatingOrder) ...[
                 const SizedBox(height: 12),
                 _FulfillmentTypeCard(
                   selectedType: _fulfillmentType,
-                  enabled: !_isSubmitting,
+                  enabled: !_isSubmitting && !_isCheckingAvailability,
                   itemProfile: _itemProfile,
                   allowsDelivery: _supportsDeliveryFulfillment,
                   allowsPickup: _supportsPickupFulfillment,
@@ -572,7 +808,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Theme.of(context).colorScheme.onPrimary,
           ),
-          child: _isSubmitting
+          child: _isSubmitting || _isCheckingAvailability
               ? SizedBox.square(
                   dimension: 16,
                   child: CircularProgressIndicator(
@@ -582,7 +818,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     ),
                   ),
                 )
-              : Text(confirmLabel),
+              : Text(
+                  _lines.isEmpty
+                      ? 'Carrito vacío'
+                      : _availabilityIssues.isNotEmpty
+                      ? 'Revisa el carrito'
+                      : confirmLabel,
+                ),
         ),
       ),
     );
@@ -972,24 +1214,134 @@ class _CommerceCard extends StatelessWidget {
   }
 }
 
+class _CheckoutAvailabilityCard extends StatelessWidget {
+  const _CheckoutAvailabilityCard({
+    required this.isChecking,
+    required this.hasVerifiedAvailability,
+    required this.errorMessage,
+    required this.unavailableCount,
+    required this.enabled,
+    required this.onRefresh,
+  });
+
+  final bool isChecking;
+  final bool hasVerifiedAvailability;
+  final String? errorMessage;
+  final int unavailableCount;
+  final bool enabled;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasError = errorMessage?.trim().isNotEmpty ?? false;
+    final hasUnavailable = unavailableCount > 0;
+    final color = hasError || hasUnavailable
+        ? theme.colorScheme.error
+        : theme.colorScheme.primary;
+    final title = isChecking
+        ? 'Comprobando disponibilidad'
+        : hasError
+        ? 'No pudimos verificar el carrito'
+        : hasUnavailable
+        ? 'Revisa tu carrito'
+        : hasVerifiedAvailability
+        ? 'Disponibilidad verificada'
+        : 'Verifica tu carrito';
+    final description = isChecking
+        ? 'Estamos consultando el estado y el precio actual de cada producto.'
+        : hasError
+        ? errorMessage!.trim()
+        : hasUnavailable
+        ? unavailableCount == 1
+              ? 'Un producto dejó de estar disponible. Elimínalo o vuelve a comprobarlo.'
+              : '$unavailableCount productos dejaron de estar disponibles. Elimínalos o vuelve a comprobarlos.'
+        : hasVerifiedAvailability
+        ? 'Los productos y precios están actualizados.'
+        : 'Comprueba nuevamente el catálogo antes de confirmar.';
+
+    return Card(
+      key: const ValueKey('checkout_availability_card'),
+      child: Padding(
+        padding: AppInsets.card,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox.square(
+              dimension: 32,
+              child: isChecking
+                  ? Padding(
+                      padding: const EdgeInsets.all(7),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: color,
+                      ),
+                    )
+                  : Icon(
+                      hasError || hasUnavailable
+                          ? Icons.error_outline_rounded
+                          : Icons.verified_outlined,
+                      color: color,
+                    ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(description, style: theme.textTheme.bodySmall),
+                  if (!isChecking) ...[
+                    const SizedBox(height: 6),
+                    TextButton.icon(
+                      key: const ValueKey('checkout_refresh_availability'),
+                      onPressed: enabled ? onRefresh : null,
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(44, 44),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Actualizar disponibilidad'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CheckoutItemsCard extends StatelessWidget {
   const _CheckoutItemsCard({
     required this.lines,
     required this.showDeliveryFee,
+    required this.availabilityIssues,
+    required this.enabled,
+    required this.onRemoveUnavailable,
   });
 
   static const double _deliveryFee = 7000;
 
   final List<CheckoutLine> lines;
   final bool showDeliveryFee;
+  final Map<String, String> availabilityIssues;
+  final bool enabled;
+  final ValueChanged<String> onRemoveUnavailable;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final subtotal = lines.fold<double>(
-      0,
-      (sum, line) => sum + (line.product.price * line.quantity),
-    );
+    final subtotal = lines
+        .where((line) => !availabilityIssues.containsKey(line.product.id))
+        .fold<double>(
+          0,
+          (sum, line) => sum + (line.product.price * line.quantity),
+        );
     final total = showDeliveryFee ? subtotal + _deliveryFee : subtotal;
 
     return Card(
@@ -1021,8 +1373,20 @@ class _CheckoutItemsCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             for (final line in lines)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+              Container(
+                key: ValueKey('checkout_line_${line.product.id}'),
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: availabilityIssues.containsKey(line.product.id)
+                    ? const EdgeInsets.all(10)
+                    : EdgeInsets.zero,
+                decoration: availabilityIssues.containsKey(line.product.id)
+                    ? BoxDecoration(
+                        color: theme.colorScheme.errorContainer.withValues(
+                          alpha: 0.42,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      )
+                    : null,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1033,7 +1397,9 @@ class _CheckoutItemsCard extends StatelessWidget {
                             ? Icons.calendar_month_rounded
                             : Icons.shopping_bag_outlined,
                         size: 16,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: availabilityIssues.containsKey(line.product.id)
+                            ? theme.colorScheme.error
+                            : theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1057,15 +1423,58 @@ class _CheckoutItemsCard extends StatelessWidget {
                               'Modalidad: ${line.product.serviceMode.label}',
                               style: theme.textTheme.bodySmall,
                             ),
+                          if (availabilityIssues[line.product.id]
+                              case final issue?) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              issue,
+                              key: ValueKey(
+                                'checkout_unavailable_${line.product.id}',
+                              ),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.error,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            TextButton.icon(
+                              key: ValueKey(
+                                'checkout_remove_unavailable_${line.product.id}',
+                              ),
+                              onPressed: enabled
+                                  ? () => onRemoveUnavailable(line.product.id)
+                                  : null,
+                              style: TextButton.styleFrom(
+                                foregroundColor: theme.colorScheme.error,
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(44, 44),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: const Icon(
+                                Icons.remove_shopping_cart_outlined,
+                                size: 17,
+                              ),
+                              label: const Text('Eliminar del carrito'),
+                            ),
+                          ],
                         ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      CurrencyFormatter.formatGuarani(line.lineTotal),
-                      style: theme.textTheme.titleSmall,
-                    ),
+                    if (!availabilityIssues.containsKey(line.product.id))
+                      Text(
+                        CurrencyFormatter.formatGuarani(line.lineTotal),
+                        style: theme.textTheme.titleSmall,
+                      ),
                   ],
+                ),
+              ),
+            if (lines.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Tu carrito quedó vacío. Regresa al catálogo para agregar productos.',
+                  key: const ValueKey('checkout_empty_cart'),
+                  style: theme.textTheme.bodyMedium,
                 ),
               ),
             const Divider(),

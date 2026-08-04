@@ -145,10 +145,10 @@ En esta API, los comercios viven en `auth-svc` como `merchants`.
 
 ## Productos (products-svc)
 Endpoints base (relativos a `PRODUCTS_BASE_URL`):
-- `POST /products` (**Idempotency-Key**) → `{ merchantId, sku, name, price, currency, available }`
+- `POST /products` (**Idempotency-Key**) → `{ merchantId, sku, name, price, currency, available?, availabilityStatus? }`
 - `GET /products?merchantId=&limit=...`
 - `GET /products/:productId`
-- `PATCH /products/:productId` → `{ name?, price?, available? }`
+- `PATCH /products/:productId` → `{ name?, price?, available?, availabilityStatus? }`
 - `DELETE /products/:productId`
 - `GET /health`
 
@@ -227,6 +227,7 @@ Mapeo mínimo recomendado:
 Hay gateways Socket.IO en:
 - `orders-svc` (eventos de órdenes)
 - `notify-svc` (eventos de notificación en-app)
+- `products-svc` (evento `catalog.updated` para invalidar catálogos)
 
 ### Config Socket.IO
 - URL: mismo host/puerto del servicio (sin `/api/v1`).

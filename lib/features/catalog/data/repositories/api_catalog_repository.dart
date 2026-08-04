@@ -54,6 +54,59 @@ class ApiCatalogRepository implements CatalogRepository {
     );
   }
 
+  @override
+  Future<List<ProductAvailabilityCheck>> checkProductAvailability({
+    required String commerceId,
+    required Iterable<String> productIds,
+  }) async {
+    final uniqueProductIds = <String>{
+      for (final productId in productIds)
+        if (productId.trim().isNotEmpty) productId.trim(),
+    };
+
+    return Future.wait<ProductAvailabilityCheck>([
+      for (final productId in uniqueProductIds)
+        _checkSingleProductAvailability(
+          commerceId: commerceId,
+          productId: productId,
+        ),
+    ]);
+  }
+
+  Future<ProductAvailabilityCheck> _checkSingleProductAvailability({
+    required String commerceId,
+    required String productId,
+  }) async {
+    try {
+      final response = await _dio.get<Object?>(
+        '$productsBaseUrl/products/${Uri.encodeComponent(productId)}',
+        options: Options(headers: const {'Accept': apiAcceptHeader}),
+      );
+      final responseMap = _asMap(response.data);
+      final productPayload = responseMap == null
+          ? response.data
+          : _asMap(responseMap['data']) ?? responseMap;
+      final product = _mapProduct(
+        productPayload,
+        fallbackCommerceId: commerceId,
+        fallbackType: CatalogItemType.product,
+      );
+
+      return ProductAvailabilityCheck(
+        productId: productId,
+        currentProduct: product,
+      );
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) {
+        return ProductAvailabilityCheck(
+          productId: productId,
+          currentProduct: null,
+        );
+      }
+      throw CatalogException(_resolveCatalogError(error));
+    }
+  }
+
   Future<List<Product>> _listItemsByType({
     required String commerceId,
     required CatalogItemType type,
@@ -64,6 +117,7 @@ class ApiCatalogRepository implements CatalogRepository {
         queryParameters: <String, Object?>{
           'merchantId': _intOrString(commerceId),
           'type': type.apiValue,
+          'available': true,
           'limit': 50,
         },
         options: Options(headers: const {'Accept': apiAcceptHeader}),
@@ -78,7 +132,7 @@ class ApiCatalogRepository implements CatalogRepository {
             ),
           )
           .whereType<Product>()
-          .where((item) => item.type == type)
+          .where((item) => item.type == type && item.isPurchasable)
           .toList(growable: false);
     } on DioException catch (error) {
       throw CatalogException(_resolveCatalogError(error));
@@ -172,6 +226,12 @@ class ApiCatalogRepository implements CatalogRepository {
     final name = _readString(json, const ['name', 'title']);
     if (id == null || name == null) return null;
     final metadata = _asJsonMap(json['metadata']);
+    final available = _readBool(json, const [
+      'available',
+      'isAvailable',
+      'is_available',
+    ]);
+    final resolvedAvailable = available ?? true;
 
     return Product(
       id: id,
@@ -183,6 +243,17 @@ class ApiCatalogRepository implements CatalogRepository {
           _readString(json, const ['description', 'details', 'summary']) ?? '',
       price: _readDouble(json, const ['price', 'unitPrice']) ?? 0,
       currency: _readString(json, const ['currency', 'orderCurrency']) ?? 'PYG',
+      available: resolvedAvailable,
+      availabilityStatus: productAvailabilityStatusFromRaw(
+        _readString(json, const [
+          'availabilityStatus',
+          'availability_status',
+          'status',
+        ]),
+        fallback: resolvedAvailable
+            ? ProductAvailabilityStatus.available
+            : ProductAvailabilityStatus.paused,
+      ),
       imageUrl:
           (metadata == null
               ? null

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/repositories/catalog_repository.dart';
+import 'catalog_revision_provider.dart';
 import 'catalog_viewmodel.dart';
 
 @immutable
@@ -19,6 +20,7 @@ class HomeProductSearchResult {
 
 final homeProductSearchIndexProvider =
     FutureProvider<List<HomeProductSearchResult>>((ref) async {
+      ref.watch(catalogRevisionProvider);
       final commerces = await ref.watch(catalogViewModelProvider.future);
       if (commerces.isEmpty) return const <HomeProductSearchResult>[];
 

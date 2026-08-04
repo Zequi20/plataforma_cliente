@@ -55,10 +55,18 @@ class OrderCreationResult {
 }
 
 class OrderCreationException implements Exception {
-  const OrderCreationException(this.message);
+  const OrderCreationException(
+    this.message, {
+    this.failure = OrderCreationFailure.unknown,
+    this.unavailableProductIds = const <String>[],
+  });
 
   final String message;
+  final OrderCreationFailure failure;
+  final List<String> unavailableProductIds;
 }
+
+enum OrderCreationFailure { unknown, unavailableProducts }
 
 class OrderHistoryException implements Exception {
   const OrderHistoryException(this.message);
