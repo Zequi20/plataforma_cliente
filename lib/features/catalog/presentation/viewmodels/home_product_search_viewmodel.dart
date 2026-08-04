@@ -106,6 +106,7 @@ Future<List<HomeProductSearchResult>> _loadCommerceProducts(
     };
 
     return mergedById.values
+        .where((product) => product.isVisibleInCustomerCatalog)
         .map(
           (product) =>
               HomeProductSearchResult(product: product, commerce: commerce),

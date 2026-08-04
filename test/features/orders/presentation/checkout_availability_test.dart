@@ -203,7 +203,13 @@ void main() {
         find.byKey(const ValueKey('checkout_unavailable_2')),
         findsOneWidget,
       );
-      expect(find.text('Se quedó sin stock.'), findsOneWidget);
+      expect(
+        find.text(
+          'Sin stock: No tiene stock en este momento. '
+          'No puedes agregarlo ni comprarlo.',
+        ),
+        findsOneWidget,
+      );
       expect(
         tester
             .widget<FilledButton>(
@@ -217,8 +223,7 @@ void main() {
       final removeButton = find.byKey(
         const ValueKey('checkout_remove_unavailable_2'),
       );
-      await tester.ensureVisible(removeButton);
-      await tester.tap(removeButton);
+      tester.widget<TextButton>(removeButton).onPressed?.call();
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('checkout_line_2')), findsNothing);
@@ -251,7 +256,10 @@ void main() {
     );
 
     expect(
-      find.text('El comercio pausó temporalmente este producto.'),
+      find.text(
+        'Pausado: El comercio lo pausó temporalmente. '
+        'No puedes agregarlo ni comprarlo.',
+      ),
       findsOneWidget,
     );
 

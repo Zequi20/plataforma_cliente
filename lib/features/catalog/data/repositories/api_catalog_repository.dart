@@ -117,7 +117,6 @@ class ApiCatalogRepository implements CatalogRepository {
         queryParameters: <String, Object?>{
           'merchantId': _intOrString(commerceId),
           'type': type.apiValue,
-          'available': true,
           'limit': 50,
         },
         options: Options(headers: const {'Accept': apiAcceptHeader}),
@@ -132,7 +131,7 @@ class ApiCatalogRepository implements CatalogRepository {
             ),
           )
           .whereType<Product>()
-          .where((item) => item.type == type && item.isPurchasable)
+          .where((item) => item.type == type && item.isVisibleInCustomerCatalog)
           .toList(growable: false);
     } on DioException catch (error) {
       throw CatalogException(_resolveCatalogError(error));

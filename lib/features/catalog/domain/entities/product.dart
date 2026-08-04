@@ -30,6 +30,34 @@ CatalogItemType catalogItemTypeFromRaw(
 
 enum ProductAvailabilityStatus { available, paused, outOfStock, inactive }
 
+extension ProductAvailabilityStatusPresentation on ProductAvailabilityStatus {
+  String get label {
+    return switch (this) {
+      ProductAvailabilityStatus.available => 'Activo',
+      ProductAvailabilityStatus.paused => 'Pausado',
+      ProductAvailabilityStatus.outOfStock => 'Sin stock',
+      ProductAvailabilityStatus.inactive => 'Inactivo',
+    };
+  }
+
+  String get customerDescription {
+    return switch (this) {
+      ProductAvailabilityStatus.available =>
+        'Disponible para agregar al carrito y comprar.',
+      ProductAvailabilityStatus.paused =>
+        'El comercio lo pausó temporalmente. No puedes agregarlo ni comprarlo.',
+      ProductAvailabilityStatus.outOfStock =>
+        'No tiene stock en este momento. No puedes agregarlo ni comprarlo.',
+      ProductAvailabilityStatus.inactive =>
+        'El comercio lo desactivó. Ya no está disponible para comprar.',
+    };
+  }
+
+  bool get isVisibleInCustomerCatalog {
+    return this != ProductAvailabilityStatus.inactive;
+  }
+}
+
 ProductAvailabilityStatus productAvailabilityStatusFromRaw(
   String? raw, {
   ProductAvailabilityStatus fallback = ProductAvailabilityStatus.available,
@@ -113,5 +141,9 @@ class Product {
   bool get isPurchasable {
     return available &&
         availabilityStatus == ProductAvailabilityStatus.available;
+  }
+
+  bool get isVisibleInCustomerCatalog {
+    return availabilityStatus.isVisibleInCustomerCatalog;
   }
 }

@@ -401,16 +401,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   String _availabilityIssueMessage(ProductAvailabilityCheck? check) {
     final product = check?.currentProduct;
     if (product == null || product.commerceId != widget.commerce.id) {
-      return 'Ya no está disponible en este comercio.';
+      return 'No disponible: ya no aparece en el catálogo de este comercio.';
     }
-    return switch (product.availabilityStatus) {
-      ProductAvailabilityStatus.paused =>
-        'El comercio pausó temporalmente este producto.',
-      ProductAvailabilityStatus.outOfStock => 'Se quedó sin stock.',
-      ProductAvailabilityStatus.inactive => 'Fue desactivado por el comercio.',
-      ProductAvailabilityStatus.available =>
-        'No está disponible para comprar en este momento.',
-    };
+    if (product.availabilityStatus == ProductAvailabilityStatus.available) {
+      return 'No está disponible para comprar en este momento.';
+    }
+    return '${product.availabilityStatus.label}: '
+        '${product.availabilityStatus.customerDescription}';
   }
 
   void _removeUnavailableProduct(String productId) {

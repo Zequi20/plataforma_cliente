@@ -8,67 +8,84 @@ import 'package:y4pido_app/features/catalog/data/repositories/api_catalog_reposi
 import 'package:y4pido_app/features/catalog/domain/entities/product.dart';
 
 void main() {
-  test('requests and returns only purchasable products', () async {
-    final dio = Dio();
-    dio.httpClientAdapter = _CallbackAdapter((request) {
-      expect(request.path, 'https://products.test/api/v1/products');
-      expect(request.queryParameters['merchantId'], 10);
-      expect(request.queryParameters['type'], 'PRODUCT');
-      expect(request.queryParameters['available'], isTrue);
+  test(
+    'returns visible states and defensively hides inactive products',
+    () async {
+      final dio = Dio();
+      dio.httpClientAdapter = _CallbackAdapter((request) {
+        expect(request.path, 'https://products.test/api/v1/products');
+        expect(request.queryParameters['merchantId'], 10);
+        expect(request.queryParameters['type'], 'PRODUCT');
+        expect(request.queryParameters.containsKey('available'), isFalse);
 
-      return _jsonResponse(
-        statusCode: 200,
-        data: <String, Object?>{
-          'data': <Object?>[
-            <String, Object?>{
-              'id': 1,
-              'merchantId': 10,
-              'type': 'PRODUCT',
-              'name': 'Disponible',
-              'price': 1000,
-              'currency': 'PYG',
-              'available': true,
-              'availabilityStatus': 'AVAILABLE',
-            },
-            <String, Object?>{
-              'id': 2,
-              'merchantId': 10,
-              'type': 'PRODUCT',
-              'name': 'Pausado',
-              'price': 1000,
-              'currency': 'PYG',
-              'available': false,
-              'availabilityStatus': 'PAUSED',
-            },
-            <String, Object?>{
-              'id': 3,
-              'merchantId': 10,
-              'type': 'PRODUCT',
-              'name': 'Sin stock inconsistente',
-              'price': 1000,
-              'currency': 'PYG',
-              'available': true,
-              'availabilityStatus': 'OUT_OF_STOCK',
-            },
-          ],
-        },
+        return _jsonResponse(
+          statusCode: 200,
+          data: <String, Object?>{
+            'data': <Object?>[
+              <String, Object?>{
+                'id': 1,
+                'merchantId': 10,
+                'type': 'PRODUCT',
+                'name': 'Disponible',
+                'price': 1000,
+                'currency': 'PYG',
+                'available': true,
+                'availabilityStatus': 'AVAILABLE',
+              },
+              <String, Object?>{
+                'id': 2,
+                'merchantId': 10,
+                'type': 'PRODUCT',
+                'name': 'Pausado',
+                'price': 1000,
+                'currency': 'PYG',
+                'available': false,
+                'availabilityStatus': 'PAUSED',
+              },
+              <String, Object?>{
+                'id': 3,
+                'merchantId': 10,
+                'type': 'PRODUCT',
+                'name': 'Sin stock inconsistente',
+                'price': 1000,
+                'currency': 'PYG',
+                'available': true,
+                'availabilityStatus': 'OUT_OF_STOCK',
+              },
+              <String, Object?>{
+                'id': 4,
+                'merchantId': 10,
+                'type': 'PRODUCT',
+                'name': 'Inactivo',
+                'price': 1000,
+                'currency': 'PYG',
+                'available': false,
+                'availabilityStatus': 'INACTIVE',
+              },
+            ],
+          },
+        );
+      });
+      final repository = ApiCatalogRepository(
+        dio: dio,
+        productsBaseUrl: 'https://products.test/api/v1',
       );
-    });
-    final repository = ApiCatalogRepository(
-      dio: dio,
-      productsBaseUrl: 'https://products.test/api/v1',
-    );
 
-    final products = await repository.listProducts(commerceId: '10');
+      final products = await repository.listProducts(commerceId: '10');
 
-    expect(products, hasLength(1));
-    expect(products.single.name, 'Disponible');
-    expect(products.single.isPurchasable, isTrue);
-    expect(
-      products.single.availabilityStatus,
-      ProductAvailabilityStatus.available,
-    );
-  });
+      expect(products, hasLength(3));
+      expect(
+        products.map((product) => product.availabilityStatus),
+        <ProductAvailabilityStatus>[
+          ProductAvailabilityStatus.available,
+          ProductAvailabilityStatus.paused,
+          ProductAvailabilityStatus.outOfStock,
+        ],
+      );
+      expect(products.where((product) => product.isPurchasable), hasLength(1));
+      expect(products.any((product) => product.name == 'Inactivo'), isFalse);
+    },
+  );
 
   test('checks current availability and preserves missing products', () async {
     final dio = Dio();

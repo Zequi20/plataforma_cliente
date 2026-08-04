@@ -593,15 +593,42 @@ class _SearchResultItem extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        AppPill(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                            vertical: 2,
-                          ),
-                          child: Text(
-                            product.type.label,
-                            style: theme.textTheme.bodySmall,
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            AppPill(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xs,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                product.type.label,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            AppPill(
+                              key: ValueKey(
+                                'search_availability_${product.id}',
+                              ),
+                              color: product.isPurchasable
+                                  ? scheme.primaryContainer
+                                  : scheme.secondaryContainer,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xs,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                product.availabilityStatus.label,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: product.isPurchasable
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.onSecondaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

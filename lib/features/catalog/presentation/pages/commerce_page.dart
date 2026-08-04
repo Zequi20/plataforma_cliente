@@ -62,6 +62,7 @@ enum _CatalogTypeFilter {
 
 class _CommercePageState extends ConsumerState<CommercePage> {
   final Map<String, int> _selectedQuantities = <String, int>{};
+  final Map<String, Product> _selectedProductSnapshots = <String, Product>{};
   late final TextEditingController _searchController;
   String _searchQuery = '';
   _CatalogTypeFilter _selectedTypeFilter = _CatalogTypeFilter.all;
@@ -93,22 +94,34 @@ class _CommercePageState extends ConsumerState<CommercePage> {
 
   int _quantityFor(Product product) => _selectedQuantities[product.id] ?? 0;
 
-  int _selectedUnitsCountFor(List<Product> products) {
-    final availableIds = <String>{for (final product in products) product.id};
+  int get _selectedUnitsCount {
     return _selectedQuantities.entries
-        .where((entry) => availableIds.contains(entry.key))
+        .where((entry) => entry.value > 0)
         .fold(0, (sum, entry) => sum + entry.value);
   }
 
   double _selectedTotal(List<Product> products) {
-    final priceByProduct = <String, double>{
-      for (final product in products) product.id: product.price,
+    final productById = <String, Product>{
+      for (final product in products) product.id: product,
     };
     var total = 0.0;
     for (final entry in _selectedQuantities.entries) {
-      total += (priceByProduct[entry.key] ?? 0) * entry.value;
+      final product = productById[entry.key];
+      if (product == null || !product.isPurchasable) continue;
+      total += product.price * entry.value;
     }
     return total;
+  }
+
+  int _unavailableSelectionCount(List<Product> products) {
+    final productById = <String, Product>{
+      for (final product in products) product.id: product,
+    };
+    return _selectedQuantities.entries.where((entry) {
+      if (entry.value <= 0) return false;
+      final currentProduct = productById[entry.key];
+      return currentProduct == null || !currentProduct.isPurchasable;
+    }).length;
   }
 
   List<CheckoutLine> _checkoutLines(List<Product> products) {
@@ -117,7 +130,8 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     };
     final lines = <CheckoutLine>[];
     for (final entry in _selectedQuantities.entries) {
-      final product = productById[entry.key];
+      final product =
+          productById[entry.key] ?? _selectedProductSnapshots[entry.key];
       if (product == null || entry.value <= 0) continue;
       lines.add(CheckoutLine(product: product, quantity: entry.value));
     }
@@ -136,11 +150,20 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                 (line) => MapEntry<String, int>(line.product.id, line.quantity),
               ),
         );
+      _selectedProductSnapshots
+        ..clear()
+        ..addEntries(
+          lines.map(
+            (line) => MapEntry<String, Product>(line.product.id, line.product),
+          ),
+        );
     });
   }
 
   void _addProduct(Product product) {
+    if (!product.isPurchasable) return;
     setState(() {
+      _selectedProductSnapshots[product.id] = product;
       final currentQuantity = _selectedQuantities[product.id] ?? 0;
       if (product.type.isService) {
         _selectedQuantities[product.id] = 1;
@@ -155,6 +178,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
       final currentQuantity = _selectedQuantities[product.id] ?? 0;
       if (currentQuantity <= 1) {
         _selectedQuantities.remove(product.id);
+        _selectedProductSnapshots.remove(product.id);
         return;
       }
       _selectedQuantities[product.id] = currentQuantity - 1;
@@ -186,6 +210,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
 
       setState(() {
         _selectedQuantities.clear();
+        _selectedProductSnapshots.clear();
       });
 
       ref.invalidate(ordersHistoryViewModelProvider);
@@ -232,6 +257,8 @@ class _CommercePageState extends ConsumerState<CommercePage> {
 
   String _selectedItemsSummaryLabel(List<Product> products) {
     final typeById = <String, CatalogItemType>{
+      for (final product in _selectedProductSnapshots.values)
+        product.id: product.type,
       for (final product in products) product.id: product.type,
     };
     var selectedProducts = 0;
@@ -286,7 +313,9 @@ class _CommercePageState extends ConsumerState<CommercePage> {
   List<Product> _filteredProducts(List<Product> products) {
     final productsByType = <Product>[
       for (final product in products)
-        if (_selectedTypeFilter.matches(product)) product,
+        if (product.isVisibleInCustomerCatalog &&
+            _selectedTypeFilter.matches(product))
+          product,
     ];
 
     final query = _normalizeSearchText(_searchQuery);
@@ -414,13 +443,17 @@ class _CommercePageState extends ConsumerState<CommercePage> {
   }) {
     final theme = Theme.of(context);
     final products = productsState.valueOrNull;
-    final selectedUnits = products == null
-        ? 0
-        : _selectedUnitsCountFor(products);
+    final selectedUnits = _selectedUnitsCount;
     final selectedTotal = products == null ? 0.0 : _selectedTotal(products);
-    final selectedLabel = products == null
+    final unavailableSelectionCount = products == null
+        ? 0
+        : _unavailableSelectionCount(products);
+    final baseSelectedLabel = products == null
         ? _selectedItemsLabel(selectedUnits)
         : _selectedItemsSummaryLabel(products);
+    final selectedLabel = unavailableSelectionCount == 0
+        ? baseSelectedLabel
+        : '$baseSelectedLabel · $unavailableSelectionCount no disponible${unavailableSelectionCount == 1 ? '' : 's'}';
 
     return Scaffold(
       appBar: AppBar(title: Text(commerce.name)),
@@ -469,7 +502,9 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                         ),
                       )
                     : Text(
-                        _isUpdatingOrder
+                        unavailableSelectionCount > 0
+                            ? 'Revisar carrito'
+                            : _isUpdatingOrder
                             ? 'Agregar al pedido'
                             : 'Ir al checkout',
                       ),
@@ -714,10 +749,14 @@ class _CommercePageState extends ConsumerState<CommercePage> {
             metadataDescription != null && metadataDescription.isNotEmpty
             ? metadataDescription
             : productDescription;
-        final itemColor = quantity > 0
+        final itemColor = !product.isPurchasable
+            ? scheme.surfaceContainerHighest.withValues(alpha: 0.72)
+            : quantity > 0
             ? scheme.primaryContainer.withValues(alpha: 0.45)
             : scheme.surface;
-        final itemBorderColor = quantity > 0
+        final itemBorderColor = !product.isPurchasable
+            ? scheme.outline
+            : quantity > 0
             ? scheme.primary.withValues(alpha: 0.32)
             : scheme.outlineVariant;
 
@@ -766,14 +805,21 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                             ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
-                          AppPill(
-                            borderColor: scheme.outlineVariant,
-                            child: Text(
-                              product.type.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium,
-                            ),
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.xs,
+                            children: [
+                              AppPill(
+                                borderColor: scheme.outlineVariant,
+                                child: Text(
+                                  product.type.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelMedium,
+                                ),
+                              ),
+                              _ProductAvailabilityPill(product: product),
+                            ],
                           ),
                           if (previewDescription.isNotEmpty) ...[
                             const SizedBox(height: AppSpacing.sm),
@@ -868,6 +914,51 @@ class _CatalogItemFooter extends StatelessWidget {
   }
 }
 
+class _ProductAvailabilityPill extends StatelessWidget {
+  const _ProductAvailabilityPill({required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final (
+      backgroundColor,
+      foregroundColor,
+    ) = switch (product.availabilityStatus) {
+      ProductAvailabilityStatus.available => (
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
+      ),
+      ProductAvailabilityStatus.paused => (
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+      ),
+      ProductAvailabilityStatus.outOfStock => (
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
+      ),
+      ProductAvailabilityStatus.inactive => (
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+      ),
+    };
+
+    return AppPill(
+      key: ValueKey('availability_${product.id}'),
+      color: backgroundColor,
+      child: Text(
+        product.availabilityStatus.label,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: foregroundColor,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
 class _DescriptionPreviewText extends StatelessWidget {
   const _DescriptionPreviewText({
     required this.text,
@@ -922,6 +1013,8 @@ class _ProductDetailsDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
+              _ProductAvailabilityNotice(product: product),
+              const SizedBox(height: AppSpacing.lg),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -938,6 +1031,10 @@ class _ProductDetailsDialog extends StatelessWidget {
                 ],
               ),
               _ProductDetailField(label: 'Tipo', value: product.type.label),
+              _ProductDetailField(
+                label: 'Estado',
+                value: product.availabilityStatus.label,
+              ),
               if (product.type.isService)
                 _ProductDetailField(
                   label: 'Modalidad',
@@ -978,6 +1075,48 @@ class _ProductDetailsDialog extends StatelessWidget {
           child: const Text('Cerrar'),
         ),
       ],
+    );
+  }
+}
+
+class _ProductAvailabilityNotice extends StatelessWidget {
+  const _ProductAvailabilityNotice({required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final backgroundColor = product.isPurchasable
+        ? scheme.primaryContainer
+        : scheme.surfaceContainerHighest;
+    final foregroundColor = product.isPurchasable
+        ? scheme.onPrimaryContainer
+        : scheme.onSurfaceVariant;
+
+    return Container(
+      key: ValueKey('product_details_availability_${product.id}'),
+      width: double.infinity,
+      padding: AppInsets.cardCompact,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(AppRadii.small),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            product.availabilityStatus.label,
+            style: theme.textTheme.titleSmall?.copyWith(color: foregroundColor),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            product.availabilityStatus.customerDescription,
+            style: theme.textTheme.bodySmall?.copyWith(color: foregroundColor),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1124,6 +1263,24 @@ class _ItemSelector extends StatelessWidget {
         fontWeight: FontWeight.w600,
       ),
     );
+
+    if (!product.isPurchasable) {
+      if (quantity > 0) {
+        return OutlinedButton.icon(
+          key: ValueKey('remove_unavailable_product_${product.id}'),
+          onPressed: onRemove,
+          icon: const Icon(Icons.remove_shopping_cart_outlined, size: 16),
+          label: const Text('Quitar del carrito'),
+        );
+      }
+
+      return OutlinedButton.icon(
+        key: ValueKey('unavailable_product_${product.id}'),
+        onPressed: null,
+        icon: const Icon(Icons.block_rounded, size: 16),
+        label: Text(product.availabilityStatus.label),
+      );
+    }
 
     if (product.type.isService) {
       if (quantity == 0) {
