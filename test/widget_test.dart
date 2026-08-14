@@ -6,6 +6,8 @@ import 'package:y4pido_app/app/y4pido_app.dart';
 import 'package:y4pido_app/core/location/device_location_service.dart';
 import 'package:y4pido_app/core/utils/currency_formatter.dart';
 import 'package:y4pido_app/features/auth/data/repositories/fake_auth_repository.dart';
+import 'package:y4pido_app/features/auth/domain/entities/auth_session.dart';
+import 'package:y4pido_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:y4pido_app/features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:y4pido_app/features/catalog/data/repositories/fake_catalog_repository.dart';
 import 'package:y4pido_app/features/catalog/domain/entities/commerce.dart';
@@ -29,6 +31,36 @@ class _FakeDeviceLocationService implements DeviceLocationService {
       capturedAt: DateTime(2026, 1, 1, 10),
     );
   }
+}
+
+class _CourierOnlyAuthRepository implements AuthRepository {
+  const _CourierOnlyAuthRepository();
+
+  @override
+  String? get accessToken => null;
+
+  @override
+  Stream<AuthSession?> get sessionChanges => const Stream<AuthSession?>.empty();
+
+  @override
+  Future<AuthSession?> login({
+    required String email,
+    required String password,
+  }) {
+    throw const AuthRoleMismatchException(
+      'Esta es la app para clientes. Tu cuenta es de repartidor; '
+      'usa la app de repartidores para iniciar sesión.',
+    );
+  }
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<AuthSession?> refreshSession() async => null;
+
+  @override
+  Future<AuthSession?> restoreSession() async => null;
 }
 
 class _CatalogRepositoryWithClosedCommerce implements CatalogRepository {
@@ -194,7 +226,7 @@ void main() {
     );
   });
 
-  testWidgets('Login routes merchant users to merchant portal', (
+  testWidgets('Login does not allow choosing a role', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -214,31 +246,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('login_role_merchant')));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(
-      find.byKey(const ValueKey('login_email')),
-      'merchant@example.com',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('login_password')),
-      '12345678',
-    );
-    await tester.tap(find.byKey(const ValueKey('login_button')));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('merchant_home_title')), findsOneWidget);
-    expect(find.text('Portal comercio'), findsOneWidget);
+    expect(find.text('Ingresar como'), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byKey(const ValueKey('login_email')), findsOneWidget);
+    expect(find.byKey(const ValueKey('login_password')), findsOneWidget);
   });
 
-  testWidgets('Login routes courier users to courier portal', (
+  testWidgets('Login explains that courier accounts need the courier app', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          authRepositoryProvider.overrideWithValue(const FakeAuthRepository()),
+          authRepositoryProvider.overrideWithValue(
+            const _CourierOnlyAuthRepository(),
+          ),
           catalogRepositoryProvider.overrideWithValue(
             const FakeCatalogRepository(),
           ),
@@ -252,7 +274,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('login_role_courier')));
     await tester.enterText(
       find.byKey(const ValueKey('login_email')),
       'courier@example.com',
@@ -264,8 +285,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('login_button')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('courier_home_title')), findsOneWidget);
-    expect(find.text('Portal repartidor'), findsOneWidget);
+    expect(find.text('Error'), findsOneWidget);
+    expect(
+      find.text(
+        'Esta es la app para clientes. Tu cuenta es de repartidor; '
+        'usa la app de repartidores para iniciar sesión.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('courier_home_title')), findsNothing);
   });
 
   testWidgets('Checkout supports pickup flow without address', (

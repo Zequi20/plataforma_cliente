@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/generic_error_dialog.dart';
-import '../../domain/entities/app_role.dart';
 import '../viewmodels/auth_viewmodel.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -16,7 +15,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  AppRole _selectedRole = AppRole.customer;
   bool _isShowingErrorDialog = false;
 
   @override
@@ -60,7 +58,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         .login(
           email: _emailController.text,
           password: _passwordController.text,
-          role: _selectedRole,
         );
   }
 
@@ -135,34 +132,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                           context,
                                         ).colorScheme.onSurfaceVariant,
                                       ),
-                                ),
-                                const SizedBox(height: 20),
-                                Text(
-                                  'Ingresar como',
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    for (final role in AppRole.values)
-                                      ChoiceChip(
-                                        key: ValueKey(
-                                          'login_role_${role.apiValue}',
-                                        ),
-                                        label: Text(role.label),
-                                        selected: _selectedRole == role,
-                                        onSelected: isSubmitting
-                                            ? null
-                                            : (selected) {
-                                                if (!selected) return;
-                                                setState(() {
-                                                  _selectedRole = role;
-                                                });
-                                              },
-                                      ),
-                                  ],
                                 ),
                                 const SizedBox(height: 20),
                                 TextFormField(

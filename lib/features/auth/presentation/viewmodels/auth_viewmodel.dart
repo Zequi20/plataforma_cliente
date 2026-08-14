@@ -7,7 +7,6 @@ import 'package:dio/dio.dart';
 import '../../../../core/network/dio_provider.dart';
 import '../../../../core/network/problem_details.dart';
 import '../../data/repositories/api_auth_repository.dart';
-import '../../domain/entities/app_role.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/auth_session.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -83,6 +82,8 @@ class AuthViewModel extends Notifier<AuthState> {
         return;
       }
       _applySession(session);
+    } on AuthRoleMismatchException catch (error) {
+      state = AuthState(errorMessage: error.message);
     } on AuthSessionExpiredException {
       state = const AuthState(
         errorMessage: 'Tu sesión venció. Inicia sesión nuevamente.',
@@ -121,22 +122,14 @@ class AuthViewModel extends Notifier<AuthState> {
     }
   }
 
-  Future<void> login({
-    required String email,
-    required String password,
-    required AppRole role,
-  }) async {
+  Future<void> login({required String email, required String password}) async {
     if (state.isSubmitting) return;
 
     state = state.copyWith(isSubmitting: true, clearError: true);
 
     final repo = ref.read(authRepositoryProvider);
     try {
-      final session = await repo.login(
-        email: email,
-        password: password,
-        requestedRole: role,
-      );
+      final session = await repo.login(email: email, password: password);
       if (session == null) {
         state = state.copyWith(
           isSubmitting: false,

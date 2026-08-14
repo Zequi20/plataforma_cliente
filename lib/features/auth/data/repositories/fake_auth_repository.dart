@@ -20,7 +20,6 @@ class FakeAuthRepository implements AuthRepository {
   Future<AuthSession?> login({
     required String email,
     required String password,
-    required AppRole requestedRole,
   }) async {
     await Future<void>.delayed(artificialDelay);
 
@@ -32,8 +31,8 @@ class FakeAuthRepository implements AuthRepository {
     return AuthSession(
       user: AppUser(
         email: normalizedEmail,
-        role: requestedRole,
-        availableRoles: <AppRole>[requestedRole],
+        role: AppRole.customer,
+        availableRoles: const <AppRole>[AppRole.customer],
       ),
       accessToken: 'fake-access-token',
     );

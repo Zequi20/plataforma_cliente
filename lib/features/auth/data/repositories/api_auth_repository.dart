@@ -24,6 +24,7 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   static const String _retriedAfterRefreshKey = 'auth_retried_after_refresh';
+  static const AppRole _appRole = AppRole.customer;
 
   final Dio _dio;
   final AuthSessionStorage _storage;
@@ -38,7 +39,6 @@ class ApiAuthRepository implements AuthRepository {
   AuthSession? _currentSession;
   String? _accessToken;
   String? _refreshToken;
-  AppRole? _selectedRole;
 
   @override
   String? get accessToken => _accessToken;
@@ -50,7 +50,6 @@ class ApiAuthRepository implements AuthRepository {
   Future<AuthSession?> login({
     required String email,
     required String password,
-    required AppRole requestedRole,
   }) async {
     if (_accessToken != null || _refreshToken != null) {
       await _invalidateSession(notify: false);
@@ -84,9 +83,7 @@ class ApiAuthRepository implements AuthRepository {
         data: data,
         accessToken: accessToken,
         refreshToken: refreshToken,
-        requestedRole: requestedRole,
         fallbackEmail: email.trim(),
-        enforceRequestedRole: true,
       );
       final committed = await _commitSession(
         session,
@@ -115,7 +112,6 @@ class ApiAuthRepository implements AuthRepository {
 
     _accessToken = stored.accessToken;
     _refreshToken = stored.refreshToken;
-    _selectedRole = stored.role;
     _applyAuthorizationHeader(_accessToken);
     final sessionVersion = _sessionVersion;
 
@@ -145,8 +141,6 @@ class ApiAuthRepository implements AuthRepository {
         data: data,
         accessToken: accessToken,
         refreshToken: _refreshToken,
-        requestedRole: _selectedRole,
-        enforceRequestedRole: false,
       );
       final committed = await _commitSession(
         session,
@@ -163,8 +157,10 @@ class ApiAuthRepository implements AuthRepository {
       }
       rethrow;
     } on AuthRoleMismatchException {
+      final refreshToken = _refreshToken;
       await _invalidateSession(notify: false);
-      throw const AuthSessionExpiredException();
+      await _revokeRefreshTokenBestEffort(refreshToken);
+      rethrow;
     }
   }
 
@@ -188,6 +184,7 @@ class ApiAuthRepository implements AuthRepository {
     final refreshToken = _refreshToken;
     if (refreshToken == null || refreshToken.isEmpty) return null;
     final sessionVersion = _sessionVersion;
+    String? issuedRefreshToken;
 
     try {
       final response = await _dio.post<Object?>(
@@ -203,6 +200,7 @@ class ApiAuthRepository implements AuthRepository {
       final data = _asMap(response.data);
       final accessToken = _readAccessToken(data);
       final nextRefreshToken = _readRefreshToken(data);
+      issuedRefreshToken = nextRefreshToken;
       if (data == null || accessToken == null || nextRefreshToken == null) {
         if (_isCurrentRefresh(sessionVersion, refreshToken)) {
           await _invalidateSession();
@@ -218,9 +216,7 @@ class ApiAuthRepository implements AuthRepository {
         data: data,
         accessToken: accessToken,
         refreshToken: nextRefreshToken,
-        requestedRole: _selectedRole ?? _currentSession?.user.role,
         fallbackEmail: _currentSession?.user.email,
-        enforceRequestedRole: false,
       );
       final committed = await _commitSession(
         session,
@@ -245,7 +241,8 @@ class ApiAuthRepository implements AuthRepository {
       if (_isCurrentRefresh(sessionVersion, refreshToken)) {
         await _invalidateSession();
       }
-      return null;
+      await _revokeRefreshTokenBestEffort(issuedRefreshToken);
+      rethrow;
     } on AuthInvalidResponseException {
       if (_isCurrentRefresh(sessionVersion, refreshToken)) {
         await _invalidateSession();
@@ -381,7 +378,6 @@ class ApiAuthRepository implements AuthRepository {
       _currentSession = session;
       _accessToken = session.accessToken;
       _refreshToken = session.refreshToken;
-      _selectedRole = session.user.role;
       _applyAuthorizationHeader(session.accessToken);
       _emitSession(session);
       return true;
@@ -406,7 +402,6 @@ class ApiAuthRepository implements AuthRepository {
     _currentSession = null;
     _accessToken = null;
     _refreshToken = null;
-    _selectedRole = null;
     _applyAuthorizationHeader(null);
 
     return _runSessionMutation<void>(() async {
@@ -449,9 +444,7 @@ class ApiAuthRepository implements AuthRepository {
     required Map<String, dynamic> data,
     required String accessToken,
     required String? refreshToken,
-    AppRole? requestedRole,
     String? fallbackEmail,
-    required bool enforceRequestedRole,
   }) {
     final nestedUser = _asMap(data['user']);
     final userData = nestedUser ?? data;
@@ -466,23 +459,10 @@ class ApiAuthRepository implements AuthRepository {
         'Tu cuenta no tiene un rol habilitado para esta aplicación.',
       );
     }
-    if (enforceRequestedRole &&
-        requestedRole != null &&
-        !availableRoles.contains(requestedRole)) {
-      throw AuthRoleMismatchException(
-        'Tu cuenta no tiene acceso al portal de ${requestedRole.label.toLowerCase()}.',
-      );
+    if (!availableRoles.contains(_appRole)) {
+      throw AuthRoleMismatchException(_unsupportedRoleMessage(availableRoles));
     }
 
-    final primaryRole = _resolvePrimaryRole(
-      data: data,
-      userData: userData,
-      jwtClaims: jwtClaims,
-    );
-    final activeRole =
-        requestedRole != null && availableRoles.contains(requestedRole)
-        ? requestedRole
-        : primaryRole ?? availableRoles.first;
     final email =
         _readString(userData, const <String>['email']) ??
         _readString(data, const <String>['email']) ??
@@ -495,7 +475,7 @@ class ApiAuthRepository implements AuthRepository {
     return AuthSession(
       user: AppUser(
         email: email.trim(),
-        role: activeRole,
+        role: _appRole,
         availableRoles: availableRoles,
         permissions: _resolvePermissions(
           data: data,
@@ -543,6 +523,23 @@ class ApiAuthRepository implements AuthRepository {
     );
   }
 
+  String _unsupportedRoleMessage(List<AppRole> availableRoles) {
+    if (availableRoles.length == 1) {
+      switch (availableRoles.single) {
+        case AppRole.courier:
+          return 'Esta es la app para clientes. Tu cuenta es de repartidor; '
+              'usa la app de repartidores para iniciar sesión.';
+        case AppRole.merchant:
+          return 'Esta es la app para clientes. Tu cuenta es de comercio; '
+              'usa la app de comercios para iniciar sesión.';
+        case AppRole.customer:
+          break;
+      }
+    }
+
+    return 'Esta es la app para clientes. Tu cuenta no tiene habilitado el rol de cliente.';
+  }
+
   String? _readAccessToken(Map<String, dynamic>? data) {
     final tokens = _asMap(data?['tokens']);
     return _readString(tokens, const <String>[
@@ -583,38 +580,6 @@ class ApiAuthRepository implements AuthRepository {
       if (value.isNotEmpty) return value;
     }
     return null;
-  }
-
-  AppRole? _resolvePrimaryRole({
-    required Map<String, dynamic> data,
-    required Map<String, dynamic>? userData,
-    required Map<String, dynamic>? jwtClaims,
-  }) {
-    return _readRole(userData, const <String>[
-          'activeRole',
-          'role',
-          'userRole',
-          'userType',
-        ]) ??
-        _readRole(data, const <String>[
-          'activeRole',
-          'role',
-          'userRole',
-          'userType',
-        ]) ??
-        _readRole(jwtClaims, const <String>[
-          'activeRole',
-          'role',
-          'userRole',
-          'userType',
-        ]) ??
-        _firstOrNull(
-          _resolveAvailableRoles(
-            data: data,
-            userData: userData,
-            jwtClaims: jwtClaims,
-          ),
-        );
   }
 
   List<AppRole> _resolveAvailableRoles({
@@ -784,11 +749,6 @@ class ApiAuthRepository implements AuthRepository {
     } catch (_) {
       return null;
     }
-  }
-
-  T? _firstOrNull<T>(List<T> values) {
-    if (values.isEmpty) return null;
-    return values.first;
   }
 
   void dispose() {

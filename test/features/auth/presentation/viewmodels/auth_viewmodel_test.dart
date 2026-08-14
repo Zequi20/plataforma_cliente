@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:y4pido_app/features/auth/domain/entities/app_role.dart';
 import 'package:y4pido_app/features/auth/domain/entities/auth_session.dart';
 import 'package:y4pido_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:y4pido_app/features/auth/presentation/viewmodels/auth_viewmodel.dart';
@@ -21,16 +20,37 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     await container
         .read(authViewModelProvider.notifier)
-        .login(
-          email: 'user@example.com',
-          password: 'WrongPassword!',
-          role: AppRole.customer,
-        );
+        .login(email: 'user@example.com', password: 'WrongPassword!');
 
     final state = container.read(authViewModelProvider);
     expect(state.isAuthenticated, isFalse);
     expect(state.isSubmitting, isFalse);
     expect(state.errorMessage, 'Usuario o contraseña incorrectos.');
+  });
+
+  test('courier accounts receive the customer app explanation', () async {
+    final container = ProviderContainer(
+      overrides: <Override>[
+        authRepositoryProvider.overrideWithValue(
+          const _CourierAuthRepository(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    container.read(authViewModelProvider);
+    await Future<void>.delayed(Duration.zero);
+    await container
+        .read(authViewModelProvider.notifier)
+        .login(email: 'courier@example.com', password: 'Password123!');
+
+    final state = container.read(authViewModelProvider);
+    expect(state.isAuthenticated, isFalse);
+    expect(
+      state.errorMessage,
+      'Esta es la app para clientes. Tu cuenta es de repartidor; '
+      'usa la app de repartidores para iniciar sesión.',
+    );
   });
 }
 
@@ -47,7 +67,6 @@ class _UnauthorizedAuthRepository implements AuthRepository {
   Future<AuthSession?> login({
     required String email,
     required String password,
-    required AppRole requestedRole,
   }) async {
     final request = RequestOptions(path: '/auth/login');
     throw DioException.badResponse(
@@ -62,6 +81,36 @@ class _UnauthorizedAuthRepository implements AuthRepository {
           'status': 401,
         },
       ),
+    );
+  }
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<AuthSession?> refreshSession() async => null;
+
+  @override
+  Future<AuthSession?> restoreSession() async => null;
+}
+
+class _CourierAuthRepository implements AuthRepository {
+  const _CourierAuthRepository();
+
+  @override
+  String? get accessToken => null;
+
+  @override
+  Stream<AuthSession?> get sessionChanges => const Stream<AuthSession?>.empty();
+
+  @override
+  Future<AuthSession?> login({
+    required String email,
+    required String password,
+  }) {
+    throw const AuthRoleMismatchException(
+      'Esta es la app para clientes. Tu cuenta es de repartidor; '
+      'usa la app de repartidores para iniciar sesión.',
     );
   }
 

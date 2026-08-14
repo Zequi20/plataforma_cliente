@@ -12,7 +12,7 @@ import 'package:y4pido_app/features/auth/domain/repositories/auth_repository.dar
 void main() {
   const baseUrl = 'https://auth.test/api/v1';
 
-  test('login persists the tokens and selected merchant role', () async {
+  test('login detects and persists the customer role automatically', () async {
     final storage = _MemoryAuthSessionStorage();
     final dio = Dio();
     dio.httpClientAdapter = _CallbackAdapter((request) {
@@ -22,16 +22,16 @@ void main() {
         statusCode: 200,
         data: <String, Object?>{
           'user': <String, Object?>{
-            'email': 'merchant@example.com',
-            'roles': <String>['MERCHANT'],
+            'email': 'customer@example.com',
+            'roles': <String>['CUSTOMER'],
           },
           'tokens': <String, Object?>{
             'accessToken': _jwt(<String, Object?>{
-              'email': 'merchant@example.com',
-              'roles': <String>['MERCHANT'],
-              'merchantId': 42,
+              'email': 'customer@example.com',
+              'roles': <String>['CUSTOMER'],
+              'customerId': 42,
             }),
-            'refreshToken': 'refresh-token-merchant',
+            'refreshToken': 'refresh-token-customer',
           },
         },
       );
@@ -44,15 +44,14 @@ void main() {
     addTearDown(repository.dispose);
 
     final session = await repository.login(
-      email: 'merchant@example.com',
+      email: 'customer@example.com',
       password: 'Password123!',
-      requestedRole: AppRole.merchant,
     );
 
-    expect(session?.user.role, AppRole.merchant);
-    expect(session?.user.merchantId, '42');
-    expect(storage.value.role, AppRole.merchant);
-    expect(storage.value.refreshToken, 'refresh-token-merchant');
+    expect(session?.user.role, AppRole.customer);
+    expect(session?.user.customerId, '42');
+    expect(storage.value.role, AppRole.customer);
+    expect(storage.value.refreshToken, 'refresh-token-customer');
     expect(
       dio.options.headers['Authorization'],
       'Bearer ${session?.accessToken}',
@@ -60,7 +59,7 @@ void main() {
   });
 
   test(
-    'login revokes issued tokens when the requested role is not allowed',
+    'login rejects merchant accounts and revokes their issued tokens',
     () async {
       final storage = _MemoryAuthSessionStorage();
       final dio = Dio();
@@ -102,9 +101,15 @@ void main() {
         repository.login(
           email: 'merchant@example.com',
           password: 'Password123!',
-          requestedRole: AppRole.customer,
         ),
-        throwsA(isA<AuthRoleMismatchException>()),
+        throwsA(
+          isA<AuthRoleMismatchException>().having(
+            (error) => error.message,
+            'message',
+            'Esta es la app para clientes. Tu cuenta es de comercio; '
+                'usa la app de comercios para iniciar sesión.',
+          ),
+        ),
       );
 
       expect(logoutRequests, 1);
@@ -120,13 +125,13 @@ void main() {
         const StoredAuthSession(
           accessToken: 'expired-access-token',
           refreshToken: 'valid-refresh-token',
-          role: AppRole.courier,
+          role: AppRole.customer,
         ),
       );
       final nextAccessToken = _jwt(<String, Object?>{
-        'email': 'courier@example.com',
-        'roles': <String>['COURIER'],
-        'courierId': 73,
+        'email': 'customer@example.com',
+        'roles': <String>['CUSTOMER'],
+        'customerId': 73,
       });
       final dio = Dio();
       var meRequests = 0;
@@ -150,9 +155,9 @@ void main() {
             request,
             statusCode: 200,
             data: const <String, Object?>{
-              'email': 'courier@example.com',
-              'roles': <String>['COURIER'],
-              'courier': <String, Object?>{'id': 73},
+              'email': 'customer@example.com',
+              'roles': <String>['CUSTOMER'],
+              'customerId': 73,
             },
           );
         }
@@ -178,12 +183,66 @@ void main() {
 
       final session = await repository.restoreSession();
 
-      expect(session?.user.role, AppRole.courier);
-      expect(session?.user.courierId, '73');
+      expect(session?.user.role, AppRole.customer);
+      expect(session?.user.customerId, '73');
       expect(refreshRequests, 1);
       expect(meRequests, 2);
       expect(storage.value.accessToken, nextAccessToken);
       expect(storage.value.refreshToken, 'rotated-refresh-token');
+    },
+  );
+
+  test(
+    'restore clears a stored courier session and explains the app role',
+    () async {
+      final storage = _MemoryAuthSessionStorage(
+        const StoredAuthSession(
+          accessToken: 'courier-access-token',
+          refreshToken: 'courier-refresh-token',
+          role: AppRole.courier,
+        ),
+      );
+      final dio = Dio();
+      var logoutRequests = 0;
+      dio.httpClientAdapter = _CallbackAdapter((request) {
+        if (request.path.endsWith('/auth/me')) {
+          return _jsonResponse(
+            request,
+            statusCode: 200,
+            data: const <String, Object?>{
+              'email': 'courier@example.com',
+              'roles': <String>['COURIER'],
+            },
+          );
+        }
+        if (request.path.endsWith('/auth/logout')) {
+          logoutRequests += 1;
+          return _jsonResponse(request, statusCode: 204);
+        }
+        throw StateError('Unexpected request: ${request.path}');
+      });
+      final repository = ApiAuthRepository(
+        dio: dio,
+        storage: storage,
+        baseUrl: baseUrl,
+      );
+      addTearDown(repository.dispose);
+
+      await expectLater(
+        repository.restoreSession(),
+        throwsA(
+          isA<AuthRoleMismatchException>().having(
+            (error) => error.message,
+            'message',
+            'Esta es la app para clientes. Tu cuenta es de repartidor; '
+                'usa la app de repartidores para iniciar sesión.',
+          ),
+        ),
+      );
+
+      expect(logoutRequests, 1);
+      expect(storage.value.hasTokens, isFalse);
+      expect(repository.accessToken, isNull);
     },
   );
 
@@ -298,7 +357,6 @@ void main() {
     await repository.login(
       email: 'customer@example.com',
       password: 'Password123!',
-      requestedRole: AppRole.customer,
     );
     final responses = await Future.wait<Response<Object?>>([
       dio.get<Object?>('https://orders.test/api/v1/orders/1'),
@@ -378,7 +436,6 @@ void main() {
     await repository.login(
       email: 'customer@example.com',
       password: 'Password123!',
-      requestedRole: AppRole.customer,
     );
     final requestExpectation = expectLater(
       dio.get<Object?>('https://orders.test/api/v1/orders'),
