@@ -155,6 +155,8 @@ class OrdersRealtimeService {
     socket.on('order.assigned', _handleUserScopeEvent);
     socket.on('order.updated', _handleUserScopeEvent);
     socket.on('order.price_confirmed', _handleUserScopeEvent);
+    socket.on('order.items_updated', _handleUserScopeEvent);
+    socket.on('order.deleted', _handleDeletedEvent);
     socket.on('orders.updated', _handleOrderScopeEvent);
     socket.on('courier.location.updated', _handleCourierLocationEvent);
   }
@@ -212,6 +214,24 @@ class OrdersRealtimeService {
     }
     for (final orderId in orderIds) {
       _invalidateOrderDetail(orderId);
+    }
+  }
+
+  void _handleDeletedEvent(dynamic payload) {
+    _invalidateOrdersHistory();
+    final orderIds = _extractOrderIds(payload);
+    if (orderIds.isEmpty) {
+      _invalidateTrackedOrderDetails();
+      return;
+    }
+
+    for (final orderId in orderIds) {
+      if (_joinedOrderIds.remove(orderId)) {
+        _emitOrderLeave(orderId);
+      }
+      _invalidateOrderDetail(orderId);
+      _ref.invalidate(courierLocationProvider(orderId));
+      _ref.invalidate(realtimeCourierLocationProvider(orderId));
     }
   }
 
