@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_bottom_action_bar.dart';
+import '../../../../core/widgets/app_focus_scroll_field.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
@@ -588,7 +589,8 @@ class _CommercePageState extends ConsumerState<CommercePage> {
 
     return ListView.separated(
       key: const ValueKey('commerce_product_list'),
-      padding: AppInsets.listPage,
+      padding: appKeyboardAwareScrollPadding(context, AppInsets.listPage),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: itemCount,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
       itemBuilder: (context, index) {
@@ -669,21 +671,23 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
-                          child: TextField(
-                            key: const ValueKey(
-                              'commerce_products_search_input',
-                            ),
-                            controller: _searchController,
-                            textInputAction: TextInputAction.search,
-                            decoration: InputDecoration(
-                              hintText: 'Buscar productos o servicios',
-                              hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                          child: AppFocusScrollField(
+                            child: TextField(
+                              key: const ValueKey(
+                                'commerce_products_search_input',
                               ),
-                              border: InputBorder.none,
-                              isDense: true,
+                              controller: _searchController,
+                              textInputAction: TextInputAction.search,
+                              decoration: InputDecoration(
+                                hintText: 'Buscar productos o servicios',
+                                hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                border: InputBorder.none,
+                                isDense: true,
+                              ),
+                              style: theme.textTheme.bodyLarge,
                             ),
-                            style: theme.textTheme.bodyLarge,
                           ),
                         ),
                         if (hasQuery)

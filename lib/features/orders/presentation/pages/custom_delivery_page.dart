@@ -7,6 +7,7 @@ import '../../../../core/location/device_location_service.dart';
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_bottom_action_bar.dart';
+import '../../../../core/widgets/app_focus_scroll_field.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../domain/entities/custom_delivery_request.dart';
@@ -57,7 +58,8 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: AppInsets.listPage,
+            padding: appKeyboardAwareScrollPadding(context, AppInsets.listPage),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
               _IntroCard(),
               const SizedBox(height: AppSpacing.md),
@@ -65,7 +67,9 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                 title: '¿Dónde retiramos?',
                 description: 'Indica el local, casa o punto de retiro.',
                 nameController: _originNameController,
+                nameFieldKey: const ValueKey('custom_origin_name'),
                 addressController: _originAddressController,
+                addressFieldKey: const ValueKey('custom_origin_address'),
                 point: _originPoint,
                 fallbackCenter: _asuncionCenter,
                 isCapturing: _capturingLocation == 'origin',
@@ -85,16 +89,18 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      TextFormField(
-                        key: const ValueKey('custom_product_description'),
-                        controller: _productController,
-                        minLines: 3,
-                        maxLines: 5,
-                        decoration: const InputDecoration(
-                          labelText: 'Producto solicitado',
-                          hintText: 'Ej.: Una estufa marca X, color negro',
+                      AppFocusScrollField(
+                        child: TextFormField(
+                          key: const ValueKey('custom_product_description'),
+                          controller: _productController,
+                          minLines: 3,
+                          maxLines: 5,
+                          decoration: const InputDecoration(
+                            labelText: 'Producto solicitado',
+                            hintText: 'Ej.: Una estufa marca X, color negro',
+                          ),
+                          validator: _requiredField,
                         ),
-                        validator: _requiredField,
                       ),
                     ],
                   ),
@@ -105,6 +111,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                 title: '¿Dónde entregamos?',
                 description: 'Marca el destino o usa tu ubicación actual.',
                 addressController: _destinationAddressController,
+                addressFieldKey: const ValueKey('custom_destination_address'),
                 point: _destinationPoint,
                 fallbackCenter: _originPoint ?? _asuncionCenter,
                 isCapturing: _capturingLocation == 'destination',
@@ -119,38 +126,42 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                   padding: AppInsets.card,
                   child: Column(
                     children: [
-                      TextFormField(
-                        key: const ValueKey('custom_contact_phone'),
-                        controller: _phoneController,
-                        keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Teléfono de contacto',
-                          hintText: '+595 981 123456',
+                      AppFocusScrollField(
+                        child: TextFormField(
+                          key: const ValueKey('custom_contact_phone'),
+                          controller: _phoneController,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(
+                            labelText: 'Teléfono de contacto',
+                            hintText: '+595 981 123456',
+                          ),
+                          validator: (value) {
+                            final phone = value?.trim() ?? '';
+                            if (phone.length < 6) {
+                              return 'Ingresa un teléfono válido.';
+                            }
+                            return null;
+                          },
                         ),
-                        validator: (value) {
-                          final phone = value?.trim() ?? '';
-                          if (phone.length < 6) {
-                            return 'Ingresa un teléfono válido.';
-                          }
-                          return null;
-                        },
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      TextFormField(
-                        key: const ValueKey('custom_notes'),
-                        controller: _notesController,
-                        minLines: 2,
-                        maxLines: 4,
-                        decoration: const InputDecoration(
-                          labelText: 'Observaciones (opcional)',
-                          hintText: 'Ej.: Si no hay esa marca, consultar antes',
+                      AppFocusScrollField(
+                        child: TextFormField(
+                          key: const ValueKey('custom_notes'),
+                          controller: _notesController,
+                          minLines: 2,
+                          maxLines: 4,
+                          decoration: const InputDecoration(
+                            labelText: 'Observaciones (opcional)',
+                            hintText:
+                                'Ej.: Si no hay esa marca, consultar antes',
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 110),
             ],
           ),
         ),
@@ -315,18 +326,22 @@ class _CustomLocationPicker extends StatelessWidget {
     required this.title,
     required this.description,
     required this.addressController,
+    required this.addressFieldKey,
     required this.point,
     required this.fallbackCenter,
     required this.isCapturing,
     required this.onPointChanged,
     required this.onUseCurrentLocation,
     this.nameController,
+    this.nameFieldKey,
   });
 
   final String title;
   final String description;
   final TextEditingController? nameController;
+  final Key? nameFieldKey;
   final TextEditingController addressController;
+  final Key addressFieldKey;
   final LatLng? point;
   final LatLng fallbackCenter;
   final bool isCapturing;
@@ -347,22 +362,28 @@ class _CustomLocationPicker extends StatelessWidget {
             Text(description, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: AppSpacing.md),
             if (nameController != null) ...[
-              TextFormField(
-                controller: nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre del local u origen',
-                  hintText: 'Ej.: Negocio X o Casa X',
+              AppFocusScrollField(
+                child: TextFormField(
+                  key: nameFieldKey,
+                  controller: nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre del local u origen',
+                    hintText: 'Ej.: Negocio X o Casa X',
+                  ),
+                  validator: (value) => (value?.trim().isEmpty ?? true)
+                      ? 'Este campo es obligatorio.'
+                      : null,
                 ),
-                validator: (value) => (value?.trim().isEmpty ?? true)
-                    ? 'Este campo es obligatorio.'
-                    : null,
               ),
               const SizedBox(height: AppSpacing.md),
             ],
-            TextFormField(
-              controller: addressController,
-              decoration: const InputDecoration(
-                labelText: 'Dirección o referencia (opcional)',
+            AppFocusScrollField(
+              child: TextFormField(
+                key: addressFieldKey,
+                controller: addressController,
+                decoration: const InputDecoration(
+                  labelText: 'Dirección o referencia (opcional)',
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.md),

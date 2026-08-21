@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/app_focus_scroll_field.dart';
 import '../../../../core/widgets/generic_error_dialog.dart';
 import '../viewmodels/auth_viewmodel.dart';
 
@@ -97,7 +98,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           builder: (context, constraints) {
             final isCompact = constraints.maxHeight < 640;
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+              padding: appKeyboardAwareScrollPadding(
+                context,
+                const EdgeInsets.fromLTRB(20, 12, 20, 32),
+              ),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 430),
@@ -134,31 +139,37 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       ),
                                 ),
                                 const SizedBox(height: 20),
-                                TextFormField(
-                                  key: const ValueKey('login_email'),
-                                  controller: _emailController,
-                                  keyboardType: TextInputType.emailAddress,
-                                  autofillHints: const [AutofillHints.email],
-                                  decoration: const InputDecoration(
-                                    labelText: 'Email',
-                                    hintText: 'tu@email.com',
+                                AppFocusScrollField(
+                                  child: TextFormField(
+                                    key: const ValueKey('login_email'),
+                                    controller: _emailController,
+                                    keyboardType: TextInputType.emailAddress,
+                                    autofillHints: const [AutofillHints.email],
+                                    decoration: const InputDecoration(
+                                      labelText: 'Email',
+                                      hintText: 'tu@email.com',
+                                    ),
+                                    validator: _validateEmail,
+                                    enabled: !isSubmitting,
                                   ),
-                                  validator: _validateEmail,
-                                  enabled: !isSubmitting,
                                 ),
                                 const SizedBox(height: 12),
-                                TextFormField(
-                                  key: const ValueKey('login_password'),
-                                  controller: _passwordController,
-                                  obscureText: true,
-                                  autofillHints: const [AutofillHints.password],
-                                  decoration: const InputDecoration(
-                                    labelText: 'Contraseña',
-                                    hintText: '••••••••',
+                                AppFocusScrollField(
+                                  child: TextFormField(
+                                    key: const ValueKey('login_password'),
+                                    controller: _passwordController,
+                                    obscureText: true,
+                                    autofillHints: const [
+                                      AutofillHints.password,
+                                    ],
+                                    decoration: const InputDecoration(
+                                      labelText: 'Contraseña',
+                                      hintText: '••••••••',
+                                    ),
+                                    validator: _validatePassword,
+                                    enabled: !isSubmitting,
+                                    onFieldSubmitted: (_) => _submit(),
                                   ),
-                                  validator: _validatePassword,
-                                  enabled: !isSubmitting,
-                                  onFieldSubmitted: (_) => _submit(),
                                 ),
                                 const SizedBox(height: 16),
                                 FilledButton(

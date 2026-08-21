@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
+import '../../../../core/widgets/app_focus_scroll_field.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
@@ -143,7 +144,12 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
 
               return ListView.separated(
                 key: const ValueKey('orders_history_list'),
-                padding: AppInsets.listPage,
+                padding: appKeyboardAwareScrollPadding(
+                  context,
+                  AppInsets.listPage,
+                ),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 itemCount: showNoResults ? 2 : filteredOrders.length + 1,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
@@ -162,21 +168,23 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: TextField(
-                                key: const ValueKey(
-                                  'order_history_search_input',
+                              child: AppFocusScrollField(
+                                child: TextField(
+                                  key: const ValueKey(
+                                    'order_history_search_input',
+                                  ),
+                                  controller: _searchController,
+                                  textInputAction: TextInputAction.search,
+                                  decoration: InputDecoration(
+                                    hintText: 'Buscar por pedido o comercio',
+                                    hintStyle: Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium,
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                  ),
+                                  style: Theme.of(context).textTheme.bodyLarge,
                                 ),
-                                controller: _searchController,
-                                textInputAction: TextInputAction.search,
-                                decoration: InputDecoration(
-                                  hintText: 'Buscar por pedido o comercio',
-                                  hintStyle: Theme.of(
-                                    context,
-                                  ).textTheme.bodyMedium,
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                ),
-                                style: Theme.of(context).textTheme.bodyLarge,
                               ),
                             ),
                             if (hasQuery)

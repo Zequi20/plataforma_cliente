@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/location/device_location_service.dart';
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_bottom_action_bar.dart';
+import '../../../../core/widgets/app_focus_scroll_field.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/generic_error_dialog.dart';
@@ -641,7 +642,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: AppInsets.listPage,
+            padding: appKeyboardAwareScrollPadding(context, AppInsets.listPage),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
               _CommerceCard(commerce: widget.commerce),
               const SizedBox(height: 12),
@@ -709,6 +711,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                             ],
                           ),
                           const SizedBox(height: 12),
+                          // Solo GPS: este campo no abre el teclado.
                           TextFormField(
                             key: const ValueKey('checkout_address'),
                             controller: _addressController,
@@ -1123,18 +1126,20 @@ class _CheckoutNotesCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            TextFormField(
-              key: const ValueKey('checkout_notes'),
-              controller: controller,
-              minLines: 3,
-              maxLines: 6,
-              maxLength: 200,
-              maxLengthEnforcement: MaxLengthEnforcement.enforced,
-              decoration: InputDecoration(
-                labelText: 'Notas (opcional)',
-                hintText: hintText,
+            AppFocusScrollField(
+              child: TextFormField(
+                key: const ValueKey('checkout_notes'),
+                controller: controller,
+                minLines: 3,
+                maxLines: 6,
+                maxLength: 200,
+                maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                decoration: InputDecoration(
+                  labelText: 'Notas (opcional)',
+                  hintText: hintText,
+                ),
+                enabled: enabled,
               ),
-              enabled: enabled,
             ),
           ],
         ),

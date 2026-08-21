@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
+import '../../../../core/widgets/app_focus_scroll_field.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
@@ -333,20 +334,22 @@ class _SearchInput extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: TextField(
-                key: const ValueKey('home_search_input'),
-                controller: controller,
-                focusNode: focusNode,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Buscar productos y servicios',
-                  hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
+              child: AppFocusScrollField(
+                child: TextField(
+                  key: const ValueKey('home_search_input'),
+                  controller: controller,
+                  focusNode: focusNode,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Buscar productos y servicios',
+                    hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    border: InputBorder.none,
+                    isDense: true,
                   ),
-                  border: InputBorder.none,
-                  isDense: true,
+                  style: theme.textTheme.bodyLarge,
                 ),
-                style: theme.textTheme.bodyLarge,
               ),
             ),
             if (hasQuery)
