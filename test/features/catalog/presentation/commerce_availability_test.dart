@@ -17,6 +17,8 @@ class _AvailabilityCatalogRepository implements CatalogRepository {
       name: 'Producto activo',
       description: 'Se puede comprar.',
       price: 1000,
+      sku: 'SKU-ACTIVE',
+      category: 'Categoría de prueba',
     ),
     Product(
       id: 'paused',
@@ -149,6 +151,16 @@ void main() {
     );
     expect(pausedButton.onPressed, isNull);
 
+    await tester.scrollUntilVisible(
+      find.text('Producto pausado'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.drag(
+      find.byKey(const ValueKey('commerce_product_list')),
+      const Offset(0, -120),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Producto pausado'));
     await tester.pumpAndSettle();
 
@@ -175,6 +187,163 @@ void main() {
       find.byKey(const ValueKey('unavailable_product_out_of_stock')),
     );
     expect(outOfStockButton.onPressed, isNull);
+  });
+
+  testWidgets('add-to-cart action is prominent, explicit, and easy to tap', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          catalogRepositoryProvider.overrideWithValue(
+            const _AvailabilityCatalogRepository(),
+          ),
+        ],
+        child: const MaterialApp(home: CommercePage(commerce: commerce)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final addButtonFinder = find.byKey(const ValueKey('add_product_active'));
+    final addButton = tester.widget<FilledButton>(addButtonFinder);
+    final buttonSize = tester.getSize(addButtonFinder);
+
+    expect(
+      find.descendant(
+        of: addButtonFinder,
+        matching: find.text('Agregar al carrito'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: addButtonFinder,
+        matching: find.byIcon(Icons.add_shopping_cart_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(addButton.onPressed, isNotNull);
+    expect(buttonSize.height, greaterThanOrEqualTo(52));
+    expect(buttonSize.width, greaterThanOrEqualTo(240));
+
+    await tester.tap(addButtonFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    final quantitySelector = find.byKey(
+      const ValueKey('quantity_product_active'),
+    );
+    expect(find.text('1 en el carrito'), findsOneWidget);
+    expect(tester.getSize(quantitySelector).height, greaterThanOrEqualTo(18));
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('decrease_product_active')))
+          .height,
+      greaterThanOrEqualTo(48),
+    );
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('increase_product_active')))
+          .height,
+      greaterThanOrEqualTo(48),
+    );
+  });
+
+  testWidgets('tapping outside the cart action opens product details', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          catalogRepositoryProvider.overrideWithValue(
+            const _AvailabilityCatalogRepository(),
+          ),
+        ],
+        child: const MaterialApp(home: CommercePage(commerce: commerce)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('product_card_active')), findsOneWidget);
+
+    await tester.tap(find.text('Se puede comprar.'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(
+      dialog.insetPadding,
+      const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+    );
+    final dialogContent = find.byType(AlertDialog);
+    expect(
+      find.descendant(of: dialogContent, matching: find.text('Descripción')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: dialogContent,
+        matching: find.text('Se puede comprar.'),
+      ),
+      findsOneWidget,
+    );
+    for (final expectedText in const <String>[
+      'SKU',
+      'SKU-ACTIVE',
+      'Categoría',
+      'Categoría de prueba',
+      'Modo de servicio',
+      '-',
+    ]) {
+      expect(
+        find.descendant(of: dialogContent, matching: find.text(expectedText)),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('add-to-cart action remains readable with enlarged text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          catalogRepositoryProvider.overrideWithValue(
+            const _AvailabilityCatalogRepository(),
+          ),
+        ],
+        child: MaterialApp(
+          builder: (context, child) {
+            final mediaQuery = MediaQuery.of(context);
+            return MediaQuery(
+              data: mediaQuery.copyWith(
+                textScaler: const TextScaler.linear(1.5),
+              ),
+              child: child!,
+            );
+          },
+          home: const CommercePage(commerce: commerce),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final addButtonFinder = find.byKey(const ValueKey('add_product_active'));
+    expect(find.text('Agregar al carrito'), findsOneWidget);
+    expect(tester.getSize(addButtonFinder).height, greaterThanOrEqualTo(52));
+    final layoutException = tester.takeException();
+    expect(
+      layoutException,
+      isNull,
+      reason: layoutException is FlutterError
+          ? layoutException.toStringDeep()
+          : '$layoutException',
+    );
   });
 
   testWidgets(

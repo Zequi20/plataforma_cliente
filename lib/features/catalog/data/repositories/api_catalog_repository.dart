@@ -231,6 +231,19 @@ class ApiCatalogRepository implements CatalogRepository {
       'is_available',
     ]);
     final resolvedAvailable = available ?? true;
+    final directDescription = _readString(json, const [
+      'description',
+      'details',
+      'summary',
+    ]);
+    final metadataDescription = metadata == null
+        ? null
+        : _readString(metadata, const ['description', 'details', 'summary']);
+    final serviceModeRaw =
+        _readString(json, const ['serviceMode', 'service_mode']) ??
+        (metadata == null
+            ? null
+            : _readString(metadata, const ['serviceMode', 'service_mode']));
 
     return Product(
       id: id,
@@ -238,8 +251,7 @@ class ApiCatalogRepository implements CatalogRepository {
           _readString(json, const ['merchantId', 'commerceId']) ??
           fallbackCommerceId,
       name: name,
-      description:
-          _readString(json, const ['description', 'details', 'summary']) ?? '',
+      description: directDescription ?? metadataDescription ?? '',
       price: _readDouble(json, const ['price', 'unitPrice']) ?? 0,
       currency: _readString(json, const ['currency', 'orderCurrency']) ?? 'PYG',
       available: resolvedAvailable,
@@ -258,18 +270,30 @@ class ApiCatalogRepository implements CatalogRepository {
               ? null
               : _readString(metadata, const ['imageUrl', 'image_url'])) ??
           _readString(json, const ['imageUrl', 'image_url']),
-      metadataDescription: metadata == null
-          ? null
-          : _readString(metadata, const ['description', 'details', 'summary']),
+      metadataDescription: metadataDescription,
+      sku:
+          _readString(json, const [
+            'sku',
+            'SKU',
+            'productSku',
+            'product_sku',
+          ]) ??
+          (metadata == null
+              ? null
+              : _readString(metadata, const [
+                  'sku',
+                  'SKU',
+                  'productSku',
+                  'product_sku',
+                ])),
+      category: _readProductCategory(json, metadata),
       type: catalogItemTypeFromRaw(
         _readString(json, const ['type', 'itemType', 'productType']),
         fallback: fallbackType,
       ),
-      serviceMode: serviceModeFromRaw(
-        metadata == null
-            ? null
-            : _readString(metadata, const ['serviceMode', 'service_mode']),
-      ),
+      serviceMode: serviceModeRaw == null
+          ? null
+          : serviceModeFromRaw(serviceModeRaw),
       serviceDurationMinutes: metadata == null
           ? null
           : _readInt(metadata, const ['durationMinutes', 'duration']),
@@ -280,6 +304,36 @@ class ApiCatalogRepository implements CatalogRepository {
               'appointmentRequired',
             ]),
     );
+  }
+
+  String? _readProductCategory(
+    Map<String, dynamic> json,
+    Map<String, dynamic>? metadata,
+  ) {
+    for (final source in <Map<String, dynamic>>[json, ?metadata]) {
+      final namedCategory = _readString(source, const [
+        'categoryName',
+        'category_name',
+      ]);
+      if (namedCategory != null) return namedCategory;
+
+      final rawCategory = source['category'];
+      final categoryMap = _asMap(rawCategory);
+      if (categoryMap != null) {
+        final nestedName = _readString(categoryMap, const [
+          'name',
+          'label',
+          'title',
+        ]);
+        if (nestedName != null) return nestedName;
+        continue;
+      }
+      if (rawCategory != null) {
+        final category = rawCategory.toString().trim();
+        if (category.isNotEmpty) return category;
+      }
+    }
+    return null;
   }
 
   List<Object?> _extractItems(Object? payload) {

@@ -133,6 +133,46 @@ void main() {
     );
     expect(checks[2].currentProduct, isNull);
   });
+
+  test('maps optional product detail fields from the API response', () async {
+    final dio = Dio();
+    dio.httpClientAdapter = _CallbackAdapter((request) {
+      expect(request.queryParameters['type'], 'SERVICE');
+      return _jsonResponse(
+        statusCode: 200,
+        data: <String, Object?>{
+          'data': <Object?>[
+            <String, Object?>{
+              'id': 7,
+              'merchantId': 10,
+              'type': 'SERVICE',
+              'name': 'Servicio detallado',
+              'description': 'Descripción principal',
+              'sku': 'SERV-007',
+              'price': 5000,
+              'metadata': <String, Object?>{
+                'category': <String, Object?>{'name': 'Mantenimiento'},
+                'service_mode': 'local',
+              },
+            },
+          ],
+        },
+      );
+    });
+    final repository = ApiCatalogRepository(
+      dio: dio,
+      productsBaseUrl: 'https://products.test/api/v1',
+    );
+
+    final services = await repository.listServices(commerceId: '10');
+
+    expect(services, hasLength(1));
+    expect(services.single.description, 'Descripción principal');
+    expect(services.single.sku, 'SERV-007');
+    expect(services.single.category, 'Mantenimiento');
+    expect(services.single.hasExplicitServiceMode, isTrue);
+    expect(services.single.serviceMode, ServiceMode.local);
+  });
 }
 
 typedef _RequestCallback =

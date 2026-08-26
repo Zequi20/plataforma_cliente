@@ -117,11 +117,14 @@ class Product {
     this.availabilityStatus = ProductAvailabilityStatus.available,
     this.imageUrl,
     this.metadataDescription,
+    this.sku,
+    this.category,
     this.type = CatalogItemType.product,
-    this.serviceMode = ServiceMode.both,
+    ServiceMode? serviceMode,
     this.serviceDurationMinutes,
     this.serviceRequiresAppointment,
-  });
+  }) : serviceMode = serviceMode ?? ServiceMode.both,
+       hasExplicitServiceMode = serviceMode != null;
 
   final String id;
   final String commerceId;
@@ -133,8 +136,11 @@ class Product {
   final ProductAvailabilityStatus availabilityStatus;
   final String? imageUrl;
   final String? metadataDescription;
+  final String? sku;
+  final String? category;
   final CatalogItemType type;
   final ServiceMode serviceMode;
+  final bool hasExplicitServiceMode;
   final int? serviceDurationMinutes;
   final bool? serviceRequiresAppointment;
 
