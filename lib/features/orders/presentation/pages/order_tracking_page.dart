@@ -416,6 +416,10 @@ class _OrderTrackingContent extends StatelessWidget {
       order.status,
       fulfillmentType: order.fulfillmentType,
     );
+    final statusPresentation = OrderStatusPresenter.presentation(
+      order.status,
+      fulfillmentType: order.fulfillmentType,
+    );
 
     return ListView(
       key: const ValueKey('order_tracking_content'),
@@ -438,8 +442,16 @@ class _OrderTrackingContent extends StatelessWidget {
                       'Estado del pedido',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    OrderStatusChip(status: order.status),
+                    OrderStatusChip(
+                      status: order.status,
+                      fulfillmentType: order.fulfillmentType,
+                    ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  statusPresentation.message,
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 8),
                 if (order.merchantName != null &&
@@ -509,6 +521,7 @@ class _OrderTrackingContent extends StatelessWidget {
                   _TrackingTimeline(
                     statuses: timelineStatuses,
                     currentIndex: timelineIndex,
+                    fulfillmentType: order.fulfillmentType,
                   ),
               ],
             ),
@@ -845,10 +858,15 @@ String _formatLocationDate(DateTime date) {
 }
 
 class _TrackingTimeline extends StatelessWidget {
-  const _TrackingTimeline({required this.statuses, required this.currentIndex});
+  const _TrackingTimeline({
+    required this.statuses,
+    required this.currentIndex,
+    required this.fulfillmentType,
+  });
 
   final List<String> statuses;
   final int currentIndex;
+  final OrderFulfillmentType fulfillmentType;
 
   @override
   Widget build(BuildContext context) {
@@ -856,7 +874,10 @@ class _TrackingTimeline extends StatelessWidget {
       children: [
         for (var i = 0; i < statuses.length; i++)
           _TimelineStep(
-            label: OrderStatusPresenter.label(statuses[i]),
+            label: OrderStatusPresenter.label(
+              statuses[i],
+              fulfillmentType: fulfillmentType,
+            ),
             isDone: currentIndex >= i,
             isCurrent: currentIndex == i,
             isLast: i == statuses.length - 1,

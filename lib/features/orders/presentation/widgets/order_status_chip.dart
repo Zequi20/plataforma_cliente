@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/entities/order_fulfillment_type.dart';
 import '../utils/order_status_presenter.dart';
 
 class OrderStatusChip extends StatelessWidget {
-  const OrderStatusChip({super.key, required this.status});
+  const OrderStatusChip({
+    super.key,
+    required this.status,
+    this.fulfillmentType = OrderFulfillmentType.delivery,
+  });
 
   final String status;
+  final OrderFulfillmentType fulfillmentType;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +26,9 @@ class OrderStatusChip extends StatelessWidget {
       labelStyle: Theme.of(
         context,
       ).textTheme.labelMedium?.copyWith(color: foregroundColor),
-      label: Text(OrderStatusPresenter.label(status)),
+      label: Text(
+        OrderStatusPresenter.label(status, fulfillmentType: fulfillmentType),
+      ),
     );
   }
 

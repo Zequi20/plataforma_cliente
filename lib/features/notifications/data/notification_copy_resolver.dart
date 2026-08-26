@@ -1,4 +1,6 @@
 import '../../../core/utils/currency_formatter.dart';
+import '../../orders/domain/entities/order_fulfillment_type.dart';
+import '../../orders/presentation/utils/order_status_presenter.dart';
 
 class NotificationCopy {
   const NotificationCopy({required this.title, required this.body});
@@ -14,6 +16,8 @@ NotificationCopy resolveFriendlyNotificationCopy({
   required String fallbackBody,
 }) {
   final normalizedSource = source?.trim().toLowerCase() ?? '';
+  final audience = _audienceFromSource(normalizedSource);
+  final fulfillmentType = _fulfillmentTypeFromData(data);
 
   switch (normalizedSource) {
     case 'order.created.customer':
@@ -21,38 +25,42 @@ NotificationCopy resolveFriendlyNotificationCopy({
     case 'order.price_confirmed.customer':
       return _customerPriceConfirmedCopy(data);
     case 'order.assigned.customer':
-      return const NotificationCopy(
-        title: '¡Tu pedido ya tiene repartidor!',
-        body:
-            'Ya asignamos un repartidor. Te avisaremos cuando retire tu pedido.',
+      return _orderStatusCopy(
+        'ASSIGNED',
+        audience: OrderStatusAudience.customer,
+        fulfillmentType: fulfillmentType,
       );
     case 'order.created.merchant':
-      return const NotificationCopy(
-        title: '¡Tienes un nuevo pedido!',
-        body: 'Revísalo y confírmalo para comenzar a prepararlo.',
+      return _orderStatusCopy(
+        'CREATED',
+        audience: OrderStatusAudience.merchant,
+        fulfillmentType: fulfillmentType,
       );
     case 'order.assigned.merchant':
-      return const NotificationCopy(
-        title: 'Repartidor asignado',
-        body: 'Un repartidor pasará a retirar el pedido cuando esté listo.',
+      return _orderStatusCopy(
+        'ASSIGNED',
+        audience: OrderStatusAudience.merchant,
+        fulfillmentType: fulfillmentType,
       );
     case 'order.assigned.courier':
-      return const NotificationCopy(
-        title: 'Nuevo pedido asignado',
-        body:
-            'Tienes una nueva entrega. Revisa los detalles y confirma el retiro cuando estés listo.',
-      );
-    case 'order.status_changed':
-    case 'orders.order.status_changed':
-    case 'order_status_changed':
       return _orderStatusCopy(
-        _readText(data['status']) ?? _readText(data['toStatus']),
-        fallbackTitle: fallbackTitle,
-        fallbackBody: fallbackBody,
+        'ASSIGNED',
+        audience: OrderStatusAudience.courier,
+        fulfillmentType: fulfillmentType,
       );
-    default:
-      return NotificationCopy(title: fallbackTitle, body: fallbackBody);
   }
+
+  final rawStatus =
+      _readStatus(data) ?? _inferStatusFromSource(normalizedSource);
+  if (rawStatus != null) {
+    return _orderStatusCopy(
+      rawStatus,
+      audience: audience,
+      fulfillmentType: fulfillmentType,
+    );
+  }
+
+  return _safeFallbackCopy(fallbackTitle, fallbackBody, audience: audience);
 }
 
 NotificationCopy _customerOrderCreatedCopy(
@@ -86,56 +94,118 @@ NotificationCopy _customerPriceConfirmedCopy(Map<String, dynamic> data) {
 
 NotificationCopy _orderStatusCopy(
   String? rawStatus, {
-  required String fallbackTitle,
-  required String fallbackBody,
+  required OrderStatusAudience audience,
+  required OrderFulfillmentType? fulfillmentType,
 }) {
-  final status = rawStatus?.trim().toUpperCase().replaceAll(
-    RegExp(r'[\s-]+'),
-    '_',
+  final presentation = OrderStatusPresenter.presentation(
+    rawStatus,
+    audience: audience,
+    fulfillmentType: fulfillmentType,
   );
+  return NotificationCopy(
+    title: presentation.title,
+    body: presentation.message,
+  );
+}
 
-  switch (status) {
-    case 'PENDING':
-    case 'PLACED':
-    case 'CREATED':
-      return const NotificationCopy(
-        title: '¡Recibimos tu pedido!',
-        body:
-            'El comercio lo revisará en breve. Te avisaremos cuando lo confirme.',
-      );
-    case 'CONFIRMED':
-      return const NotificationCopy(
-        title: '¡Tu pedido fue confirmado!',
-        body: 'El comercio ya está preparando tu pedido.',
-      );
-    case 'ASSIGNED':
-      return const NotificationCopy(
-        title: '¡Tu pedido ya tiene repartidor!',
-        body: 'Un repartidor fue asignado y pronto pasará a retirarlo.',
-      );
-    case 'PICKEDUP':
-    case 'PICKED_UP':
-    case 'IN_TRANSIT':
-      return const NotificationCopy(
-        title: '¡Tu pedido está en camino!',
-        body: 'El repartidor ya lo retiró y va hacia la dirección de entrega.',
-      );
-    case 'DELIVERED':
-    case 'COMPLETED':
-      return const NotificationCopy(
-        title: '¡Pedido entregado!',
-        body: 'Tu pedido llegó a destino. ¡Que lo disfrutes!',
-      );
-    case 'CANCELED':
-    case 'CANCELLED':
-      return const NotificationCopy(
-        title: 'Tu pedido fue cancelado',
-        body:
-            'Este pedido ya no seguirá en curso. Revisa el detalle para más información.',
-      );
-    default:
-      return NotificationCopy(title: fallbackTitle, body: fallbackBody);
+NotificationCopy _safeFallbackCopy(
+  String fallbackTitle,
+  String fallbackBody, {
+  required OrderStatusAudience audience,
+}) {
+  final title = fallbackTitle.trim();
+  final body = fallbackBody.trim();
+  if (title.isNotEmpty &&
+      !_containsTechnicalText(title) &&
+      !_containsTechnicalText(body)) {
+    return NotificationCopy(
+      title: title,
+      body: body.isEmpty ? _genericPresentation(audience).message : body,
+    );
   }
+
+  final generic = _genericPresentation(audience);
+  return NotificationCopy(title: generic.title, body: generic.message);
+}
+
+OrderStatusPresentation _genericPresentation(OrderStatusAudience audience) {
+  return OrderStatusPresenter.presentation('', audience: audience);
+}
+
+OrderStatusAudience _audienceFromSource(String source) {
+  if (source.endsWith('.merchant') || source.contains('merchant')) {
+    return OrderStatusAudience.merchant;
+  }
+  if (source.endsWith('.courier') || source.contains('courier')) {
+    return OrderStatusAudience.courier;
+  }
+  return OrderStatusAudience.customer;
+}
+
+OrderFulfillmentType? _fulfillmentTypeFromData(Map<String, dynamic> data) {
+  final raw =
+      _readText(data['fulfillmentType']) ??
+      _readText(data['fulfillment_type']) ??
+      _readText(data['deliveryType']) ??
+      _readText(data['delivery_type']) ??
+      _readText(data['fulfillment']);
+  final normalized = raw?.toUpperCase();
+  if (normalized != 'DELIVERY' && normalized != 'PICKUP') return null;
+  return orderFulfillmentTypeFromRaw(normalized);
+}
+
+String? _readStatus(Map<String, dynamic> data) {
+  return _readText(data['status']) ??
+      _readText(data['toStatus']) ??
+      _readText(data['to_status']) ??
+      _readText(data['orderStatus']) ??
+      _readText(data['order_status']);
+}
+
+String? _inferStatusFromSource(String source) {
+  if (source.contains('ready_for_pickup') || source.endsWith('.ready')) {
+    return 'READY_FOR_PICKUP';
+  }
+  if (source.contains('picked_up') ||
+      source.contains('in_transit') ||
+      source.contains('out_for_delivery')) {
+    return 'IN_TRANSIT';
+  }
+  if (source.contains('delivered') || source.contains('completed')) {
+    return 'DELIVERED';
+  }
+  if (source.contains('cancel') || source.contains('rejected')) {
+    return 'CANCELLED';
+  }
+  if (source.contains('assigned') || source.contains('accepted')) {
+    return 'ASSIGNED';
+  }
+  if (source.contains('confirmed')) return 'CONFIRMED';
+  if (source.contains('created') || source.contains('placed')) {
+    return 'CREATED';
+  }
+  return null;
+}
+
+bool _containsTechnicalText(String text) {
+  final normalized = text.trim();
+  if (normalized.isEmpty) return false;
+  if (RegExp(
+    r'\b(status|state|enum|payload|id)\b',
+    caseSensitive: false,
+  ).hasMatch(normalized)) {
+    return true;
+  }
+  if (RegExp(r'\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b').hasMatch(normalized)) {
+    return true;
+  }
+  if (RegExp(
+    r'\b(PENDING|PLACED|CREATED|CONFIRMED|READY|AVAILABLE|ASSIGNED|ACCEPTED|PICKEDUP|DELIVERED|COMPLETED|CANCELED|CANCELLED|REJECTED)\b',
+    caseSensitive: false,
+  ).hasMatch(normalized)) {
+    return true;
+  }
+  return RegExp(r'^[A-Z][A-Z0-9]{2,}$').hasMatch(normalized);
 }
 
 String? _formatTotal(Map<String, dynamic> data) {

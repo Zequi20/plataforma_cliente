@@ -20,13 +20,13 @@ void main() {
 
     test('localizes PENDING and places it at the first timeline step', () {
       expect(OrderStatusPresenter.normalize('PENDING'), equals('PENDING'));
-      expect(OrderStatusPresenter.label('PENDING'), equals('Pendiente'));
+      expect(OrderStatusPresenter.label('PENDING'), equals('Recibido'));
       expect(OrderStatusPresenter.timelineIndex('PENDING'), equals(0));
     });
 
     test('maps placed variant to CREATED for tracking timeline', () {
       expect(OrderStatusPresenter.normalize('placed'), equals('CREATED'));
-      expect(OrderStatusPresenter.label('placed'), equals('Creado'));
+      expect(OrderStatusPresenter.label('placed'), equals('Recibido'));
       expect(OrderStatusPresenter.timelineIndex('placed'), equals(0));
     });
 
@@ -57,8 +57,58 @@ void main() {
           'ASSIGNED',
           fulfillmentType: OrderFulfillmentType.pickup,
         ),
-        equals(-1),
+        equals(1),
       );
+    });
+
+    test('uses natural customer copy for every real backend status', () {
+      const expected = <String, (String, String)>{
+        'PLACED': ('Recibido', '¡Recibimos tu pedido!'),
+        'CONFIRMED': ('En preparación', '¡Tu pedido fue confirmado!'),
+        'ASSIGNED': ('Repartidor asignado', '¡Tu pedido ya tiene repartidor!'),
+        'PICKED_UP': ('En camino', '¡Tu pedido está en camino!'),
+        'DELIVERED': ('Entregado', '¡Pedido entregado!'),
+        'CANCELED': ('Cancelado', 'Tu pedido fue cancelado'),
+      };
+
+      for (final entry in expected.entries) {
+        final presentation = OrderStatusPresenter.presentation(entry.key);
+        expect(presentation.label, entry.value.$1);
+        expect(presentation.title, entry.value.$2);
+        expect(
+          '${presentation.title} ${presentation.message}',
+          isNot(contains(entry.key)),
+        );
+      }
+    });
+
+    test('uses safe copy for an unknown status', () {
+      final presentation = OrderStatusPresenter.presentation(
+        'WAITING_FOR_DRONE',
+      );
+
+      expect(presentation.label, 'Con novedades');
+      expect(presentation.title, 'Hay novedades sobre tu pedido');
+      expect(
+        '${presentation.title} ${presentation.message}',
+        isNot(contains('WAITING_FOR_DRONE')),
+      );
+    });
+
+    test('distinguishes delivery from pickup completion', () {
+      final delivered = OrderStatusPresenter.presentation(
+        'DELIVERED',
+        fulfillmentType: OrderFulfillmentType.delivery,
+      );
+      final pickedUp = OrderStatusPresenter.presentation(
+        'DELIVERED',
+        fulfillmentType: OrderFulfillmentType.pickup,
+      );
+
+      expect(delivered.label, 'Entregado');
+      expect(pickedUp.label, 'Retirado');
+      expect(pickedUp.message, contains('retirado'));
+      expect(pickedUp.message, isNot(contains('repartidor')));
     });
   });
 }

@@ -52,7 +52,7 @@ void main() {
       expect(notification!.title, '¡Tu pedido ya tiene repartidor!');
       expect(
         notification.body,
-        'Ya asignamos un repartidor. Te avisaremos cuando retire tu pedido.',
+        'Un repartidor fue asignado y pronto pasará a retirarlo.',
       );
     },
   );
@@ -83,6 +83,7 @@ void main() {
           data: <String, dynamic>{
             'template': 'order.status_changed',
             'status': entry.key,
+            'fulfillmentType': 'DELIVERY',
           },
           notification: RemoteNotification(
             title: 'Pedido ${entry.key.toLowerCase()}',
@@ -94,6 +95,90 @@ void main() {
       expect(notification, isNotNull);
       expect(notification!.title, entry.value.$1);
       expect(notification.body, entry.value.$2);
+    }
+  });
+
+  test('never exposes an unknown backend status to the customer', () {
+    final notification = appNotificationFromRemoteMessage(
+      const RemoteMessage(
+        data: <String, dynamic>{
+          'template': 'order.status_changed',
+          'status': 'WAITING_FOR_DRONE',
+        },
+        notification: RemoteNotification(
+          title: 'Status: WAITING_FOR_DRONE',
+          body: 'Order status changed to WAITING_FOR_DRONE',
+        ),
+      ),
+    );
+
+    expect(notification, isNotNull);
+    expect(notification!.title, 'Hay novedades sobre tu pedido');
+    expect(
+      notification.body,
+      'Tu pedido recibió una actualización. Revisa el detalle para obtener más información.',
+    );
+    expect(
+      '${notification.title} ${notification.body}',
+      isNot(contains('WAITING_FOR_DRONE')),
+    );
+  });
+
+  test('uses pickup wording when a local order is completed', () {
+    final notification = appNotificationFromRemoteMessage(
+      const RemoteMessage(
+        data: <String, dynamic>{
+          'template': 'order.status_changed',
+          'status': 'DELIVERED',
+          'fulfillment_type': 'PICKUP',
+        },
+      ),
+    );
+
+    expect(notification, isNotNull);
+    expect(notification!.title, '¡Pedido retirado!');
+    expect(
+      notification.body,
+      'Tu pedido fue retirado correctamente en el local.',
+    );
+  });
+
+  test('uses neutral wording when completion type is unavailable', () {
+    final notification = appNotificationFromRemoteMessage(
+      const RemoteMessage(
+        data: <String, dynamic>{
+          'template': 'order.status_changed',
+          'status': 'DELIVERED',
+        },
+      ),
+    );
+
+    expect(notification, isNotNull);
+    expect(notification!.title, '¡Pedido completado!');
+    expect(notification.body, 'Tu pedido se completó correctamente.');
+  });
+
+  test('filters technical copy even without a structured status field', () {
+    const technicalMessages = <(String, String)>[
+      ('Tu pedido cambió a PICK_UP', 'Estado actualizado: PICK_UP'),
+      ('Order Update', 'Order status changed to IN_TRANSIT'),
+      ('ORDER_ACCEPTED', 'Status: ORDER_ACCEPTED'),
+    ];
+
+    for (final copy in technicalMessages) {
+      final notification = appNotificationFromRemoteMessage(
+        RemoteMessage(
+          data: const <String, dynamic>{'template': 'order.updated'},
+          notification: RemoteNotification(title: copy.$1, body: copy.$2),
+        ),
+      );
+
+      expect(notification, isNotNull);
+      expect(notification!.title, 'Hay novedades sobre tu pedido');
+      expect(
+        notification.body,
+        'Tu pedido recibió una actualización. Revisa el detalle para obtener más información.',
+      );
     }
   });
 

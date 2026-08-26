@@ -11,6 +11,7 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/repositories/orders_repository.dart';
+import '../utils/order_status_presenter.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
 import '../widgets/order_status_chip.dart';
 import 'order_tracking_page.dart';
@@ -74,7 +75,9 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
     required List<String> tokens,
   }) {
     final haystack = _normalizeSearchText(
-      '${_summaryTitle(order)} ${_summarySubtitle(order)} ${order.status} ${order.id}',
+      '${_summaryTitle(order)} ${_summarySubtitle(order)} '
+      '${OrderStatusPresenter.label(order.status, fulfillmentType: order.fulfillmentType)} '
+      '${order.id}',
     );
     if (haystack.contains(normalizedQuery)) return true;
     if (tokens.isEmpty) return false;
@@ -264,7 +267,10 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                OrderStatusChip(status: order.status),
+                                OrderStatusChip(
+                                  status: order.status,
+                                  fulfillmentType: order.fulfillmentType,
+                                ),
                               ],
                             ),
                             const SizedBox(height: 12),

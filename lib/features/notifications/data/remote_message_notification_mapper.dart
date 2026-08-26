@@ -10,13 +10,22 @@ AppNotification? appNotificationFromRemoteMessage(RemoteMessage message) {
   final body =
       _readText(message.notification?.body) ?? _readText(message.data['body']);
 
-  if (title == null && body == null) return null;
-
-  final receivedAt = (message.sentTime ?? DateTime.now()).toLocal();
   final source =
       _readText(message.data['template']) ??
       _readText(message.data['source']) ??
       _readText(message.data['type']);
+  final hasStatus = <String>[
+    'status',
+    'toStatus',
+    'to_status',
+    'orderStatus',
+    'order_status',
+  ].any((key) => _readText(message.data[key]) != null);
+  if (title == null && body == null && source == null && !hasStatus) {
+    return null;
+  }
+
+  final receivedAt = (message.sentTime ?? DateTime.now()).toLocal();
   final explicitId =
       _readText(message.messageId) ??
       _readText(message.data['notificationId']) ??

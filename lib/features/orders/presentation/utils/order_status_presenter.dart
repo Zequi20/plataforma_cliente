@@ -1,5 +1,19 @@
 import '../../domain/entities/order_fulfillment_type.dart';
 
+enum OrderStatusAudience { customer, merchant, courier }
+
+class OrderStatusPresentation {
+  const OrderStatusPresentation({
+    required this.label,
+    required this.title,
+    required this.message,
+  });
+
+  final String label;
+  final String title;
+  final String message;
+}
+
 class OrderStatusPresenter {
   const OrderStatusPresenter._();
 
@@ -17,39 +31,75 @@ class OrderStatusPresenter {
   ];
 
   static String normalize(String rawStatus) {
-    final normalized = rawStatus
-        .trim()
-        .toUpperCase()
-        .replaceAll('-', '_')
-        .replaceAll(' ', '_');
-    if (normalized == 'PLACED') return 'CREATED';
-    if (normalized == 'INTRANSIT') return 'IN_TRANSIT';
-    if (normalized == 'CANCELED') return 'CANCELLED';
-    if (normalized == 'PICKEDUP' || normalized == 'PICKED_UP') {
-      return 'IN_TRANSIT';
+    final normalized = rawStatus.trim().toUpperCase().replaceAll(
+      RegExp(r'[\s-]+'),
+      '_',
+    );
+    switch (normalized) {
+      case 'PLACED':
+      case 'ORDER_CREATED':
+        return 'CREATED';
+      case 'READY':
+      case 'AVAILABLE':
+        return 'READY_FOR_PICKUP';
+      case 'ACCEPTED':
+      case 'ORDER_ACCEPTED':
+        return 'ASSIGNED';
+      case 'INTRANSIT':
+      case 'PICKEDUP':
+      case 'PICKED_UP':
+      case 'ON_THE_WAY':
+      case 'OUT_FOR_DELIVERY':
+      case 'HEADING_TO_CUSTOMER':
+        return 'IN_TRANSIT';
+      case 'COMPLETED':
+        return 'DELIVERED';
+      case 'CANCELED':
+      case 'REJECTED':
+        return 'CANCELLED';
+      default:
+        return normalized;
     }
-    return normalized;
   }
 
-  static String label(String rawStatus) {
-    switch (normalize(rawStatus)) {
-      case 'PENDING':
-        return 'Pendiente';
-      case 'CREATED':
-        return 'Creado';
-      case 'CONFIRMED':
-        return 'Confirmado';
-      case 'ASSIGNED':
-        return 'Asignado';
-      case 'IN_TRANSIT':
-        return 'En camino';
-      case 'DELIVERED':
-        return 'Entregado';
-      case 'CANCELLED':
-        return 'Cancelado';
-      default:
-        return rawStatus;
-    }
+  static bool isKnown(String rawStatus) {
+    return switch (normalize(rawStatus)) {
+      'PENDING' ||
+      'CREATED' ||
+      'CONFIRMED' ||
+      'READY_FOR_PICKUP' ||
+      'ASSIGNED' ||
+      'IN_TRANSIT' ||
+      'DELIVERED' ||
+      'CANCELLED' => true,
+      _ => false,
+    };
+  }
+
+  static OrderStatusPresentation presentation(
+    String? rawStatus, {
+    OrderFulfillmentType? fulfillmentType = OrderFulfillmentType.delivery,
+    OrderStatusAudience audience = OrderStatusAudience.customer,
+  }) {
+    final normalized = normalize(rawStatus ?? '');
+    return switch (audience) {
+      OrderStatusAudience.customer => _customerPresentation(
+        normalized,
+        fulfillmentType,
+      ),
+      OrderStatusAudience.merchant => _merchantPresentation(
+        normalized,
+        fulfillmentType,
+      ),
+      OrderStatusAudience.courier => _courierPresentation(normalized),
+    };
+  }
+
+  static String label(
+    String rawStatus, {
+    OrderFulfillmentType fulfillmentType = OrderFulfillmentType.delivery,
+  }) {
+    return presentation(rawStatus, fulfillmentType: fulfillmentType).label;
   }
 
   static List<String> timelineStatusesFor(
@@ -70,8 +120,11 @@ class OrderStatusPresenter {
     final statuses = timelineStatusesFor(fulfillmentType);
     final index = statuses.indexOf(normalized);
     if (index >= 0) return index;
+    if (normalized == 'READY_FOR_PICKUP') {
+      return statuses.indexOf('CONFIRMED');
+    }
     if (fulfillmentType == OrderFulfillmentType.pickup &&
-        normalized == 'IN_TRANSIT') {
+        (normalized == 'ASSIGNED' || normalized == 'IN_TRANSIT')) {
       return statuses.indexOf('CONFIRMED');
     }
     return index;
@@ -87,5 +140,229 @@ class OrderStatusPresenter {
     return normalized == 'PENDING' ||
         normalized == 'CREATED' ||
         normalized == 'CONFIRMED';
+  }
+
+  static OrderStatusPresentation _customerPresentation(
+    String status,
+    OrderFulfillmentType? fulfillmentType,
+  ) {
+    final isPickup = fulfillmentType == OrderFulfillmentType.pickup;
+    switch (status) {
+      case 'PENDING':
+      case 'CREATED':
+        return const OrderStatusPresentation(
+          label: 'Recibido',
+          title: '¡Recibimos tu pedido!',
+          message:
+              'El comercio lo revisará en breve. Te avisaremos cuando lo confirme.',
+        );
+      case 'CONFIRMED':
+        return OrderStatusPresentation(
+          label: 'En preparación',
+          title: '¡Tu pedido fue confirmado!',
+          message: isPickup
+              ? 'El comercio ya lo está preparando para que puedas retirarlo.'
+              : 'El comercio ya está preparando tu pedido.',
+        );
+      case 'READY_FOR_PICKUP':
+        return OrderStatusPresentation(
+          label: 'Listo para retirar',
+          title: isPickup
+              ? '¡Tu pedido está listo para retirar!'
+              : '¡Tu pedido está listo!',
+          message: isPickup
+              ? 'Ya puedes acercarte al comercio para retirar tu pedido.'
+              : 'El comercio terminó de prepararlo y pronto será retirado.',
+        );
+      case 'ASSIGNED':
+        if (isPickup) {
+          return const OrderStatusPresentation(
+            label: 'En preparación',
+            title: 'Tu pedido sigue en preparación',
+            message:
+                'El comercio continúa preparando tu pedido para que puedas retirarlo.',
+          );
+        }
+        return const OrderStatusPresentation(
+          label: 'Repartidor asignado',
+          title: '¡Tu pedido ya tiene repartidor!',
+          message: 'Un repartidor fue asignado y pronto pasará a retirarlo.',
+        );
+      case 'IN_TRANSIT':
+        if (isPickup) {
+          return const OrderStatusPresentation(
+            label: 'Listo para retirar',
+            title: '¡Tu pedido está listo para retirar!',
+            message: 'Ya puedes acercarte al comercio para retirar tu pedido.',
+          );
+        }
+        return const OrderStatusPresentation(
+          label: 'En camino',
+          title: '¡Tu pedido está en camino!',
+          message:
+              'El repartidor ya lo retiró y va hacia la dirección de entrega.',
+        );
+      case 'DELIVERED':
+        if (fulfillmentType == null) {
+          return const OrderStatusPresentation(
+            label: 'Completado',
+            title: '¡Pedido completado!',
+            message: 'Tu pedido se completó correctamente.',
+          );
+        }
+        return OrderStatusPresentation(
+          label: isPickup ? 'Retirado' : 'Entregado',
+          title: isPickup ? '¡Pedido retirado!' : '¡Pedido entregado!',
+          message: isPickup
+              ? 'Tu pedido fue retirado correctamente en el local.'
+              : 'Tu pedido llegó a destino. ¡Que lo disfrutes!',
+        );
+      case 'CANCELLED':
+        return const OrderStatusPresentation(
+          label: 'Cancelado',
+          title: 'Tu pedido fue cancelado',
+          message:
+              'Este pedido ya no seguirá en curso. Revisa el detalle para más información.',
+        );
+      default:
+        return const OrderStatusPresentation(
+          label: 'Con novedades',
+          title: 'Hay novedades sobre tu pedido',
+          message:
+              'Tu pedido recibió una actualización. Revisa el detalle para obtener más información.',
+        );
+    }
+  }
+
+  static OrderStatusPresentation _merchantPresentation(
+    String status,
+    OrderFulfillmentType? fulfillmentType,
+  ) {
+    final isPickup = fulfillmentType == OrderFulfillmentType.pickup;
+    switch (status) {
+      case 'PENDING':
+      case 'CREATED':
+        return const OrderStatusPresentation(
+          label: 'Nuevo',
+          title: '¡Tienes un nuevo pedido!',
+          message: 'Revísalo y confírmalo para comenzar a prepararlo.',
+        );
+      case 'CONFIRMED':
+        return const OrderStatusPresentation(
+          label: 'En preparación',
+          title: 'Pedido confirmado',
+          message: 'El pedido ya puede comenzar a prepararse.',
+        );
+      case 'READY_FOR_PICKUP':
+        return OrderStatusPresentation(
+          label: 'Listo para retirar',
+          title: 'Pedido listo para retirar',
+          message: isPickup
+              ? 'El cliente ya puede acercarse a retirar su pedido.'
+              : 'El repartidor ya puede pasar a retirar el pedido.',
+        );
+      case 'ASSIGNED':
+        if (isPickup) {
+          return const OrderStatusPresentation(
+            label: 'En preparación',
+            title: 'Pedido en preparación',
+            message:
+                'Continúa preparando el pedido para el retiro del cliente.',
+          );
+        }
+        return const OrderStatusPresentation(
+          label: 'Repartidor asignado',
+          title: 'Repartidor asignado',
+          message:
+              'Un repartidor pasará a retirar el pedido cuando esté listo.',
+        );
+      case 'IN_TRANSIT':
+        return OrderStatusPresentation(
+          label: isPickup ? 'Retirado' : 'En camino',
+          title: isPickup
+              ? 'Pedido retirado'
+              : 'Pedido retirado por el repartidor',
+          message: isPickup
+              ? 'El cliente retiró el pedido en el local.'
+              : 'El repartidor ya retiró el pedido y va hacia el cliente.',
+        );
+      case 'DELIVERED':
+        if (fulfillmentType == null) {
+          return const OrderStatusPresentation(
+            label: 'Completado',
+            title: 'Pedido completado',
+            message: 'El pedido se completó correctamente.',
+          );
+        }
+        return OrderStatusPresentation(
+          label: isPickup ? 'Retirado' : 'Entregado',
+          title: isPickup ? 'Pedido retirado' : 'Pedido entregado',
+          message: isPickup
+              ? 'El cliente retiró el pedido correctamente.'
+              : 'El pedido fue entregado correctamente al cliente.',
+        );
+      case 'CANCELLED':
+        return const OrderStatusPresentation(
+          label: 'Cancelado',
+          title: 'Pedido cancelado',
+          message: 'Este pedido ya no seguirá en curso.',
+        );
+      default:
+        return const OrderStatusPresentation(
+          label: 'Con novedades',
+          title: 'Hay novedades sobre un pedido',
+          message:
+              'Un pedido recibió una actualización. Revisa el detalle para obtener más información.',
+        );
+    }
+  }
+
+  static OrderStatusPresentation _courierPresentation(String status) {
+    switch (status) {
+      case 'PENDING':
+      case 'CREATED':
+      case 'CONFIRMED':
+      case 'READY_FOR_PICKUP':
+        return const OrderStatusPresentation(
+          label: 'Listo para retirar',
+          title: 'Pedido listo para retirar',
+          message:
+              'El pedido está listo en el comercio. Revisa los detalles antes de comenzar.',
+        );
+      case 'ASSIGNED':
+        return const OrderStatusPresentation(
+          label: 'Asignado',
+          title: 'Nueva entrega asignada',
+          message:
+              'Tienes una nueva entrega. Revisa los detalles para comenzar.',
+        );
+      case 'IN_TRANSIT':
+        return const OrderStatusPresentation(
+          label: 'En camino',
+          title: 'Entrega en curso',
+          message:
+              'El pedido ya fue retirado. Continúa hacia la dirección de entrega.',
+        );
+      case 'DELIVERED':
+        return const OrderStatusPresentation(
+          label: 'Entregado',
+          title: 'Entrega completada',
+          message: 'El pedido fue entregado correctamente.',
+        );
+      case 'CANCELLED':
+        return const OrderStatusPresentation(
+          label: 'Cancelado',
+          title: 'Entrega cancelada',
+          message:
+              'Este pedido ya no debe entregarse. Revisa el detalle para más información.',
+        );
+      default:
+        return const OrderStatusPresentation(
+          label: 'Con novedades',
+          title: 'Hay novedades sobre una entrega',
+          message:
+              'Una entrega recibió una actualización. Revisa los detalles para obtener más información.',
+        );
+    }
   }
 }
