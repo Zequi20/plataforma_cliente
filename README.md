@@ -1,6 +1,8 @@
 # y4pido_app
 
-A new Flutter project.
+Aplicación Flutter para clientes de Y4Pido. El seguimiento distingue la búsqueda
+automática de repartidor (`CONFIRMED`) de una asignación ya aceptada (`ASSIGNED`)
+y habilita la ubicación del repartidor únicamente cuando corresponde.
 
 ## Getting Started
 

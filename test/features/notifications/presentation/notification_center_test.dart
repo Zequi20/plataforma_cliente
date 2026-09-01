@@ -61,7 +61,7 @@ void main() {
     const expectedCopies = <String, (String, String)>{
       'CONFIRMED': (
         '¡Tu pedido fue confirmado!',
-        'El comercio ya está preparando tu pedido.',
+        'Estamos buscando un repartidor disponible. Te avisaremos cuando alguien acepte la entrega.',
       ),
       'PICKED_UP': (
         '¡Tu pedido está en camino!',

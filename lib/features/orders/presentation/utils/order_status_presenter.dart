@@ -142,6 +142,25 @@ class OrderStatusPresenter {
         normalized == 'CONFIRMED';
   }
 
+  static bool isSearchingCourier(
+    String rawStatus, {
+    OrderFulfillmentType fulfillmentType = OrderFulfillmentType.delivery,
+  }) {
+    return fulfillmentType == OrderFulfillmentType.delivery &&
+        normalize(rawStatus) == 'CONFIRMED';
+  }
+
+  static bool canTrackCourier(
+    String rawStatus, {
+    OrderFulfillmentType fulfillmentType = OrderFulfillmentType.delivery,
+  }) {
+    if (fulfillmentType != OrderFulfillmentType.delivery) return false;
+    final normalized = normalize(rawStatus);
+    return normalized == 'ASSIGNED' ||
+        normalized == 'IN_TRANSIT' ||
+        normalized == 'DELIVERED';
+  }
+
   static OrderStatusPresentation _customerPresentation(
     String status,
     OrderFulfillmentType? fulfillmentType,
@@ -158,11 +177,11 @@ class OrderStatusPresenter {
         );
       case 'CONFIRMED':
         return OrderStatusPresentation(
-          label: 'En preparación',
+          label: isPickup ? 'En preparación' : 'Buscando repartidor',
           title: '¡Tu pedido fue confirmado!',
           message: isPickup
               ? 'El comercio ya lo está preparando para que puedas retirarlo.'
-              : 'El comercio ya está preparando tu pedido.',
+              : 'Estamos buscando un repartidor disponible. Te avisaremos cuando alguien acepte la entrega.',
         );
       case 'READY_FOR_PICKUP':
         return OrderStatusPresentation(
@@ -248,10 +267,12 @@ class OrderStatusPresenter {
           message: 'Revísalo y confírmalo para comenzar a prepararlo.',
         );
       case 'CONFIRMED':
-        return const OrderStatusPresentation(
-          label: 'En preparación',
+        return OrderStatusPresentation(
+          label: isPickup ? 'En preparación' : 'Buscando repartidor',
           title: 'Pedido confirmado',
-          message: 'El pedido ya puede comenzar a prepararse.',
+          message: isPickup
+              ? 'El pedido ya puede comenzar a prepararse.'
+              : 'El pedido está confirmado y la asignación automática busca un repartidor.',
         );
       case 'READY_FOR_PICKUP':
         return OrderStatusPresentation(

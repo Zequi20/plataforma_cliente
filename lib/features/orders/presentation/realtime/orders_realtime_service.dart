@@ -105,7 +105,9 @@ class OrdersRealtimeService {
     if (!shouldLeave) return;
 
     _emitOrderLeave(normalizedOrderId);
-    _ref.invalidate(courierLocationProvider(normalizedOrderId));
+    // courierLocationProvider is autoDispose. Invalidating an order that never
+    // reached ASSIGNED would instantiate an unnecessary network request while
+    // the tracking page is being removed.
     _ref.invalidate(realtimeCourierLocationProvider(normalizedOrderId));
   }
 

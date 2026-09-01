@@ -60,15 +60,22 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   @override
   Widget build(BuildContext context) {
     final detailState = ref.watch(orderDetailProvider(widget.orderId));
-    final courierLocationState = ref.watch(
-      courierLocationProvider(widget.orderId),
-    );
-    final realtimeCourierLocation = ref.watch(
-      realtimeCourierLocationProvider(widget.orderId),
-    );
-    final userLocationState = ref.watch(
-      orderTrackingUserLocationProvider(widget.orderId),
-    );
+    final currentOrder = detailState.valueOrNull;
+    final shouldTrackCourier =
+        currentOrder != null &&
+        OrderStatusPresenter.canTrackCourier(
+          currentOrder.status,
+          fulfillmentType: currentOrder.fulfillmentType,
+        );
+    final AsyncValue<CourierLocation?> courierLocationState = shouldTrackCourier
+        ? ref.watch(courierLocationProvider(widget.orderId))
+        : const AsyncData<CourierLocation?>(null);
+    final realtimeCourierLocation = shouldTrackCourier
+        ? ref.watch(realtimeCourierLocationProvider(widget.orderId))
+        : null;
+    final AsyncValue<DeliveryLocation?> userLocationState = shouldTrackCourier
+        ? ref.watch(orderTrackingUserLocationProvider(widget.orderId))
+        : const AsyncData<DeliveryLocation?>(null);
     final courierLocation = _latestCourierLocation(
       courierLocationState.valueOrNull,
       realtimeCourierLocation,
@@ -192,17 +199,21 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
 
   Future<void> _refreshTracking() async {
     ref.invalidate(orderDetailProvider(widget.orderId));
+    final order = await ref.read(orderDetailProvider(widget.orderId).future);
+    if (!OrderStatusPresenter.canTrackCourier(
+      order.status,
+      fulfillmentType: order.fulfillmentType,
+    )) {
+      return;
+    }
     ref.invalidate(courierLocationProvider(widget.orderId));
     ref.invalidate(orderTrackingUserLocationProvider(widget.orderId));
-    final orderFuture = ref.read(orderDetailProvider(widget.orderId).future);
     final locationFuture = ref.read(
       courierLocationProvider(widget.orderId).future,
     );
     final userLocationFuture = ref.read(
       orderTrackingUserLocationProvider(widget.orderId).future,
     );
-
-    await orderFuture;
     try {
       await locationFuture;
     } catch (_) {
@@ -588,18 +599,29 @@ class _OrderTrackingContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        _CourierLocationCard(
-          location: courierLocation,
-          userLocation: userLocation,
-          isCurrentUserLocation: isCurrentUserLocation,
-          isLoading: isCourierLocationLoading,
-          error: courierLocationError,
-          isUserLocationLoading: isUserLocationLoading,
-          userLocationError: userLocationError,
-          onRetry: onRetryCourierLocation,
-          onRetryUserLocation: onRetryUserLocation,
-        ),
-        const SizedBox(height: 12),
+        if (OrderStatusPresenter.isSearchingCourier(
+          order.status,
+          fulfillmentType: order.fulfillmentType,
+        )) ...[
+          const _CourierSearchCard(),
+          const SizedBox(height: 12),
+        ] else if (OrderStatusPresenter.canTrackCourier(
+          order.status,
+          fulfillmentType: order.fulfillmentType,
+        )) ...[
+          _CourierLocationCard(
+            location: courierLocation,
+            userLocation: userLocation,
+            isCurrentUserLocation: isCurrentUserLocation,
+            isLoading: isCourierLocationLoading,
+            error: courierLocationError,
+            isUserLocationLoading: isUserLocationLoading,
+            userLocationError: userLocationError,
+            onRetry: onRetryCourierLocation,
+            onRetryUserLocation: onRetryUserLocation,
+          ),
+          const SizedBox(height: 12),
+        ],
         if (!order.isCustom)
           FilledButton.icon(
             key: const ValueKey('tracking_add_products_button'),
@@ -655,6 +677,50 @@ class _OrderTrackingContent extends StatelessWidget {
       return '$base (±${accuracy.toStringAsFixed(0)} m)';
     }
     return base;
+  }
+}
+
+class _CourierSearchCard extends StatelessWidget {
+  const _CourierSearchCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      key: const ValueKey('courier_search_card'),
+      child: Padding(
+        padding: AppInsets.card,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Buscando repartidor',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'La búsqueda continúa automáticamente hasta que un repartidor acepte. No necesitas hacer nada.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

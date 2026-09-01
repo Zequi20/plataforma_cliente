@@ -64,7 +64,7 @@ void main() {
     test('uses natural customer copy for every real backend status', () {
       const expected = <String, (String, String)>{
         'PLACED': ('Recibido', '¡Recibimos tu pedido!'),
-        'CONFIRMED': ('En preparación', '¡Tu pedido fue confirmado!'),
+        'CONFIRMED': ('Buscando repartidor', '¡Tu pedido fue confirmado!'),
         'ASSIGNED': ('Repartidor asignado', '¡Tu pedido ya tiene repartidor!'),
         'PICKED_UP': ('En camino', '¡Tu pedido está en camino!'),
         'DELIVERED': ('Entregado', '¡Pedido entregado!'),
@@ -80,6 +80,19 @@ void main() {
           isNot(contains(entry.key)),
         );
       }
+    });
+
+    test('distinguishes courier search from an accepted assignment', () {
+      expect(OrderStatusPresenter.isSearchingCourier('CONFIRMED'), isTrue);
+      expect(OrderStatusPresenter.canTrackCourier('CONFIRMED'), isFalse);
+      expect(OrderStatusPresenter.canTrackCourier('ASSIGNED'), isTrue);
+      expect(
+        OrderStatusPresenter.presentation(
+          'CONFIRMED',
+          fulfillmentType: OrderFulfillmentType.pickup,
+        ).label,
+        'En preparación',
+      );
     });
 
     test('uses safe copy for an unknown status', () {
