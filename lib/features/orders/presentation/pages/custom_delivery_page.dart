@@ -58,6 +58,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
         child: Form(
           key: _formKey,
           child: ListView(
+            key: const ValueKey('custom_delivery_form'),
             padding: appKeyboardAwareScrollPadding(context, AppInsets.listPage),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
@@ -73,6 +74,9 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                 point: _originPoint,
                 fallbackCenter: _asuncionCenter,
                 isCapturing: _capturingLocation == 'origin',
+                currentLocationButtonKey: const ValueKey(
+                  'custom_origin_current_location',
+                ),
                 onPointChanged: (point) => setState(() => _originPoint = point),
                 onUseCurrentLocation: () =>
                     _captureCurrentLocation(origin: true),
@@ -115,6 +119,9 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                 point: _destinationPoint,
                 fallbackCenter: _originPoint ?? _asuncionCenter,
                 isCapturing: _capturingLocation == 'destination',
+                currentLocationButtonKey: const ValueKey(
+                  'custom_destination_current_location',
+                ),
                 onPointChanged: (point) =>
                     setState(() => _destinationPoint = point),
                 onUseCurrentLocation: () =>
@@ -330,6 +337,7 @@ class _CustomLocationPicker extends StatelessWidget {
     required this.point,
     required this.fallbackCenter,
     required this.isCapturing,
+    required this.currentLocationButtonKey,
     required this.onPointChanged,
     required this.onUseCurrentLocation,
     this.nameController,
@@ -345,6 +353,7 @@ class _CustomLocationPicker extends StatelessWidget {
   final LatLng? point;
   final LatLng fallbackCenter;
   final bool isCapturing;
+  final Key currentLocationButtonKey;
   final ValueChanged<LatLng> onPointChanged;
   final VoidCallback onUseCurrentLocation;
 
@@ -435,6 +444,7 @@ class _CustomLocationPicker extends StatelessWidget {
                   ),
                 ),
                 TextButton.icon(
+                  key: currentLocationButtonKey,
                   onPressed: isCapturing ? null : onUseCurrentLocation,
                   icon: isCapturing
                       ? const SizedBox.square(

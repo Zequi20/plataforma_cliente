@@ -38,6 +38,45 @@ void main() {
     expect(capturedRequest.queryParameters['roleScope'], isNot('admin'));
   });
 
+  test(
+    'maps order version and update timestamp for realtime reconciliation',
+    () async {
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            handler.resolve(
+              Response<Object?>(
+                requestOptions: options,
+                statusCode: 200,
+                data: const <String, Object?>{
+                  'data': <Object?>[
+                    <String, Object?>{
+                      'id': 77,
+                      'status': 'ASSIGNED',
+                      'version': 4,
+                      'updatedAt': '2026-09-02T17:15:00Z',
+                      'items': <Object?>[],
+                    },
+                  ],
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final repository = ApiOrdersRepository(
+        dio: dio,
+        baseUrl: 'https://orders.test/api/v1',
+      );
+
+      final orders = await repository.listOrders();
+
+      expect(orders.single.version, 4);
+      expect(orders.single.updatedAt, DateTime.utc(2026, 9, 2, 17, 15));
+    },
+  );
+
   test('maps technical availability conflicts to actionable copy', () async {
     final dio = Dio();
     dio.interceptors.add(

@@ -642,6 +642,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         child: Form(
           key: _formKey,
           child: ListView(
+            key: const ValueKey('checkout_form'),
             padding: appKeyboardAwareScrollPadding(context, AppInsets.listPage),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [

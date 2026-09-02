@@ -15,6 +15,8 @@ class OrderSummary {
     this.merchantImageUrl,
     this.productImageUrls = const <String>[],
     this.createdAt,
+    this.updatedAt,
+    this.version,
     this.isCustom = false,
     this.productDescription,
     this.estimatedDeliveryCost,
@@ -31,8 +33,31 @@ class OrderSummary {
   final String? merchantImageUrl;
   final List<String> productImageUrls;
   final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final int? version;
   final bool isCustom;
   final String? productDescription;
   final double? estimatedDeliveryCost;
   final String? priceStatus;
+
+  OrderSummary copyWith({String? status, DateTime? updatedAt, int? version}) {
+    return OrderSummary(
+      id: id,
+      status: status ?? this.status,
+      itemsCount: itemsCount,
+      fulfillmentType: fulfillmentType,
+      totalAmount: totalAmount,
+      currency: currency,
+      merchantName: merchantName,
+      merchantImageUrl: merchantImageUrl,
+      productImageUrls: productImageUrls,
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      version: version ?? this.version,
+      isCustom: isCustom,
+      productDescription: productDescription,
+      estimatedDeliveryCost: estimatedDeliveryCost,
+      priceStatus: priceStatus,
+    );
+  }
 }

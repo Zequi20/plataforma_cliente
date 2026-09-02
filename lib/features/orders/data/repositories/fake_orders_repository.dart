@@ -239,6 +239,8 @@ class FakeOrdersRepository implements OrdersRepository {
             merchantImageUrl: null,
             productImageUrls: const <String>[],
             createdAt: order.createdAt,
+            updatedAt: order.updatedAt,
+            version: order.version,
             isCustom: order.isCustom,
             productDescription: order.customRequest?.productDescription,
             estimatedDeliveryCost: order.estimatedDeliveryCost,

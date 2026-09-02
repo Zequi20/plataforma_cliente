@@ -366,6 +366,8 @@ class ApiOrdersRepository implements OrdersRepository {
         'createdOn',
         'date',
       ]),
+      updatedAt: _readDateTime(json, const ['updatedAt', 'updated_at']),
+      version: _readInt(json, const ['version']),
       isCustom: isCustom,
       productDescription: customRequest?.productDescription,
       estimatedDeliveryCost: _readDouble(json, const ['estimatedDeliveryCost']),

@@ -47,6 +47,29 @@ class OrderDetail {
   final String? priceStatus;
 
   bool get isPriceConfirmed => priceStatus?.toUpperCase() == 'CONFIRMED';
+
+  OrderDetail copyWith({String? status, int? version, DateTime? updatedAt}) {
+    return OrderDetail(
+      id: id,
+      status: status ?? this.status,
+      items: items,
+      version: version ?? this.version,
+      fulfillmentType: fulfillmentType,
+      totalAmount: totalAmount,
+      currency: currency,
+      merchantName: merchantName,
+      merchantId: merchantId,
+      address: address,
+      deliveryLocation: deliveryLocation,
+      notes: notes,
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      isCustom: isCustom,
+      customRequest: customRequest,
+      estimatedDeliveryCost: estimatedDeliveryCost,
+      priceStatus: priceStatus,
+    );
+  }
 }
 
 @immutable

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
@@ -7,6 +10,7 @@ import '../../../auth/domain/entities/app_role.dart';
 import '../../data/repositories/api_orders_repository.dart';
 import '../../domain/entities/courier_location.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import 'order_realtime_update.dart';
 import '../viewmodels/courier_location_viewmodel.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
 import '../viewmodels/orders_viewmodel.dart';
@@ -40,11 +44,15 @@ final ordersRealtimeBootstrapProvider = Provider<void>((ref) {
 class OrdersRealtimeService {
   OrdersRealtimeService(this._ref);
 
+  static const Duration _reconciliationInterval = Duration(seconds: 30);
+
   final Ref _ref;
   final Set<String> _joinedOrderIds = <String>{};
 
   io.Socket? _socket;
   String? _currentToken;
+  String? _currentUserId;
+  Timer? _reconciliationTimer;
   bool _isDisposed = false;
 
   void connect({required String token}) {
@@ -65,6 +73,7 @@ class OrdersRealtimeService {
 
     _closeSocket(clearJoinedOrders: false);
     _currentToken = normalizedToken;
+    _currentUserId = _userIdFromAccessToken(normalizedToken);
 
     final bearerToken = normalizedToken.startsWith('Bearer ')
         ? normalizedToken
@@ -80,6 +89,7 @@ class OrdersRealtimeService {
       'reconnection': true,
       'reconnectionDelay': 1000,
       'reconnectionDelayMax': 8000,
+      'forceNew': true,
     });
 
     _registerHandlers(socket);
@@ -113,7 +123,9 @@ class OrdersRealtimeService {
 
   void disconnect() {
     _currentToken = null;
+    _currentUserId = null;
     _closeSocket(clearJoinedOrders: true);
+    _ref.read(orderRealtimeUpdatesProvider.notifier).clear();
   }
 
   void dispose() {
@@ -122,6 +134,8 @@ class OrdersRealtimeService {
   }
 
   void _closeSocket({required bool clearJoinedOrders}) {
+    _reconciliationTimer?.cancel();
+    _reconciliationTimer = null;
     final socket = _socket;
     _socket = null;
 
@@ -137,8 +151,10 @@ class OrdersRealtimeService {
   void _registerHandlers(io.Socket socket) {
     socket.onConnect((_) {
       _debugLog('connected: ${socket.id}');
+      _emitUserJoin();
       _invalidateOrdersHistory();
       _rejoinTrackedOrders();
+      _startReconciliation();
     });
 
     socket.on('connect_error', (error) {
@@ -150,12 +166,15 @@ class OrdersRealtimeService {
     });
 
     socket.onDisconnect((_) {
+      _reconciliationTimer?.cancel();
+      _reconciliationTimer = null;
       _debugLog('disconnected');
     });
 
     socket.on('order.created', _handleUserScopeEvent);
     socket.on('order.assigned', _handleUserScopeEvent);
     socket.on('order.updated', _handleUserScopeEvent);
+    socket.on('order.status_changed', _handleUserScopeEvent);
     socket.on('order.price_confirmed', _handleUserScopeEvent);
     socket.on('order.items_updated', _handleUserScopeEvent);
     socket.on('order.deleted', _handleDeletedEvent);
@@ -171,6 +190,25 @@ class OrdersRealtimeService {
     }
   }
 
+  void _emitUserJoin() {
+    final socket = _socket;
+    if (socket == null || !socket.connected) return;
+
+    socket.emitWithAck(
+      'users.join',
+      <String, String>{'userId': ?_currentUserId},
+      ack: (dynamic payload) {
+        if (payload is! Map) return;
+        if (payload['ok'] == true) {
+          _invalidateOrdersHistory();
+          return;
+        }
+        final error = payload['error']?.toString() ?? 'join rejected';
+        _debugLog('users.join rejected: $error');
+      },
+    );
+  }
+
   void _emitOrderJoin(String orderId) {
     final socket = _socket;
     if (socket == null || !socket.connected) return;
@@ -181,7 +219,14 @@ class OrdersRealtimeService {
       ack: (dynamic payload) {
         if (payload is! Map) return;
         final ok = payload['ok'] == true;
-        if (ok) return;
+        if (ok) {
+          // Releer después de confirmar el room cierra la ventana entre el
+          // primer GET y el join, especialmente corta en pedidos libres.
+          if (_joinedOrderIds.contains(orderId)) {
+            _invalidateOrderDetail(orderId);
+          }
+          return;
+        }
         final error = payload['error']?.toString() ?? 'join rejected';
         _debugLog('orders.join rejected for $orderId: $error');
       },
@@ -196,8 +241,9 @@ class OrdersRealtimeService {
   }
 
   void _handleUserScopeEvent(dynamic payload) {
+    _applyRealtimeUpdate(payload);
     _invalidateOrdersHistory();
-    final orderIds = _extractOrderIds(payload);
+    final orderIds = orderIdsFromRealtimePayload(payload);
     if (orderIds.isEmpty) {
       _invalidateTrackedOrderDetails();
       return;
@@ -208,8 +254,9 @@ class OrdersRealtimeService {
   }
 
   void _handleOrderScopeEvent(dynamic payload) {
+    _applyRealtimeUpdate(payload);
     _invalidateOrdersHistory();
-    final orderIds = _extractOrderIds(payload);
+    final orderIds = orderIdsFromRealtimePayload(payload);
     if (orderIds.isEmpty) {
       _invalidateTrackedOrderDetails();
       return;
@@ -221,13 +268,14 @@ class OrdersRealtimeService {
 
   void _handleDeletedEvent(dynamic payload) {
     _invalidateOrdersHistory();
-    final orderIds = _extractOrderIds(payload);
+    final orderIds = orderIdsFromRealtimePayload(payload);
     if (orderIds.isEmpty) {
       _invalidateTrackedOrderDetails();
       return;
     }
 
     for (final orderId in orderIds) {
+      _ref.read(orderRealtimeUpdatesProvider.notifier).remove(orderId);
       if (_joinedOrderIds.remove(orderId)) {
         _emitOrderLeave(orderId);
       }
@@ -268,49 +316,48 @@ class OrdersRealtimeService {
     }
   }
 
-  Set<String> _extractOrderIds(dynamic payload) {
-    final ids = <String>{};
-    _collectOrderIdFromMap(_asMap(payload), ids);
-    return ids;
+  void _applyRealtimeUpdate(dynamic payload) {
+    if (_isDisposed) return;
+    final update = orderRealtimeUpdateFromPayload(payload);
+    if (update == null) return;
+    _ref.read(orderRealtimeUpdatesProvider.notifier).apply(update);
   }
 
-  Map<dynamic, dynamic>? _asMap(dynamic value) {
-    if (value is Map) return value;
-    return null;
+  void _startReconciliation() {
+    _reconciliationTimer?.cancel();
+    _reconciliationTimer = Timer.periodic(
+      _reconciliationInterval,
+      (_) => _reconcileOrders(),
+    );
   }
 
-  void _collectOrderIdFromMap(Map<dynamic, dynamic>? map, Set<String> ids) {
-    if (map == null) return;
-
-    _addOrderIdCandidate(map['id'], ids);
-    _addOrderIdCandidate(map['orderId'], ids);
-    _addOrderIdCandidate(map['order_id'], ids);
-
-    _addOrderIdCandidates(map['orderIds'], ids);
-    _addOrderIdCandidates(map['order_ids'], ids);
-    _addOrderIdCandidates(map['ids'], ids);
-
-    _collectOrderIdFromMap(_asMap(map['order']), ids);
-    _collectOrderIdFromMap(_asMap(map['data']), ids);
-    _collectOrderIdFromMap(_asMap(map['payload']), ids);
-  }
-
-  void _addOrderIdCandidates(dynamic rawValue, Set<String> ids) {
-    if (rawValue is! Iterable) return;
-    for (final value in rawValue) {
-      if (value is Map) {
-        _collectOrderIdFromMap(value, ids);
-        continue;
-      }
-      _addOrderIdCandidate(value, ids);
+  void _reconcileOrders() {
+    if (_isDisposed || !(_socket?.connected ?? false)) return;
+    _invalidateOrdersHistory();
+    for (final orderId in _joinedOrderIds) {
+      _invalidateOrderDetail(orderId);
+      _ref.invalidate(courierLocationProvider(orderId));
     }
   }
 
-  void _addOrderIdCandidate(dynamic rawValue, Set<String> ids) {
-    if (rawValue == null) return;
-    final orderId = rawValue.toString().trim();
-    if (orderId.isEmpty) return;
-    ids.add(orderId);
+  String? _userIdFromAccessToken(String accessToken) {
+    final token = accessToken.replaceFirst(
+      RegExp(r'^Bearer\s+', caseSensitive: false),
+      '',
+    );
+    final segments = token.split('.');
+    if (segments.length < 2) return null;
+
+    try {
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(segments[1]))),
+      );
+      if (payload is! Map) return null;
+      final userId = payload['sub']?.toString().trim();
+      return userId == null || userId.isEmpty ? null : userId;
+    } catch (_) {
+      return null;
+    }
   }
 
   void _debugLog(String message) {

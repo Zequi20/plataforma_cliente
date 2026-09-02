@@ -12,6 +12,7 @@ import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../utils/order_status_presenter.dart';
+import '../realtime/order_realtime_update.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
 import '../widgets/order_status_chip.dart';
 import 'order_tracking_page.dart';
@@ -122,6 +123,7 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
   @override
   Widget build(BuildContext context) {
     final ordersState = ref.watch(ordersHistoryViewModelProvider);
+    final realtimeUpdates = ref.watch(orderRealtimeUpdatesProvider);
     final trimmedQuery = _searchQuery.trim();
     final hasQuery = trimmedQuery.isNotEmpty;
 
@@ -142,7 +144,14 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                 return _buildMessageList(context, 'Aún no hay pedidos.');
               }
 
-              final filteredOrders = _filteredOrders(orders);
+              final presentedOrders = <OrderSummary>[
+                for (final order in orders)
+                  orderSummaryWithRealtimeUpdate(
+                    order,
+                    realtimeUpdates[order.id],
+                  ),
+              ];
+              final filteredOrders = _filteredOrders(presentedOrders);
               final showNoResults = hasQuery && filteredOrders.isEmpty;
 
               return ListView.separated(

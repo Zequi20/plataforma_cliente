@@ -16,6 +16,7 @@ import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../realtime/orders_realtime_service.dart';
+import '../realtime/order_realtime_update.dart';
 import '../utils/order_status_presenter.dart';
 import '../viewmodels/courier_location_viewmodel.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
@@ -60,7 +61,15 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   @override
   Widget build(BuildContext context) {
     final detailState = ref.watch(orderDetailProvider(widget.orderId));
-    final currentOrder = detailState.valueOrNull;
+    final realtimeUpdate = ref.watch(
+      orderRealtimeUpdatesProvider.select(
+        (updates) => updates[widget.orderId.trim()],
+      ),
+    );
+    final loadedOrder = detailState.valueOrNull;
+    final currentOrder = loadedOrder == null
+        ? null
+        : orderDetailWithRealtimeUpdate(loadedOrder, realtimeUpdate);
     final shouldTrackCourier =
         currentOrder != null &&
         OrderStatusPresenter.canTrackCourier(
@@ -94,35 +103,43 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
                 ref.invalidate(orderDetailProvider(widget.orderId));
               },
             ),
-            data: (order) => _OrderTrackingContent(
-              order: order,
-              courierLocation: courierLocation,
-              userLocation:
-                  userLocationState.valueOrNull ?? order.deliveryLocation,
-              isCurrentUserLocation: userLocationState.valueOrNull != null,
-              isCourierLocationLoading:
-                  courierLocation == null && courierLocationState.isLoading,
-              courierLocationError: courierLocation == null
-                  ? courierLocationState.error
-                  : null,
-              isUserLocationLoading:
-                  userLocationState.valueOrNull == null &&
-                  userLocationState.isLoading,
-              userLocationError: userLocationState.valueOrNull == null
-                  ? userLocationState.error
-                  : null,
-              isOpeningCommerce: _isNavigatingToCommerce,
-              addItemsUnavailableReason: _addItemsUnavailableReason(order),
-              onOpenCommerce: () => _openCommerce(order),
-              onRetryCourierLocation: () {
-                ref.invalidate(courierLocationProvider(widget.orderId));
-              },
-              onRetryUserLocation: () {
-                ref.invalidate(
-                  orderTrackingUserLocationProvider(widget.orderId),
-                );
-              },
-            ),
+            data: (order) {
+              final presentedOrder = orderDetailWithRealtimeUpdate(
+                order,
+                realtimeUpdate,
+              );
+              return _OrderTrackingContent(
+                order: presentedOrder,
+                courierLocation: courierLocation,
+                userLocation:
+                    userLocationState.valueOrNull ?? order.deliveryLocation,
+                isCurrentUserLocation: userLocationState.valueOrNull != null,
+                isCourierLocationLoading:
+                    courierLocation == null && courierLocationState.isLoading,
+                courierLocationError: courierLocation == null
+                    ? courierLocationState.error
+                    : null,
+                isUserLocationLoading:
+                    userLocationState.valueOrNull == null &&
+                    userLocationState.isLoading,
+                userLocationError: userLocationState.valueOrNull == null
+                    ? userLocationState.error
+                    : null,
+                isOpeningCommerce: _isNavigatingToCommerce,
+                addItemsUnavailableReason: _addItemsUnavailableReason(
+                  presentedOrder,
+                ),
+                onOpenCommerce: () => _openCommerce(presentedOrder),
+                onRetryCourierLocation: () {
+                  ref.invalidate(courierLocationProvider(widget.orderId));
+                },
+                onRetryUserLocation: () {
+                  ref.invalidate(
+                    orderTrackingUserLocationProvider(widget.orderId),
+                  );
+                },
+              );
+            },
           ),
         ),
       ),
