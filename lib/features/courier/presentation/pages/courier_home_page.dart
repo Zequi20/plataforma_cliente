@@ -13,7 +13,7 @@ class CourierHomePage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Portal repartidor'),
+        title: const Text('Panel del repartidor'),
         actions: [
           const NotificationBellButton(),
           IconButton(
@@ -44,17 +44,19 @@ class CourierHomePage extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'La sesión quedó asociada al rol de repartidor. Este portal ya quedó separado del flujo de cliente para conectar asignaciones, ruta y estados de entrega.',
+                        'Consulta desde aquí tus entregas asignadas, rutas y avances.',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Email: ${user?.email ?? '-'}',
+                        'Correo electrónico: ${user?.email ?? '-'}',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Courier ID: ${user?.courierId ?? 'pendiente de exponer en backend'}',
+                        user?.courierId == null
+                            ? 'El perfil de repartidor todavía no está asociado a esta cuenta.'
+                            : 'Perfil de repartidor asociado correctamente.',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],

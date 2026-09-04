@@ -149,8 +149,15 @@ OrderFulfillmentType? _fulfillmentTypeFromData(Map<String, dynamic> data) {
       _readText(data['deliveryType']) ??
       _readText(data['delivery_type']) ??
       _readText(data['fulfillment']);
-  final normalized = raw?.toUpperCase();
-  if (normalized != 'DELIVERY' && normalized != 'PICKUP') return null;
+  final normalized = raw?.trim().toUpperCase().replaceAll(
+    RegExp(r'[\s-]+'),
+    '_',
+  );
+  if (normalized != 'DELIVERY' &&
+      normalized != 'PICKUP' &&
+      normalized != 'PICK_UP') {
+    return null;
+  }
   return orderFulfillmentTypeFromRaw(normalized);
 }
 
@@ -163,6 +170,11 @@ String? _readStatus(Map<String, dynamic> data) {
 }
 
 String? _inferStatusFromSource(String source) {
+  if (source.contains('in_progress') ||
+      source.contains('processing') ||
+      source.contains('preparing')) {
+    return 'PREPARING';
+  }
   if (source.contains('ready_for_pickup') || source.endsWith('.ready')) {
     return 'READY_FOR_PICKUP';
   }
@@ -191,7 +203,7 @@ bool _containsTechnicalText(String text) {
   final normalized = text.trim();
   if (normalized.isEmpty) return false;
   if (RegExp(
-    r'\b(status|state|enum|payload|id)\b',
+    r'\b(status|state|enum|payload|id|pickup|checkout|delivery|merchant|courier|customer)\b',
     caseSensitive: false,
   ).hasMatch(normalized)) {
     return true;
@@ -200,12 +212,12 @@ bool _containsTechnicalText(String text) {
     return true;
   }
   if (RegExp(
-    r'\b(PENDING|PLACED|CREATED|CONFIRMED|READY|AVAILABLE|ASSIGNED|ACCEPTED|PICKEDUP|DELIVERED|COMPLETED|CANCELED|CANCELLED|REJECTED)\b',
+    r'\b(PENDING|PLACED|CREATED|CONFIRMED|IN_PROGRESS|PROCESSING|PREPARING|READY|READY_FOR_PICKUP|AVAILABLE|ASSIGNED|ACCEPTED|PICKEDUP|PICKED_UP|ON_THE_WAY|IN_TRANSIT|DELIVERED|COMPLETED|CANCELED|CANCELLED|REJECTED|PICK_UP|PICKUP|DELIVERY)\b',
     caseSensitive: false,
   ).hasMatch(normalized)) {
     return true;
   }
-  return RegExp(r'^[A-Z][A-Z0-9]{2,}$').hasMatch(normalized);
+  return RegExp(r'\b[A-Z][A-Z0-9]{2,}\b').hasMatch(normalized);
 }
 
 String? _formatTotal(Map<String, dynamic> data) {

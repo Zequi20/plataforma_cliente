@@ -507,7 +507,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                             ? 'Revisar carrito'
                             : _isUpdatingOrder
                             ? 'Agregar al pedido'
-                            : 'Ir al checkout',
+                            : 'Ver resumen del pedido',
                       ),
               ),
             ),
@@ -997,7 +997,6 @@ class _ProductDetailsDialog extends StatelessWidget {
         ? '-'
         : productDescription;
     final imageUrl = product.imageUrl?.trim();
-    final sku = product.sku?.trim();
     final category = product.category?.trim();
     final serviceMode = product.hasExplicitServiceMode
         ? product.serviceMode.label
@@ -1022,48 +1021,17 @@ class _ProductDetailsDialog extends StatelessWidget {
               const SizedBox(height: AppSpacing.lg),
               _ProductAvailabilityNotice(product: product),
               const SizedBox(height: AppSpacing.lg),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _ProductDetailField(label: 'ID', value: product.id),
-                  ),
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(
-                    child: _ProductDetailField(
-                      label: 'Commerce ID',
-                      value: product.commerceId,
-                    ),
-                  ),
-                ],
-              ),
               _ProductDetailField(label: 'Tipo', value: product.type.label),
               _ProductDetailField(
                 label: 'Estado',
                 value: product.availabilityStatus.label,
               ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _ProductDetailField(
-                      label: 'SKU',
-                      value: sku == null || sku.isEmpty ? '-' : sku,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(
-                    child: _ProductDetailField(
-                      label: 'Categoría',
-                      value: category == null || category.isEmpty
-                          ? '-'
-                          : category,
-                    ),
-                  ),
-                ],
+              _ProductDetailField(
+                label: 'Categoría',
+                value: category == null || category.isEmpty ? '-' : category,
               ),
               _ProductDetailField(
-                label: 'Modo de servicio',
+                label: 'Modalidad del servicio',
                 value: serviceMode,
               ),
               _ProductDetailField(label: 'Descripción', value: description),

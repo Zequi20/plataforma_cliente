@@ -80,6 +80,20 @@ int? resolveErrorStatusCode(DioException error, {ProblemDetails? details}) {
   return error.response?.statusCode ?? details?.status;
 }
 
+/// Returns backend copy only when it is suitable for direct presentation.
+///
+/// Problem details remain available unchanged for application logic and
+/// diagnostics. This guard prevents API field names, internal values and
+/// untranslated server messages from leaking into the interface.
+String? safeProblemMessage(
+  ProblemDetails? details, {
+  bool preferViolation = false,
+}) {
+  final message = details?.message(preferViolation: preferViolation);
+  if (message == null || _looksTechnicalOrUntranslated(message)) return null;
+  return message;
+}
+
 extension DioProblemDetailsX on DioException {
   ProblemDetails? get problemDetails => tryParseProblemDetails(response?.data);
 }
@@ -183,4 +197,32 @@ String? _normalizeText(Object? value) {
   }
   final text = value.toString().trim();
   return text.isEmpty ? null : text;
+}
+
+bool _looksTechnicalOrUntranslated(String message) {
+  final text = message.trim();
+  if (text.isEmpty) return false;
+
+  if (RegExp(
+    r'https?://|urn:|application/problem\+json',
+    caseSensitive: false,
+  ).hasMatch(text)) {
+    return true;
+  }
+  if (RegExp(r'[{}<>]|\b[a-z]+[A-Z][A-Za-z0-9]*\b').hasMatch(text)) {
+    return true;
+  }
+  if (RegExp(r'\b[A-Z0-9]+(?:_[A-Z0-9]+)+\b').hasMatch(text)) {
+    return true;
+  }
+  if (RegExp(r'\b[A-Z][A-Z0-9]{2,}\b').hasMatch(text)) {
+    return true;
+  }
+  if (RegExp(
+    r'\b(?:id|status|state|enum|payload|token|pickup|checkout|delivery|merchant|courier|customer|validation|failed|failure|invalid|must|required|request|unauthorized|forbidden|conflict|not found|not available|unavailable|server|product|products|order|orders|item|items|quantity|field|property)\b',
+    caseSensitive: false,
+  ).hasMatch(text)) {
+    return true;
+  }
+  return false;
 }

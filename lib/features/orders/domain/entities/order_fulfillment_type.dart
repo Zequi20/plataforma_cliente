@@ -13,7 +13,7 @@ extension OrderFulfillmentTypeX on OrderFulfillmentType {
   String get label {
     switch (this) {
       case OrderFulfillmentType.delivery:
-        return 'Delivery';
+        return 'Entrega a domicilio';
       case OrderFulfillmentType.pickup:
         return 'Retiro en local';
     }
@@ -23,12 +23,15 @@ extension OrderFulfillmentTypeX on OrderFulfillmentType {
 }
 
 OrderFulfillmentType orderFulfillmentTypeFromRaw(String? raw) {
-  final normalized = raw?.trim().toUpperCase();
+  final normalized = raw?.trim().toUpperCase().replaceAll(
+    RegExp(r'[\s-]+'),
+    '_',
+  );
   if (normalized == null || normalized.isEmpty) {
     return OrderFulfillmentType.delivery;
   }
 
-  if (normalized == 'PICKUP') {
+  if (normalized == 'PICKUP' || normalized == 'PICK_UP') {
     return OrderFulfillmentType.pickup;
   }
   return OrderFulfillmentType.delivery;

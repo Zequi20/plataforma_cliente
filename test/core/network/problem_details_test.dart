@@ -29,6 +29,19 @@ void main() {
         equals('Quantity must be greater than zero'),
       );
       expect(details?.firstViolationMessage, isNotNull);
+      expect(safeProblemMessage(details, preferViolation: true), isNull);
+    });
+
+    test('allows natural Spanish details intended for the interface', () {
+      final details = tryParseProblemDetails({
+        'status': 400,
+        'detail': 'Revisa la dirección antes de continuar.',
+      });
+
+      expect(
+        safeProblemMessage(details),
+        'Revisa la dirección antes de continuar.',
+      );
     });
 
     test('returns null for payloads that are not problem details', () {

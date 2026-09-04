@@ -156,7 +156,7 @@ class FakeOrdersRepository implements OrdersRepository {
     final orderIndex = _orders.indexWhere((order) => order.id == orderId);
     if (orderIndex < 0) {
       throw const OrderCreationException(
-        'No se encontro el pedido solicitado.',
+        'No se encontró el pedido solicitado.',
       );
     }
 
@@ -260,7 +260,7 @@ class FakeOrdersRepository implements OrdersRepository {
       }
     }
 
-    throw const OrderHistoryException('No se encontro el pedido solicitado.');
+    throw const OrderHistoryException('No se encontró el pedido solicitado.');
   }
 
   @override
@@ -290,7 +290,7 @@ class FakeOrdersRepository implements OrdersRepository {
 
     if (deliveryLocation == null) {
       throw const OrderCreationException(
-        'Ingresa la dirección de entrega o usa tu ubicación GPS.',
+        'Ingresa la dirección de entrega o usa tu ubicación actual.',
       );
     }
     return _gpsAddressFallback(deliveryLocation);
@@ -301,7 +301,7 @@ class FakeOrdersRepository implements OrdersRepository {
     if (!_isValidCoordinate(location.latitude, min: -90, max: 90) ||
         !_isValidCoordinate(location.longitude, min: -180, max: 180)) {
       throw const OrderCreationException(
-        'Las coordenadas GPS no son válidas para el pedido.',
+        'La ubicación seleccionada no es válida para el pedido.',
       );
     }
 

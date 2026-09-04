@@ -4,10 +4,13 @@ import 'package:y4pido_app/features/catalog/domain/entities/product.dart';
 void main() {
   group('product availability states', () {
     test('defines the four customer-facing labels', () {
-      expect(ProductAvailabilityStatus.available.label, 'Activo');
-      expect(ProductAvailabilityStatus.paused.label, 'Pausado');
+      expect(ProductAvailabilityStatus.available.label, 'Disponible');
+      expect(
+        ProductAvailabilityStatus.paused.label,
+        'No disponible temporalmente',
+      );
       expect(ProductAvailabilityStatus.outOfStock.label, 'Sin stock');
-      expect(ProductAvailabilityStatus.inactive.label, 'Inactivo');
+      expect(ProductAvailabilityStatus.inactive.label, 'No disponible');
     });
 
     test('only active products are purchasable', () {

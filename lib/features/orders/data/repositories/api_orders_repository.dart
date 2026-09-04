@@ -552,7 +552,7 @@ class ApiOrdersRepository implements OrdersRepository {
     }
 
     throw const OrderCreationException(
-      'Ingresa la dirección de entrega o usa tu ubicación GPS.',
+      'Ingresa la dirección de entrega o usa tu ubicación actual.',
     );
   }
 
@@ -569,7 +569,7 @@ class ApiOrdersRepository implements OrdersRepository {
     if (!_isValidCoordinate(deliveryLocation.latitude, min: -90, max: 90) ||
         !_isValidCoordinate(deliveryLocation.longitude, min: -180, max: 180)) {
       throw const OrderCreationException(
-        'Las coordenadas GPS no son válidas para el pedido.',
+        'La ubicación seleccionada no es válida para el pedido.',
       );
     }
 
@@ -806,7 +806,10 @@ class ApiOrdersRepository implements OrdersRepository {
     if (_isUnavailableProductsProblem(problem, statusCode)) {
       return 'Algunos productos de tu carrito ya no están disponibles. Actualiza el carrito y elimínalos o reemplázalos para continuar.';
     }
-    final problemMessage = problem?.message(preferViolation: statusCode == 400);
+    final problemMessage = safeProblemMessage(
+      problem,
+      preferViolation: statusCode == 400,
+    );
     if (problemMessage != null) {
       return problemMessage;
     }
@@ -832,7 +835,10 @@ class ApiOrdersRepository implements OrdersRepository {
   String _resolveOrderHistoryError(DioException error) {
     final problem = error.problemDetails;
     final statusCode = resolveErrorStatusCode(error, details: problem);
-    final problemMessage = problem?.message(preferViolation: statusCode == 400);
+    final problemMessage = safeProblemMessage(
+      problem,
+      preferViolation: statusCode == 400,
+    );
     if (problemMessage != null) {
       return problemMessage;
     }
@@ -841,16 +847,16 @@ class ApiOrdersRepository implements OrdersRepository {
       return 'No pudimos conectarnos. Revisa tu conexión e intenta nuevamente.';
     }
     if (statusCode == 400) {
-      return 'La solicitud para consultar pedidos no es valida.';
+      return 'No se pudo consultar los pedidos porque la solicitud no es válida.';
     }
     if (statusCode == 401 || statusCode == 403) {
       return 'No tienes permisos para ver pedidos.';
     }
     if (statusCode == 404) {
-      return 'No se encontro el pedido solicitado.';
+      return 'No se encontró el pedido solicitado.';
     }
     if (statusCode == 429) {
-      return 'Demasiadas solicitudes. Intenta mas tarde.';
+      return 'Realizaste demasiados intentos. Intenta más tarde.';
     }
     if (statusCode >= 500) {
       return 'El servidor de pedidos no responde correctamente.';
@@ -864,7 +870,10 @@ class ApiOrdersRepository implements OrdersRepository {
     if (_isUnavailableProductsProblem(problem, statusCode)) {
       return 'Algunos productos seleccionados ya no están disponibles. Actualiza el carrito y elimínalos o reemplázalos para continuar.';
     }
-    final problemMessage = problem?.message(preferViolation: statusCode == 400);
+    final problemMessage = safeProblemMessage(
+      problem,
+      preferViolation: statusCode == 400,
+    );
     if (problemMessage != null) {
       return problemMessage;
     }

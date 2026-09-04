@@ -143,6 +143,25 @@ void main() {
     );
   });
 
+  test('accepts PICK_UP as a local-order modality variant', () {
+    final notification = appNotificationFromRemoteMessage(
+      const RemoteMessage(
+        data: <String, dynamic>{
+          'template': 'order.status_changed',
+          'status': 'DELIVERED',
+          'fulfillment_type': 'PICK_UP',
+        },
+      ),
+    );
+
+    expect(notification, isNotNull);
+    expect(notification!.title, '¡Pedido retirado!');
+    expect(
+      '${notification.title} ${notification.body}',
+      isNot(contains('PICK_UP')),
+    );
+  });
+
   test('uses neutral wording when completion type is unavailable', () {
     final notification = appNotificationFromRemoteMessage(
       const RemoteMessage(
@@ -163,6 +182,8 @@ void main() {
       ('Tu pedido cambió a PICK_UP', 'Estado actualizado: PICK_UP'),
       ('Order Update', 'Order status changed to IN_TRANSIT'),
       ('ORDER_ACCEPTED', 'Status: ORDER_ACCEPTED'),
+      ('Pickup ready', 'Your pickup order is ready'),
+      ('Checkout completed', 'Delivery order completed'),
     ];
 
     for (final copy in technicalMessages) {

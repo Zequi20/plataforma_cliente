@@ -30,6 +30,21 @@ void main() {
       expect(OrderStatusPresenter.timelineIndex('placed'), equals(0));
     });
 
+    test('maps processing variants to natural preparation copy', () {
+      for (final status in const <String>[
+        'IN_PROGRESS',
+        'PROCESSING',
+        'BEING_PREPARED',
+      ]) {
+        expect(OrderStatusPresenter.normalize(status), equals('PREPARING'));
+        expect(OrderStatusPresenter.label(status), equals('En preparación'));
+        expect(
+          OrderStatusPresenter.timelineIndex(status),
+          equals(OrderStatusPresenter.timelineStatuses.indexOf('CONFIRMED')),
+        );
+      }
+    });
+
     test('allows adding items only for early order states', () {
       expect(OrderStatusPresenter.canAddItems('PENDING'), isTrue);
       expect(OrderStatusPresenter.canAddItems('CREATED'), isTrue);
@@ -65,6 +80,7 @@ void main() {
       const expected = <String, (String, String)>{
         'PLACED': ('Recibido', '¡Recibimos tu pedido!'),
         'CONFIRMED': ('Buscando repartidor', '¡Tu pedido fue confirmado!'),
+        'IN_PROGRESS': ('En preparación', 'Tu pedido está en preparación'),
         'ASSIGNED': ('Repartidor asignado', '¡Tu pedido ya tiene repartidor!'),
         'PICKED_UP': ('En camino', '¡Tu pedido está en camino!'),
         'DELIVERED': ('Entregado', '¡Pedido entregado!'),

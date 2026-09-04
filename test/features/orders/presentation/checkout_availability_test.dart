@@ -257,7 +257,7 @@ void main() {
 
     expect(
       find.text(
-        'Pausado: El comercio lo pausó temporalmente. '
+        'No disponible temporalmente: El comercio no lo ofrece temporalmente. '
         'No puedes agregarlo ni comprarlo.',
       ),
       findsOneWidget,

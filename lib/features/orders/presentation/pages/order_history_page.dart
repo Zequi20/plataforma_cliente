@@ -383,7 +383,7 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
     values.add(
       order.isCustom
           ? 'Pedido libre'
-          : '${order.itemsCount} item${order.itemsCount == 1 ? '' : 's'}',
+          : '${order.itemsCount} ${order.itemsCount == 1 ? 'ítem' : 'ítems'}',
     );
 
     final totalAmount = order.totalAmount;

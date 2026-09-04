@@ -33,10 +33,10 @@ enum ProductAvailabilityStatus { available, paused, outOfStock, inactive }
 extension ProductAvailabilityStatusPresentation on ProductAvailabilityStatus {
   String get label {
     return switch (this) {
-      ProductAvailabilityStatus.available => 'Activo',
-      ProductAvailabilityStatus.paused => 'Pausado',
+      ProductAvailabilityStatus.available => 'Disponible',
+      ProductAvailabilityStatus.paused => 'No disponible temporalmente',
       ProductAvailabilityStatus.outOfStock => 'Sin stock',
-      ProductAvailabilityStatus.inactive => 'Inactivo',
+      ProductAvailabilityStatus.inactive => 'No disponible',
     };
   }
 
@@ -45,11 +45,11 @@ extension ProductAvailabilityStatusPresentation on ProductAvailabilityStatus {
       ProductAvailabilityStatus.available =>
         'Disponible para agregar al carrito y comprar.',
       ProductAvailabilityStatus.paused =>
-        'El comercio lo pausó temporalmente. No puedes agregarlo ni comprarlo.',
+        'El comercio no lo ofrece temporalmente. No puedes agregarlo ni comprarlo.',
       ProductAvailabilityStatus.outOfStock =>
         'No tiene stock en este momento. No puedes agregarlo ni comprarlo.',
       ProductAvailabilityStatus.inactive =>
-        'El comercio lo desactivó. Ya no está disponible para comprar.',
+        'El comercio ya no lo ofrece. No está disponible para comprar.',
     };
   }
 
@@ -73,9 +73,9 @@ ProductAvailabilityStatus productAvailabilityStatusFromRaw(
 }
 
 enum ServiceMode {
-  delivery(apiValue: 'delivery', label: 'Solo domicilio'),
-  local(apiValue: 'local', label: 'Solo en local'),
-  both(apiValue: 'both', label: 'Domicilio y local');
+  delivery(apiValue: 'delivery', label: 'Solo con entrega a domicilio'),
+  local(apiValue: 'local', label: 'Solo con retiro en local'),
+  both(apiValue: 'both', label: 'Entrega a domicilio o retiro en local');
 
   const ServiceMode({required this.apiValue, required this.label});
 

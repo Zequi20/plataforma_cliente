@@ -271,7 +271,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
         content: Text(
           estimate == null
               ? 'Buscaremos un repartidor. El precio final queda pendiente de confirmación.'
-              : 'Delivery estimado: ${CurrencyFormatter.formatGuarani(estimate)}. '
+              : 'Costo estimado de entrega: ${CurrencyFormatter.formatGuarani(estimate)}. '
                     'El precio final queda pendiente de confirmación.',
         ),
         actions: [
@@ -439,7 +439,7 @@ class _CustomLocationPicker extends StatelessWidget {
                   child: Text(
                     point == null
                         ? 'Toca el mapa para marcar el punto.'
-                        : '${point!.latitude.toStringAsFixed(6)}, ${point!.longitude.toStringAsFixed(6)}',
+                        : 'Punto seleccionado en el mapa.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

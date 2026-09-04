@@ -168,7 +168,7 @@ void main() {
       find.byKey(const ValueKey('product_details_availability_paused')),
       findsOneWidget,
     );
-    expect(find.textContaining('pausó temporalmente'), findsOneWidget);
+    expect(find.textContaining('no lo ofrece temporalmente'), findsOneWidget);
 
     await tester.tap(find.text('Cerrar'));
     await tester.pumpAndSettle();
@@ -288,16 +288,25 @@ void main() {
       findsOneWidget,
     );
     for (final expectedText in const <String>[
-      'SKU',
-      'SKU-ACTIVE',
       'Categoría',
       'Categoría de prueba',
-      'Modo de servicio',
+      'Modalidad del servicio',
       '-',
     ]) {
       expect(
         find.descendant(of: dialogContent, matching: find.text(expectedText)),
         findsOneWidget,
+      );
+    }
+    for (final technicalText in const <String>[
+      'ID',
+      'Commerce ID',
+      'SKU',
+      'SKU-ACTIVE',
+    ]) {
+      expect(
+        find.descendant(of: dialogContent, matching: find.text(technicalText)),
+        findsNothing,
       );
     }
   });

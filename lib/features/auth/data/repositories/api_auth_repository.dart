@@ -456,7 +456,7 @@ class ApiAuthRepository implements AuthRepository {
     );
     if (availableRoles.isEmpty) {
       throw const AuthRoleMismatchException(
-        'Tu cuenta no tiene un rol habilitado para esta aplicación.',
+        'Tu cuenta no está habilitada para usar esta aplicación.',
       );
     }
     if (!availableRoles.contains(_appRole)) {
@@ -537,7 +537,7 @@ class ApiAuthRepository implements AuthRepository {
       }
     }
 
-    return 'Esta es la app para clientes. Tu cuenta no tiene habilitado el rol de cliente.';
+    return 'Esta es la app para clientes. Tu cuenta no está habilitada para realizar compras.';
   }
 
   String? _readAccessToken(Map<String, dynamic>? data) {

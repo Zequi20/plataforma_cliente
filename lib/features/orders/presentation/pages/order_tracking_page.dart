@@ -343,7 +343,7 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
       return 'Este pedido ya no permite agregar ítems.';
     }
     if (order.version == null) {
-      return 'No se pudo obtener la versión actual del pedido.';
+      return 'Actualiza el pedido para ver la información más reciente.';
     }
     final merchantId = order.merchantId?.trim() ?? '';
     final merchantName = order.merchantName?.trim() ?? '';
@@ -495,11 +495,9 @@ class _OrderTrackingContent extends StatelessWidget {
                 if (order.fulfillmentType.requiresAddress &&
                     order.address != null &&
                     order.address!.isNotEmpty)
-                  _InfoLine(label: 'Dirección', value: order.address!),
-                if (order.deliveryLocation != null)
                   _InfoLine(
-                    label: 'Coordenadas',
-                    value: _formatCoordinates(order.deliveryLocation!),
+                    label: 'Dirección',
+                    value: _friendlyAddress(order.address!),
                   ),
                 if (order.createdAt != null)
                   _InfoLine(
@@ -593,7 +591,7 @@ class _OrderTrackingContent extends StatelessWidget {
                 if (order.isCustom && order.estimatedDeliveryCost != null) ...[
                   const SizedBox(height: 8),
                   _InfoLine(
-                    label: 'Delivery estimado',
+                    label: 'Costo estimado de entrega',
                     value: CurrencyFormatter.formatGuarani(
                       order.estimatedDeliveryCost!,
                     ),
@@ -685,15 +683,11 @@ class _OrderTrackingContent extends StatelessWidget {
     return '$day/$month/$year $hour:$minute';
   }
 
-  String _formatCoordinates(DeliveryLocation location) {
-    final base =
-        '${location.latitude.toStringAsFixed(6)}, '
-        '${location.longitude.toStringAsFixed(6)}';
-    final accuracy = location.accuracyMeters;
-    if (accuracy != null && accuracy.isFinite && accuracy > 0) {
-      return '$base (±${accuracy.toStringAsFixed(0)} m)';
+  String _friendlyAddress(String address) {
+    if (address.trimLeft().toUpperCase().startsWith('GPS ')) {
+      return 'Ubicación indicada en el mapa';
     }
-    return base;
+    return address;
   }
 }
 
@@ -801,44 +795,15 @@ class _CourierLocationCard extends StatelessWidget {
                   label: isCurrentUserLocation
                       ? 'Mi ubicación'
                       : 'Punto de entrega',
-                  value:
-                      '${userLocation!.latitude.toStringAsFixed(6)}, '
-                      '${userLocation!.longitude.toStringAsFixed(6)}',
+                  value: 'Visible en el mapa',
                 ),
               if (!isCurrentUserLocation && isUserLocationLoading)
                 const _UserLocationLoading()
               else if (!isCurrentUserLocation && userLocationError != null)
                 _UserLocationError(onRetry: onRetryUserLocation),
               _InfoLine(
-                label: 'Repartidor',
-                value:
-                    '${location.latitude.toStringAsFixed(6)}, '
-                    '${location.longitude.toStringAsFixed(6)}',
-              ),
-              if (location.accuracyMeters != null)
-                _InfoLine(
-                  label: 'Precisión',
-                  value: '±${location.accuracyMeters!.toStringAsFixed(1)} m',
-                ),
-              if (location.heading != null)
-                _InfoLine(
-                  label: 'Rumbo',
-                  value: '${location.heading!.toStringAsFixed(1)}°',
-                ),
-              if (location.speedMetersPerSecond != null)
-                _InfoLine(
-                  label: 'Velocidad',
-                  value:
-                      '${location.speedMetersPerSecond!.toStringAsFixed(2)} m/s '
-                      '(${(location.speedMetersPerSecond! * 3.6).toStringAsFixed(1)} km/h)',
-                ),
-              _InfoLine(
-                label: 'Capturada',
+                label: 'Última actualización',
                 value: _formatLocationDate(location.capturedAt),
-              ),
-              _InfoLine(
-                label: 'Recibida',
-                value: _formatLocationDate(location.receivedAt),
               ),
             ] else if (isLoading)
               const Row(

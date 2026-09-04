@@ -13,7 +13,7 @@ class MerchantHomePage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Portal comercio'),
+        title: const Text('Panel del comercio'),
         actions: [
           const NotificationBellButton(),
           IconButton(
@@ -38,23 +38,25 @@ class MerchantHomePage extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Panel del comerciante',
+                        'Panel del comercio',
                         key: const ValueKey('merchant_home_title'),
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'La sesión quedó asociada al rol de comerciante. Desde aquí podés conectar el flujo operativo del negocio sin mezclarlo con el home del cliente.',
+                        'Gestiona desde aquí los pedidos y la operación de tu comercio.',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Email: ${user?.email ?? '-'}',
+                        'Correo electrónico: ${user?.email ?? '-'}',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Merchant ID: ${user?.merchantId ?? 'pendiente de exponer en backend'}',
+                        user?.merchantId == null
+                            ? 'El comercio todavía no está asociado a esta cuenta.'
+                            : 'Comercio asociado correctamente.',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],

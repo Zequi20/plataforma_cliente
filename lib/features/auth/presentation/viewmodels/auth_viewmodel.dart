@@ -191,7 +191,7 @@ class AuthViewModel extends Notifier<AuthState> {
       }
 
       if (statusCode == 400) {
-        return problem?.message(preferViolation: true) ??
+        return safeProblemMessage(problem, preferViolation: true) ??
             'Los datos de inicio de sesión no son válidos.';
       }
       if (statusCode == 401) {
@@ -207,7 +207,7 @@ class AuthViewModel extends Notifier<AuthState> {
         return 'El servidor de autenticación no responde correctamente.';
       }
 
-      return problem?.message() ??
+      return safeProblemMessage(problem) ??
           'No se pudo iniciar sesión. Intenta nuevamente.';
     }
     return 'No se pudo iniciar sesión. Intenta nuevamente.';

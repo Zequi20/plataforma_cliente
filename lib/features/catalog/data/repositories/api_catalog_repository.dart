@@ -456,29 +456,32 @@ class ApiCatalogRepository implements CatalogRepository {
   String _resolveCatalogError(DioException error) {
     final problem = error.problemDetails;
     final statusCode = resolveErrorStatusCode(error, details: problem);
-    final problemMessage = problem?.message(preferViolation: statusCode == 400);
+    final problemMessage = safeProblemMessage(
+      problem,
+      preferViolation: statusCode == 400,
+    );
     if (problemMessage != null) {
       return problemMessage;
     }
 
     if (statusCode == null) {
-      return 'No se pudo conectar con el servidor de catalogo.';
+      return 'No se pudo conectar con el catálogo.';
     }
     if (statusCode == 400) {
-      return 'La solicitud para consultar el catalogo no es valida.';
+      return 'No se pudo consultar el catálogo porque la solicitud no es válida.';
     }
     if (statusCode == 401 || statusCode == 403) {
-      return 'No tienes permisos para consultar el catalogo.';
+      return 'Tu cuenta no permite consultar el catálogo.';
     }
     if (statusCode == 404) {
-      return 'No se encontraron recursos en el catalogo.';
+      return 'No encontramos información en el catálogo.';
     }
     if (statusCode == 429) {
-      return 'Demasiadas solicitudes. Intenta mas tarde.';
+      return 'Realizaste demasiados intentos. Intenta más tarde.';
     }
     if (statusCode >= 500) {
-      return 'El servidor de catalogo no responde correctamente.';
+      return 'El catálogo no está disponible por el momento.';
     }
-    return 'No se pudo consultar el catalogo.';
+    return 'No se pudo consultar el catálogo.';
   }
 }

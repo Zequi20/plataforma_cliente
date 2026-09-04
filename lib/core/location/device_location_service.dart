@@ -74,7 +74,7 @@ class GeolocatorDeviceLocationService implements DeviceLocationService {
       throw const DeviceLocationException(
         failure: DeviceLocationFailure.unavailable,
         message:
-            'No pudimos obtener tu ubicación. Revisa la señal del GPS e intenta nuevamente.',
+            'No pudimos obtener tu ubicación. Revisa la señal e intenta nuevamente.',
       );
     }
   }
@@ -88,7 +88,7 @@ class GeolocatorDeviceLocationService implements DeviceLocationService {
     if (permission == LocationPermission.denied) {
       throw const DeviceLocationException(
         failure: DeviceLocationFailure.permissionDenied,
-        message: 'Necesitamos acceso a tu ubicación para poder usar el GPS.',
+        message: 'Necesitamos acceso a tu ubicación para continuar.',
       );
     }
     if (permission == LocationPermission.deniedForever) {

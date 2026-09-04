@@ -172,11 +172,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
     return switch (_itemProfile) {
       _CheckoutItemProfile.products =>
-        'Usa tu ubicación GPS para completar la dirección de entrega.',
+        'Usa tu ubicación actual para completar la dirección de entrega.',
       _CheckoutItemProfile.services =>
-        'Usa tu ubicación GPS para completar la dirección del servicio.',
+        'Usa tu ubicación actual para completar la dirección del servicio.',
       _CheckoutItemProfile.mixed =>
-        'Usa tu ubicación GPS para completar la dirección.',
+        'Usa tu ubicación actual para completar la dirección.',
     };
   }
 
@@ -220,7 +220,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         latitude: result.latitude,
         longitude: result.longitude,
       );
-      _addressController.text = gpsAddress;
+      _addressController.text = 'Ubicación actual seleccionada';
 
       setState(() {
         _deliveryLocation = DeliveryLocation(
@@ -294,19 +294,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     required double longitude,
   }) {
     return 'GPS ${_formatCoordinate(latitude)}, ${_formatCoordinate(longitude)}';
-  }
-
-  String get _locationSummary {
-    final location = _deliveryLocation;
-    if (location == null) return '';
-    final base =
-        '${_formatCoordinate(location.latitude)}, '
-        '${_formatCoordinate(location.longitude)}';
-    final accuracy = location.accuracyMeters;
-    if (accuracy != null && accuracy.isFinite && accuracy > 0) {
-      return '$base (±${accuracy.toStringAsFixed(0)} m)';
-    }
-    return base;
   }
 
   Future<bool> _revalidateAvailability({bool showFailureDialog = false}) async {
@@ -488,7 +475,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       await showGenericErrorDialog(
         context,
         title: 'Error al actualizar pedido',
-        details: 'No se pudo obtener la versión actual del pedido.',
+        details:
+            'No tenemos la información más reciente del pedido. Vuelve al detalle, actualízalo e intenta nuevamente.',
       );
       return;
     }
@@ -571,7 +559,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         context,
         title: _isUpdatingOrder
             ? 'Error al actualizar pedido'
-            : 'Error en checkout',
+            : 'No pudimos finalizar la compra',
         details: error.message,
       );
     } catch (_) {
@@ -580,7 +568,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         context,
         title: _isUpdatingOrder
             ? 'Error al actualizar pedido'
-            : 'Error en checkout',
+            : 'No pudimos finalizar la compra',
         details: _isUpdatingOrder
             ? 'No se pudo actualizar el pedido. Intenta nuevamente.'
             : 'No se pudo enviar el pedido. Intenta nuevamente.',
@@ -610,9 +598,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   String get _addressHint {
     return switch (_itemProfile) {
-      _CheckoutItemProfile.products => 'Se completa automáticamente con GPS',
-      _CheckoutItemProfile.services => 'Se completa automáticamente con GPS',
-      _CheckoutItemProfile.mixed => 'Se completa automáticamente con GPS',
+      _CheckoutItemProfile.products => 'Se completa con tu ubicación actual',
+      _CheckoutItemProfile.services => 'Se completa con tu ubicación actual',
+      _CheckoutItemProfile.mixed => 'Se completa con tu ubicación actual',
     };
   }
 
@@ -622,7 +610,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final totalAmount = _isUpdatingOrder ? _subtotal : _total;
     final confirmLabel = _isUpdatingOrder
         ? 'Agregar al pedido'
-        : 'Confirmar pedido';
+        : 'Finalizar compra';
     final hasValidCart =
         _lines.isNotEmpty &&
         _hasVerifiedAvailability &&
@@ -636,7 +624,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isUpdatingOrder ? 'Agregar ítems' : 'Checkout'),
+        title: Text(_isUpdatingOrder ? 'Agregar ítems' : 'Resumen del pedido'),
       ),
       body: AppGradientSurface(
         child: Form(
@@ -722,8 +710,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                               labelText: 'Dirección',
                               hintText: _addressHint,
                               helperText: _deliveryLocation == null
-                                  ? 'Este campo solo se completa con tu GPS.'
-                                  : 'Ubicación GPS capturada.',
+                                  ? 'Usa el botón para seleccionar tu ubicación.'
+                                  : 'Ubicación lista para usar.',
                             ),
                             validator: _validateAddress,
                             readOnly: true,
@@ -761,7 +749,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           if (_deliveryLocation != null) ...[
                             const SizedBox(height: 8),
                             Text(
-                              'Coordenadas: $_locationSummary',
+                              'Usaremos el punto seleccionado como destino.',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             Align(
@@ -1034,8 +1022,8 @@ class _FulfillmentPresentation {
     return switch (profile) {
       _CheckoutItemProfile.products => const _FulfillmentPresentation(
         title: 'Modalidad de pedido',
-        deliveryLabel: 'Delivery',
-        pickupLabel: 'Pickup',
+        deliveryLabel: 'Entrega a domicilio',
+        pickupLabel: 'Retiro en local',
         deliveryTagline: 'Te lo llevamos',
         pickupTagline: 'Retiras en local',
         deliveryDescription:
@@ -1046,8 +1034,8 @@ class _FulfillmentPresentation {
       ),
       _CheckoutItemProfile.services => const _FulfillmentPresentation(
         title: 'Modalidad del servicio',
-        deliveryLabel: 'A domicilio',
-        pickupLabel: 'En local',
+        deliveryLabel: 'Entrega a domicilio',
+        pickupLabel: 'Retiro en local',
         deliveryTagline: 'Vamos hasta tu dirección',
         pickupTagline: 'Asistes al comercio',
         deliveryDescription:
@@ -1059,8 +1047,8 @@ class _FulfillmentPresentation {
       ),
       _CheckoutItemProfile.mixed => const _FulfillmentPresentation(
         title: 'Modalidad de entrega y servicio',
-        deliveryLabel: 'Domicilio',
-        pickupLabel: 'Retiro/local',
+        deliveryLabel: 'Entrega a domicilio',
+        pickupLabel: 'Retiro en local',
         deliveryTagline: 'Entrega + servicio en sitio',
         pickupTagline: 'Retiro + servicio en local',
         deliveryDescription:

@@ -41,7 +41,16 @@ class OrderStatusPresenter {
         return 'CREATED';
       case 'READY':
       case 'AVAILABLE':
+      case 'READY_FOR_DELIVERY':
         return 'READY_FOR_PICKUP';
+      case 'IN_PROGRESS':
+      case 'PROCESSING':
+      case 'PREPARING':
+      case 'BEING_PREPARED':
+        return 'PREPARING';
+      case 'SEARCHING_COURIER':
+      case 'AWAITING_COURIER':
+        return 'CONFIRMED';
       case 'ACCEPTED':
       case 'ORDER_ACCEPTED':
         return 'ASSIGNED';
@@ -51,11 +60,16 @@ class OrderStatusPresenter {
       case 'ON_THE_WAY':
       case 'OUT_FOR_DELIVERY':
       case 'HEADING_TO_CUSTOMER':
+      case 'DISPATCHED':
         return 'IN_TRANSIT';
       case 'COMPLETED':
+      case 'DONE':
+      case 'FULFILLED':
         return 'DELIVERED';
       case 'CANCELED':
       case 'REJECTED':
+      case 'DECLINED':
+      case 'VOIDED':
         return 'CANCELLED';
       default:
         return normalized;
@@ -67,6 +81,7 @@ class OrderStatusPresenter {
       'PENDING' ||
       'CREATED' ||
       'CONFIRMED' ||
+      'PREPARING' ||
       'READY_FOR_PICKUP' ||
       'ASSIGNED' ||
       'IN_TRANSIT' ||
@@ -121,6 +136,9 @@ class OrderStatusPresenter {
     final index = statuses.indexOf(normalized);
     if (index >= 0) return index;
     if (normalized == 'READY_FOR_PICKUP') {
+      return statuses.indexOf('CONFIRMED');
+    }
+    if (normalized == 'PREPARING') {
       return statuses.indexOf('CONFIRMED');
     }
     if (fulfillmentType == OrderFulfillmentType.pickup &&
@@ -182,6 +200,12 @@ class OrderStatusPresenter {
           message: isPickup
               ? 'El comercio ya lo está preparando para que puedas retirarlo.'
               : 'Estamos buscando un repartidor disponible. Te avisaremos cuando alguien acepte la entrega.',
+        );
+      case 'PREPARING':
+        return const OrderStatusPresentation(
+          label: 'En preparación',
+          title: 'Tu pedido está en preparación',
+          message: 'El comercio está preparando tu pedido.',
         );
       case 'READY_FOR_PICKUP':
         return OrderStatusPresentation(
@@ -274,6 +298,12 @@ class OrderStatusPresenter {
               ? 'El pedido ya puede comenzar a prepararse.'
               : 'El pedido está confirmado y la asignación automática busca un repartidor.',
         );
+      case 'PREPARING':
+        return const OrderStatusPresentation(
+          label: 'En preparación',
+          title: 'Pedido en preparación',
+          message: 'El pedido se está preparando.',
+        );
       case 'READY_FOR_PICKUP':
         return OrderStatusPresentation(
           label: 'Listo para retirar',
@@ -349,6 +379,12 @@ class OrderStatusPresenter {
           title: 'Pedido listo para retirar',
           message:
               'El pedido está listo en el comercio. Revisa los detalles antes de comenzar.',
+        );
+      case 'PREPARING':
+        return const OrderStatusPresentation(
+          label: 'En preparación',
+          title: 'Pedido en preparación',
+          message: 'El comercio todavía está preparando el pedido.',
         );
       case 'ASSIGNED':
         return const OrderStatusPresentation(

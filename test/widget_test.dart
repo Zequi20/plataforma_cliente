@@ -196,7 +196,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('place_order_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Checkout'), findsOneWidget);
+    expect(find.text('Resumen del pedido'), findsOneWidget);
+    expect(find.text('Finalizar compra'), findsOneWidget);
+    expect(find.text('Checkout'), findsNothing);
+    expect(find.text('Pickup'), findsNothing);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('checkout_address')),
       160,
@@ -347,7 +350,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('place_order_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Checkout'), findsOneWidget);
+    expect(find.text('Resumen del pedido'), findsOneWidget);
+    expect(find.text('Finalizar compra'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('checkout_address')),
       160,
@@ -439,17 +443,15 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Ubicación del repartidor'), findsOneWidget);
-    expect(find.text('Mi ubicación: -25.300000, -57.660000'), findsOneWidget);
-    expect(find.text('Repartidor: -25.286460, -57.647000'), findsOneWidget);
+    expect(find.text('Mi ubicación: Visible en el mapa'), findsOneWidget);
     final markerLayer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
     final userMarker = markerLayer.markers.singleWhere(
       (marker) => marker.key == const ValueKey('user_location_marker'),
     );
     expect(userMarker.point.latitude, -25.3);
     expect(userMarker.point.longitude, -57.66);
-    expect(find.text('Precisión: ±8.4 m'), findsOneWidget);
-    expect(find.text('Rumbo: 145.2°'), findsOneWidget);
-    expect(find.text('Velocidad: 6.10 m/s (22.0 km/h)'), findsOneWidget);
+    expect(find.textContaining('Última actualización:'), findsOneWidget);
+    expect(find.textContaining('-25.286460'), findsNothing);
   });
 
   testWidgets('Home search page opens and shows catalog results', (

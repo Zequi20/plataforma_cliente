@@ -144,7 +144,7 @@ Future<void> _addCatalogItem(WidgetTester tester, String itemId) async {
 Future<void> _openCheckout(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('place_order_button')));
   await tester.pumpAndSettle();
-  expect(find.text('Checkout'), findsOneWidget);
+  expect(find.text('Resumen del pedido'), findsOneWidget);
   expect(find.text('Disponibilidad verificada'), findsOneWidget);
 }
 
@@ -327,7 +327,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
 
         expect(find.text('Pedido libre registrado'), findsOneWidget);
-        expect(find.textContaining('Delivery estimado'), findsOneWidget);
+        expect(
+          find.textContaining('Costo estimado de entrega'),
+          findsOneWidget,
+        );
         await tester.tap(find.text('Continuar'));
         await tester.pumpAndSettle();
 
