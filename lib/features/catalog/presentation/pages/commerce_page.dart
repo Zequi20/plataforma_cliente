@@ -13,9 +13,9 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/repositories/catalog_repository.dart';
-import '../../../orders/domain/repositories/orders_repository.dart';
+import '../../../orders/presentation/models/order_checkout_result.dart';
 import '../../../orders/presentation/pages/checkout_page.dart';
-import '../../../orders/presentation/pages/order_tracking_page.dart';
+import '../../../orders/presentation/pages/order_confirmation_page.dart';
 import '../../../orders/presentation/viewmodels/orders_history_viewmodel.dart';
 import '../viewmodels/commerce_products_viewmodel.dart';
 
@@ -196,18 +196,19 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     });
 
     try {
-      final result = await Navigator.of(context).push<OrderCreationResult>(
-        MaterialPageRoute<OrderCreationResult>(
-          builder: (_) => CheckoutPage(
-            commerce: widget.commerce,
-            lines: lines,
-            orderIdToUpdate: widget.orderIdToUpdate,
-            orderVersionToUpdate: widget.orderVersionToUpdate,
-            onCartChanged: _syncCartFromCheckout,
-          ),
-        ),
-      );
-      if (!mounted || result == null) return;
+      final checkoutResult = await Navigator.of(context)
+          .push<OrderCheckoutResult>(
+            MaterialPageRoute<OrderCheckoutResult>(
+              builder: (_) => CheckoutPage(
+                commerce: widget.commerce,
+                lines: lines,
+                orderIdToUpdate: widget.orderIdToUpdate,
+                orderVersionToUpdate: widget.orderVersionToUpdate,
+                onCartChanged: _syncCartFromCheckout,
+              ),
+            ),
+          );
+      if (!mounted || checkoutResult == null) return;
 
       setState(() {
         _selectedQuantities.clear();
@@ -219,26 +220,23 @@ class _CommercePageState extends ConsumerState<CommercePage> {
         ref.invalidate(orderDetailProvider(widget.orderIdToUpdate!.trim()));
       }
 
-      AppToast.show(
-        context,
-        type: AppToastType.success,
-        message: _isUpdatingOrder
-            ? 'Los productos se agregaron correctamente a tu pedido.'
-            : 'Tu pedido fue confirmado y ya estamos procesándolo.',
-      );
-
       if (_isUpdatingOrder) {
+        AppToast.show(
+          context,
+          type: AppToastType.success,
+          message: 'Los productos se agregaron correctamente a tu pedido.',
+        );
         Navigator.of(context).pop();
         return;
       }
 
-      final orderId = result.orderId?.trim();
-      if (orderId == null || orderId.isEmpty) return;
+      final confirmation = checkoutResult.confirmation;
+      if (confirmation == null) return;
 
       if (!mounted) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => OrderTrackingPage(orderId: orderId),
+          builder: (_) => OrderConfirmationPage(order: confirmation),
         ),
       );
     } finally {

@@ -17,6 +17,7 @@ import '../../domain/entities/delivery_location.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_item_input.dart';
 import '../../domain/repositories/orders_repository.dart';
+import '../models/order_checkout_result.dart';
 import '../viewmodels/orders_viewmodel.dart';
 
 class CheckoutPage extends ConsumerStatefulWidget {
@@ -531,7 +532,53 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             );
 
       if (!mounted) return;
-      Navigator.of(context).pop(result);
+      if (_isUpdatingOrder) {
+        Navigator.of(context).pop(OrderCheckoutResult(creationResult: result));
+        return;
+      }
+
+      final orderId = result.orderId?.trim();
+      if (orderId == null || orderId.isEmpty) {
+        await showGenericErrorDialog(
+          context,
+          title: 'No pudimos confirmar el pedido',
+          details:
+              'El pedido fue enviado, pero no recibimos su identificador. '
+              'Revisa tus pedidos antes de volver a intentarlo.',
+        );
+        return;
+      }
+
+      final normalizedNotes = _notesController.text.trim();
+      final normalizedStatus = result.status?.trim();
+      Navigator.of(context).pop(
+        OrderCheckoutResult(
+          creationResult: result,
+          confirmation: OrderConfirmationData(
+            orderId: orderId,
+            status: normalizedStatus == null || normalizedStatus.isEmpty
+                ? 'CREATED'
+                : normalizedStatus,
+            items: <OrderConfirmationItem>[
+              for (final line in _lines)
+                OrderConfirmationItem(
+                  name: line.product.name,
+                  quantity: line.quantity,
+                  lineTotal: line.lineTotal,
+                ),
+            ],
+            totalAmount: result.totalAmount ?? _total,
+            currency: _orderCurrency,
+            fulfillmentType: _fulfillmentType,
+            merchantName: widget.commerce.name,
+            address: submittedLocation?.addressLabel ?? submittedAddress,
+            notes: normalizedNotes.isEmpty ? null : normalizedNotes,
+            estimatedDeliveryMinutes: _fulfillmentType.requiresAddress
+                ? widget.commerce.deliveryMinutes
+                : null,
+          ),
+        ),
+      );
     } on OrderCreationException catch (error) {
       if (!mounted) return;
 

@@ -221,7 +221,30 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
     await tester.pumpAndSettle();
 
+    expect(
+      find.byKey(const ValueKey('order_confirmation_content')),
+      findsOneWidget,
+    );
+    expect(find.text('Pedido realizado correctamente'), findsOneWidget);
     expect(find.text('Pedido #o_2000'), findsOneWidget);
+    expect(find.text('Pizza Margarita'), findsOneWidget);
+    expect(find.text('1 ×'), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const ValueKey('order_confirmation_content')),
+      const Offset(0, -500),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Entrega a domicilio'), findsOneWidget);
+    expect(find.text('Recibido'), findsOneWidget);
+    expect(find.text('CREATED'), findsNothing);
+
+    await tester.tap(
+      find.byKey(const ValueKey('order_confirmation_tracking_button')),
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('Estado del pedido'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('order_tracking_content')),
@@ -367,7 +390,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Pedido #o_2000'), findsOneWidget);
-    expect(find.text('Modalidad: Retiro en local'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('order_confirmation_content')),
+      findsOneWidget,
+    );
+
+    await tester.drag(
+      find.byKey(const ValueKey('order_confirmation_content')),
+      const Offset(0, -500),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Retiro en local'), findsOneWidget);
+    expect(find.text('Dirección de entrega'), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('commerce_product_list')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('order_confirmation_content')),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('checkout_form')), findsNothing);
   });
 
   testWidgets('Open orders history and navigate to tracking page', (

@@ -152,6 +152,14 @@ Future<void> _confirmCheckout(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
   await tester.pumpAndSettle();
   expect(find.text('Pedido #o_2000'), findsOneWidget);
+  expect(
+    find.byKey(const ValueKey('order_confirmation_content')),
+    findsOneWidget,
+  );
+  await tester.tap(
+    find.byKey(const ValueKey('order_confirmation_tracking_button')),
+  );
+  await tester.pumpAndSettle();
   expect(find.byKey(const ValueKey('order_tracking_content')), findsOneWidget);
 }
 

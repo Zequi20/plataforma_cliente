@@ -317,6 +317,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Hay productos no disponibles'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('order_confirmation_content')),
+      findsNothing,
+    );
     expect(orders.createCalls, 0);
     expect(catalog.availabilityChecks, 2);
   });
@@ -354,6 +358,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Catalog items not available'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('order_confirmation_content')),
+        findsNothing,
+      );
       expect(orders.createCalls, 1);
       expect(catalog.availabilityChecks, 3);
     },
