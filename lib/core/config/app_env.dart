@@ -21,6 +21,11 @@ class AppEnv {
     defaultValue: 'https://yapido-notify-svc.onrender.com/api/v1',
   );
 
+  static const String feedbackBaseUrl = String.fromEnvironment(
+    'FEEDBACK_BASE_URL',
+    defaultValue: 'https://yapido-notify-svc.onrender.com/api/v1',
+  );
+
   static const String ordersSocketPath = String.fromEnvironment(
     'SOCKET_PATH',
     defaultValue: '/ws',

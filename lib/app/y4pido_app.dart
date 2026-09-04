@@ -9,6 +9,7 @@ import '../features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../features/catalog/presentation/pages/home_page.dart';
 import '../features/catalog/presentation/realtime/catalog_realtime_service.dart';
 import '../features/courier/presentation/pages/courier_home_page.dart';
+import '../features/experience_feedback/presentation/widgets/experience_feedback_prompt_host.dart';
 import '../features/merchant/presentation/pages/merchant_home_page.dart';
 import '../features/notifications/data/notification_device_service.dart';
 import '../features/notifications/data/remote_message_notification_mapper.dart';
@@ -352,11 +353,17 @@ class AuthGate extends ConsumerWidget {
 
     switch (user.role) {
       case AppRole.customer:
-        return const HomePage();
+        return ExperienceFeedbackPromptHost(
+          user: user,
+          child: const HomePage(),
+        );
       case AppRole.merchant:
         return const MerchantHomePage();
       case AppRole.courier:
-        return const CourierHomePage();
+        return ExperienceFeedbackPromptHost(
+          user: user,
+          child: const CourierHomePage(),
+        );
     }
   }
 }
