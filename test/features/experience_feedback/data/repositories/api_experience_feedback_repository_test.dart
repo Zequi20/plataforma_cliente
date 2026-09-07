@@ -9,6 +9,7 @@ void main() {
     'posts the general app feedback payload without operational IDs',
     () async {
       final dio = Dio();
+      dio.options.headers['Authorization'] = 'Bearer customer-access-token';
       late RequestOptions capturedRequest;
       dio.interceptors.add(
         InterceptorsWrapper(
@@ -32,12 +33,17 @@ void main() {
           rating: 5,
           comment: '  Muy fácil de usar.  ',
           createdAt: DateTime.utc(2026, 9, 3, 14, 30),
+          idempotencyKey: 'customer-feedback-1',
         ),
       );
 
       expect(capturedRequest.path, 'https://feedback.test/api/v1/feedback');
       expect(capturedRequest.method, 'POST');
-      expect(capturedRequest.headers['Idempotency-Key'], isNotEmpty);
+      expect(
+        capturedRequest.headers['Authorization'],
+        'Bearer customer-access-token',
+      );
+      expect(capturedRequest.headers['Idempotency-Key'], 'customer-feedback-1');
       expect(capturedRequest.data, <String, Object?>{
         'userId': 42,
         'userType': 'CUSTOMER',
@@ -77,6 +83,7 @@ void main() {
         rating: 1,
         comment: '   ',
         createdAt: DateTime.utc(2026, 9, 3),
+        idempotencyKey: 'driver-feedback-1',
       ),
     );
 
@@ -117,6 +124,7 @@ void main() {
           userType: ExperienceFeedbackUserType.customer,
           rating: 3,
           createdAt: DateTime.utc(2026, 9, 3),
+          idempotencyKey: 'customer-feedback-error',
         ),
       ),
       throwsA(

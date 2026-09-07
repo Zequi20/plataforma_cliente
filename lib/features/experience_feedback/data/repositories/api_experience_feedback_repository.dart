@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:dio/dio.dart';
 
 import '../../../../core/config/app_env.dart';
@@ -26,6 +24,12 @@ class ApiExperienceFeedbackRepository implements ExperienceFeedbackRepository {
 
     final comment = feedback.comment?.trim();
     final userId = feedback.userId?.trim();
+    final idempotencyKey = feedback.idempotencyKey.trim();
+    if (idempotencyKey.isEmpty) {
+      throw const ExperienceFeedbackException(
+        'No pudimos enviar tu valoración. Intenta nuevamente.',
+      );
+    }
     final payload = <String, Object?>{
       if (userId != null && userId.isNotEmpty) 'userId': _intOrString(userId),
       'userType': feedback.userType.apiValue,
@@ -42,7 +46,7 @@ class ApiExperienceFeedbackRepository implements ExperienceFeedbackRepository {
           headers: <String, String>{
             'Accept': apiAcceptHeader,
             'Content-Type': apiJsonMediaType,
-            'Idempotency-Key': _idempotencyKey(),
+            'Idempotency-Key': idempotencyKey,
           },
         ),
       );
@@ -58,14 +62,4 @@ class ApiExperienceFeedbackRepository implements ExperienceFeedbackRepository {
   }
 
   Object _intOrString(String value) => int.tryParse(value) ?? value;
-
-  String _idempotencyKey() {
-    final random = Random.secure();
-    final timestamp = DateTime.now().microsecondsSinceEpoch.toRadixString(16);
-    final entropy = List<int>.generate(
-      4,
-      (_) => random.nextInt(1 << 32),
-    ).map((value) => value.toRadixString(16).padLeft(8, '0')).join();
-    return 'feedback-$timestamp-$entropy';
-  }
 }

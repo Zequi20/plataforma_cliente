@@ -157,11 +157,17 @@ void main() {
       findsOneWidget,
     );
     expect(storage.states['customer-customer-1']?.lastSubmittedAt, isNull);
+    expect(repository.attempts, hasLength(1));
 
     repository.shouldFail = false;
     await tester.tap(find.byKey(const ValueKey('experience_feedback_submit')));
     await tester.pumpAndSettle();
     expect(repository.feedback.single.rating, 3);
+    expect(repository.attempts, hasLength(2));
+    expect(
+      repository.attempts[1].idempotencyKey,
+      repository.attempts[0].idempotencyKey,
+    );
   });
 }
 
@@ -219,10 +225,12 @@ class _MemoryPromptStorage implements ExperienceFeedbackPromptStorage {
 
 class _RecordingFeedbackRepository implements ExperienceFeedbackRepository {
   final List<ExperienceFeedback> feedback = <ExperienceFeedback>[];
+  final List<ExperienceFeedback> attempts = <ExperienceFeedback>[];
   bool shouldFail = false;
 
   @override
   Future<void> submit(ExperienceFeedback value) async {
+    attempts.add(value);
     if (shouldFail) {
       throw const ExperienceFeedbackException(
         'No pudimos enviar tu valoración. Intenta nuevamente.',

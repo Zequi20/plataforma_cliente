@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -38,15 +40,21 @@ class ExperienceFeedbackCoordinator {
     required ExperienceFeedbackRepository repository,
     required ExperienceFeedbackPromptStorage storage,
     required DateTime Function() now,
+    String Function()? idempotencyKeyGenerator,
     this.policy = const ExperienceFeedbackPromptPolicy(),
   }) : _repository = repository,
        _storage = storage,
-       _now = now;
+       _now = now,
+       _idempotencyKeyGenerator =
+           idempotencyKeyGenerator ?? _generateIdempotencyKey;
 
   final ExperienceFeedbackRepository _repository;
   final ExperienceFeedbackPromptStorage _storage;
   final DateTime Function() _now;
+  final String Function() _idempotencyKeyGenerator;
   final ExperienceFeedbackPromptPolicy policy;
+  final Map<String, _PendingFeedbackAttempt> _pendingAttempts =
+      <String, _PendingFeedbackAttempt>{};
 
   Future<bool> registerSessionAndShouldPrompt(AppUser user) async {
     final identity = ExperienceFeedbackIdentity.fromUser(user);
@@ -74,6 +82,7 @@ class ExperienceFeedbackCoordinator {
   Future<void> dismiss(AppUser user) async {
     final identity = ExperienceFeedbackIdentity.fromUser(user);
     if (identity == null) return;
+    _pendingAttempts.remove(identity.scopeKey);
 
     try {
       final state = await _storage.read(identity.scopeKey);
@@ -101,25 +110,71 @@ class ExperienceFeedbackCoordinator {
       );
     }
 
-    final createdAt = _now().toUtc();
     final normalizedComment = comment?.trim();
+    final effectiveComment =
+        normalizedComment == null || normalizedComment.isEmpty
+        ? null
+        : normalizedComment;
+    final pendingAttempt = _pendingAttempts[identity.scopeKey];
+    final _PendingFeedbackAttempt attempt;
+    if (pendingAttempt != null &&
+        pendingAttempt.matches(rating: rating, comment: effectiveComment)) {
+      attempt = pendingAttempt;
+    } else {
+      attempt = _PendingFeedbackAttempt(
+        rating: rating,
+        comment: effectiveComment,
+        createdAt: _now().toUtc(),
+        idempotencyKey: _idempotencyKeyGenerator(),
+      );
+    }
+    _pendingAttempts[identity.scopeKey] = attempt;
+
     await _repository.submit(
       ExperienceFeedback(
         userId: identity.userId,
         userType: identity.userType,
         rating: rating,
-        comment: normalizedComment == null || normalizedComment.isEmpty
-            ? null
-            : normalizedComment,
-        createdAt: createdAt,
+        comment: effectiveComment,
+        createdAt: attempt.createdAt,
+        idempotencyKey: attempt.idempotencyKey,
       ),
     );
+    if (identical(_pendingAttempts[identity.scopeKey], attempt)) {
+      _pendingAttempts.remove(identity.scopeKey);
+    }
 
-    final state = await _storage.read(identity.scopeKey);
-    await _storage.write(
-      identity.scopeKey,
-      state.copyWith(lastSubmittedAt: createdAt),
-    );
+    try {
+      final state = await _storage.read(identity.scopeKey);
+      await _storage.write(
+        identity.scopeKey,
+        state.copyWith(lastSubmittedAt: attempt.createdAt),
+      );
+    } catch (error) {
+      debugPrint(
+        'La valoración fue enviada, pero no se pudo guardar el control local: '
+        '${error.runtimeType}',
+      );
+    }
+  }
+}
+
+@immutable
+class _PendingFeedbackAttempt {
+  const _PendingFeedbackAttempt({
+    required this.rating,
+    required this.createdAt,
+    required this.idempotencyKey,
+    this.comment,
+  });
+
+  final int rating;
+  final String? comment;
+  final DateTime createdAt;
+  final String idempotencyKey;
+
+  bool matches({required int rating, String? comment}) {
+    return this.rating == rating && this.comment == comment;
   }
 }
 
@@ -160,4 +215,14 @@ String? _nonEmpty(String? value) {
   final normalized = value?.trim();
   if (normalized == null || normalized.isEmpty) return null;
   return normalized;
+}
+
+String _generateIdempotencyKey() {
+  final random = Random.secure();
+  final timestamp = DateTime.now().microsecondsSinceEpoch.toRadixString(16);
+  final entropy = List<int>.generate(
+    4,
+    (_) => random.nextInt(1 << 32),
+  ).map((value) => value.toRadixString(16).padLeft(8, '0')).join();
+  return 'feedback-$timestamp-$entropy';
 }

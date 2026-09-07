@@ -15,6 +15,7 @@ class ExperienceFeedback {
     required this.userType,
     required this.rating,
     required this.createdAt,
+    required this.idempotencyKey,
     this.userId,
     this.comment,
   });
@@ -24,4 +25,5 @@ class ExperienceFeedback {
   final int rating;
   final String? comment;
   final DateTime createdAt;
+  final String idempotencyKey;
 }
