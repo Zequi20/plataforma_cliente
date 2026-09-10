@@ -57,6 +57,59 @@ void main() {
     },
   );
 
+  test('maps an estimated delivery notification with its order context', () {
+    final notification = appNotificationFromRemoteMessage(
+      const RemoteMessage(
+        messageId: 'estimated-delivery-1',
+        data: <String, dynamic>{
+          'template': 'order.estimated_delivery_updated.customer',
+          'orderId': '101',
+          'previousEstimatedDeliveryAt': '2026-09-10T18:00:00.000Z',
+          'estimatedDeliveryAt': '2026-09-10T18:30:00.000Z',
+        },
+      ),
+    );
+
+    expect(notification, isNotNull);
+    expect(notification!.id, 'estimated-delivery-1');
+    expect(notification.orderId, '101');
+    expect(
+      notification.previousEstimatedDeliveryAt,
+      DateTime.utc(2026, 9, 10, 18),
+    );
+    expect(notification.estimatedDeliveryAt, DateTime.utc(2026, 9, 10, 18, 30));
+    expect(notification.title, 'Cambió la hora estimada');
+    expect(
+      notification.body,
+      'La hora estimada de tu pedido fue actualizada. Toca para ver los detalles.',
+    );
+
+    final readNotification = notification.copyWith(isRead: true);
+    expect(readNotification.isRead, isTrue);
+    expect(readNotification.orderId, '101');
+    expect(
+      readNotification.estimatedDeliveryAt,
+      notification.estimatedDeliveryAt,
+    );
+  });
+
+  test('accepts snake case order data and normalizes empty identifiers', () {
+    final notification = appNotificationFromRemoteMessage(
+      const RemoteMessage(
+        data: <String, dynamic>{
+          'template': 'order.estimated_delivery_updated.customer',
+          'order_id': '  ',
+          'previous_estimated_delivery_at': '2026-09-10T18:00:00.000Z',
+          'estimated_delivery_at': '2026-09-10T18:45:00.000Z',
+        },
+      ),
+    );
+
+    expect(notification, isNotNull);
+    expect(notification!.orderId, isNull);
+    expect(notification.estimatedDeliveryAt, DateTime.utc(2026, 9, 10, 18, 45));
+  });
+
   test('replaces technical status changes with useful customer updates', () {
     const expectedCopies = <String, (String, String)>{
       'CONFIRMED': (

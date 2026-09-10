@@ -37,6 +37,16 @@ AppNotification? appNotificationFromRemoteMessage(RemoteMessage message) {
     fallbackTitle: title ?? 'Tienes una novedad',
     fallbackBody: body ?? '',
   );
+  final orderId =
+      _readText(message.data['orderId']) ?? _readText(message.data['order_id']);
+  final previousEstimatedDeliveryAt = _readDateTime(
+    message.data['previousEstimatedDeliveryAt'] ??
+        message.data['previous_estimated_delivery_at'],
+  );
+  final estimatedDeliveryAt = _readDateTime(
+    message.data['estimatedDeliveryAt'] ??
+        message.data['estimated_delivery_at'],
+  );
 
   return AppNotification(
     id:
@@ -46,7 +56,15 @@ AppNotification? appNotificationFromRemoteMessage(RemoteMessage message) {
     body: copy.body,
     receivedAt: receivedAt,
     source: source,
+    orderId: orderId,
+    previousEstimatedDeliveryAt: previousEstimatedDeliveryAt,
+    estimatedDeliveryAt: estimatedDeliveryAt,
   );
+}
+
+DateTime? _readDateTime(Object? value) {
+  final text = _readText(value);
+  return text == null ? null : DateTime.tryParse(text);
 }
 
 String? _readText(Object? value) {

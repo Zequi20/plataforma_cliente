@@ -8,6 +8,9 @@ class AppNotification {
     required this.body,
     required this.receivedAt,
     this.source,
+    this.orderId,
+    this.previousEstimatedDeliveryAt,
+    this.estimatedDeliveryAt,
     this.isRead = false,
   });
 
@@ -16,6 +19,9 @@ class AppNotification {
   final String body;
   final DateTime receivedAt;
   final String? source;
+  final String? orderId;
+  final DateTime? previousEstimatedDeliveryAt;
+  final DateTime? estimatedDeliveryAt;
   final bool isRead;
 
   AppNotification copyWith({bool? isRead}) {
@@ -25,6 +31,9 @@ class AppNotification {
       body: body,
       receivedAt: receivedAt,
       source: source,
+      orderId: orderId,
+      previousEstimatedDeliveryAt: previousEstimatedDeliveryAt,
+      estimatedDeliveryAt: estimatedDeliveryAt,
       isRead: isRead ?? this.isRead,
     );
   }

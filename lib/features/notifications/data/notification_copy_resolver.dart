@@ -24,6 +24,12 @@ NotificationCopy resolveFriendlyNotificationCopy({
       return _customerOrderCreatedCopy(data, fallbackBody);
     case 'order.price_confirmed.customer':
       return _customerPriceConfirmedCopy(data);
+    case 'order.estimated_delivery_updated.customer':
+      return const NotificationCopy(
+        title: 'Cambió la hora estimada',
+        body:
+            'La hora estimada de tu pedido fue actualizada. Toca para ver los detalles.',
+      );
     case 'order.assigned.customer':
       return _orderStatusCopy(
         'ASSIGNED',
