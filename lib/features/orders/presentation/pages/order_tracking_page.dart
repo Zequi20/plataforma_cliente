@@ -6,6 +6,7 @@ import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/estimated_delivery_formatter.dart';
 import '../../../catalog/domain/entities/commerce.dart';
 import '../../../catalog/domain/repositories/catalog_repository.dart';
 import '../../../catalog/presentation/pages/commerce_page.dart';
@@ -503,6 +504,15 @@ class _OrderTrackingContent extends StatelessWidget {
                   _InfoLine(
                     label: 'Creado',
                     value: _formatDate(order.createdAt!),
+                  ),
+                if (order.estimatedDeliveryAt != null)
+                  _InfoLine(
+                    label: order.fulfillmentType.requiresAddress
+                        ? 'Entrega estimada'
+                        : 'Pedido disponible',
+                    value: formatEstimatedDeliveryAt(
+                      order.estimatedDeliveryAt!,
+                    ),
                   ),
                 if (order.notes != null && order.notes!.isNotEmpty)
                   _InfoLine(label: 'Notas', value: order.notes!),

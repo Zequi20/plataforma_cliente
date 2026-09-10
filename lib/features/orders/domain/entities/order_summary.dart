@@ -20,6 +20,7 @@ class OrderSummary {
     this.isCustom = false,
     this.productDescription,
     this.estimatedDeliveryCost,
+    this.estimatedDeliveryAt,
     this.priceStatus,
   });
 
@@ -38,9 +39,15 @@ class OrderSummary {
   final bool isCustom;
   final String? productDescription;
   final double? estimatedDeliveryCost;
+  final DateTime? estimatedDeliveryAt;
   final String? priceStatus;
 
-  OrderSummary copyWith({String? status, DateTime? updatedAt, int? version}) {
+  OrderSummary copyWith({
+    String? status,
+    DateTime? updatedAt,
+    int? version,
+    DateTime? estimatedDeliveryAt,
+  }) {
     return OrderSummary(
       id: id,
       status: status ?? this.status,
@@ -57,6 +64,7 @@ class OrderSummary {
       isCustom: isCustom,
       productDescription: productDescription,
       estimatedDeliveryCost: estimatedDeliveryCost,
+      estimatedDeliveryAt: estimatedDeliveryAt ?? this.estimatedDeliveryAt,
       priceStatus: priceStatus,
     );
   }

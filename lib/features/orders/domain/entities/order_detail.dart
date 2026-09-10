@@ -24,6 +24,7 @@ class OrderDetail {
     this.isCustom = false,
     this.customRequest,
     this.estimatedDeliveryCost,
+    this.estimatedDeliveryAt,
     this.priceStatus,
   });
 
@@ -44,11 +45,17 @@ class OrderDetail {
   final bool isCustom;
   final CustomDeliveryRequest? customRequest;
   final double? estimatedDeliveryCost;
+  final DateTime? estimatedDeliveryAt;
   final String? priceStatus;
 
   bool get isPriceConfirmed => priceStatus?.toUpperCase() == 'CONFIRMED';
 
-  OrderDetail copyWith({String? status, int? version, DateTime? updatedAt}) {
+  OrderDetail copyWith({
+    String? status,
+    int? version,
+    DateTime? updatedAt,
+    DateTime? estimatedDeliveryAt,
+  }) {
     return OrderDetail(
       id: id,
       status: status ?? this.status,
@@ -67,6 +74,7 @@ class OrderDetail {
       isCustom: isCustom,
       customRequest: customRequest,
       estimatedDeliveryCost: estimatedDeliveryCost,
+      estimatedDeliveryAt: estimatedDeliveryAt ?? this.estimatedDeliveryAt,
       priceStatus: priceStatus,
     );
   }

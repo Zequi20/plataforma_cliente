@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/estimated_delivery_formatter.dart';
 import '../../../../core/widgets/app_bottom_action_bar.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
@@ -247,6 +248,7 @@ class _FulfillmentCard extends StatelessWidget {
     final isDelivery = order.fulfillmentType.requiresAddress;
     final address = _nonEmpty(order.address);
     final notes = _nonEmpty(order.notes);
+    final estimatedDeliveryAt = order.estimatedDeliveryAt;
     final estimatedMinutes = order.estimatedDeliveryMinutes;
 
     return Card(
@@ -304,7 +306,14 @@ class _FulfillmentCard extends StatelessWidget {
                 value: address,
               ),
             ],
-            if (isDelivery &&
+            if (estimatedDeliveryAt != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              _DetailRow(
+                icon: Icons.schedule_rounded,
+                label: isDelivery ? 'Entrega estimada' : 'Pedido disponible',
+                value: formatEstimatedDeliveryAt(estimatedDeliveryAt),
+              ),
+            ] else if (isDelivery &&
                 estimatedMinutes != null &&
                 estimatedMinutes > 0) ...[
               const SizedBox(height: AppSpacing.md),

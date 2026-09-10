@@ -573,6 +573,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             merchantName: widget.commerce.name,
             address: submittedLocation?.addressLabel ?? submittedAddress,
             notes: normalizedNotes.isEmpty ? null : normalizedNotes,
+            estimatedDeliveryAt: result.estimatedDeliveryAt,
             estimatedDeliveryMinutes: _fulfillmentType.requiresAddress
                 ? widget.commerce.deliveryMinutes
                 : null,

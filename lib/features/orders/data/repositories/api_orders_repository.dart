@@ -164,7 +164,11 @@ class ApiOrdersRepository implements OrdersRepository {
       if (resolvedOrderId != null && resolvedOrderId.isNotEmpty) {
         return mappedResult;
       }
-      return OrderCreationResult(orderId: orderId, status: mappedResult.status);
+      return OrderCreationResult(
+        orderId: orderId,
+        status: mappedResult.status,
+        estimatedDeliveryAt: mappedResult.estimatedDeliveryAt,
+      );
     } on DioException catch (error) {
       throw _orderCreationException(error, isUpdatingOrder: true);
     }
@@ -307,6 +311,10 @@ class ApiOrdersRepository implements OrdersRepository {
       status: _readString(json, const ['status', 'orderStatus']),
       version: _readInt(json, const ['version']),
       estimatedDeliveryCost: _readDouble(json, const ['estimatedDeliveryCost']),
+      estimatedDeliveryAt: _readDateTime(json, const [
+        'estimatedDeliveryAt',
+        'estimated_delivery_at',
+      ]),
       totalAmount: _readDouble(json, const ['total', 'totalAmount']),
       priceStatus: _readString(json, const ['priceStatus']),
     );
@@ -371,6 +379,10 @@ class ApiOrdersRepository implements OrdersRepository {
       isCustom: isCustom,
       productDescription: customRequest?.productDescription,
       estimatedDeliveryCost: _readDouble(json, const ['estimatedDeliveryCost']),
+      estimatedDeliveryAt: _readDateTime(json, const [
+        'estimatedDeliveryAt',
+        'estimated_delivery_at',
+      ]),
       priceStatus: _readString(json, const ['priceStatus']),
     );
   }
@@ -446,6 +458,10 @@ class ApiOrdersRepository implements OrdersRepository {
       isCustom: isCustom,
       customRequest: customRequest,
       estimatedDeliveryCost: _readDouble(json, const ['estimatedDeliveryCost']),
+      estimatedDeliveryAt: _readDateTime(json, const [
+        'estimatedDeliveryAt',
+        'estimated_delivery_at',
+      ]),
       priceStatus: _readString(json, const ['priceStatus']),
     );
   }

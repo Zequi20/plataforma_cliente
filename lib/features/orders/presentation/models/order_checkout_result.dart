@@ -19,6 +19,7 @@ class OrderConfirmationData {
     required this.merchantName,
     this.address,
     this.notes,
+    this.estimatedDeliveryAt,
     this.estimatedDeliveryMinutes,
   });
 
@@ -31,6 +32,8 @@ class OrderConfirmationData {
   final String merchantName;
   final String? address;
   final String? notes;
+  final DateTime? estimatedDeliveryAt;
+  @Deprecated('Use estimatedDeliveryAt from the order API response.')
   final int? estimatedDeliveryMinutes;
 }
 

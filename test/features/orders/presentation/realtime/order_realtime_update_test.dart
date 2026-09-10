@@ -12,6 +12,7 @@ void main() {
         'status': 'ASSIGNED',
         'version': 3,
         'updatedAt': '2026-09-02T14:30:00Z',
+        'estimatedDeliveryAt': '2026-09-02T15:15:00Z',
         'snapshot': <String, Object?>{
           'order': <String, Object?>{'id': 42, 'status': 'ASSIGNED'},
         },
@@ -21,6 +22,7 @@ void main() {
       expect(update?.status, 'ASSIGNED');
       expect(update?.version, 3);
       expect(update?.updatedAt, DateTime.utc(2026, 9, 2, 14, 30));
+      expect(update?.estimatedDeliveryAt, DateTime.utc(2026, 9, 2, 15, 15));
     });
 
     test('tolera wrappers y nombres de campos alternativos', () {
@@ -123,6 +125,36 @@ void main() {
       expect(
         orderSummaryWithRealtimeUpdate(summary, staleUpdate).status,
         'DELIVERED',
+      );
+    });
+
+    test('actualiza la estimacion aunque el evento no cambie el estado', () {
+      final estimatedDeliveryAt = DateTime.utc(2026, 9, 2, 17, 45);
+      final update = OrderRealtimeUpdate(
+        orderId: '31',
+        version: 11,
+        estimatedDeliveryAt: estimatedDeliveryAt,
+      );
+      const summary = OrderSummary(
+        id: '31',
+        status: 'ASSIGNED',
+        itemsCount: 1,
+        version: 10,
+      );
+      const detail = OrderDetail(
+        id: '31',
+        status: 'ASSIGNED',
+        items: <OrderDetailItem>[],
+        version: 10,
+      );
+
+      expect(
+        orderSummaryWithRealtimeUpdate(summary, update).estimatedDeliveryAt,
+        estimatedDeliveryAt,
+      );
+      expect(
+        orderDetailWithRealtimeUpdate(detail, update).estimatedDeliveryAt,
+        estimatedDeliveryAt,
       );
     });
   });

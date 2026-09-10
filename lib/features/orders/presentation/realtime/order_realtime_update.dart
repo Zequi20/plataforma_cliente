@@ -16,12 +16,14 @@ class OrderRealtimeUpdate {
     this.status,
     this.version,
     this.updatedAt,
+    this.estimatedDeliveryAt,
   });
 
   final String orderId;
   final String? status;
   final int? version;
   final DateTime? updatedAt;
+  final DateTime? estimatedDeliveryAt;
 }
 
 class OrderRealtimeUpdates extends Notifier<Map<String, OrderRealtimeUpdate>> {
@@ -40,6 +42,8 @@ class OrderRealtimeUpdates extends Notifier<Map<String, OrderRealtimeUpdate>> {
             status: update.status ?? current.status,
             version: update.version ?? current.version,
             updatedAt: update.updatedAt ?? current.updatedAt,
+            estimatedDeliveryAt:
+                update.estimatedDeliveryAt ?? current.estimatedDeliveryAt,
           );
     state = <String, OrderRealtimeUpdate>{...state, update.orderId: merged};
   }
@@ -92,13 +96,23 @@ OrderRealtimeUpdate? orderRealtimeUpdateFromPayload(dynamic payload) {
       'changedAt',
       'changed_at',
     ]);
-    if (status == null && version == null && updatedAt == null) continue;
+    final estimatedDeliveryAt = _readDateTime(map, const <String>[
+      'estimatedDeliveryAt',
+      'estimated_delivery_at',
+    ]);
+    if (status == null &&
+        version == null &&
+        updatedAt == null &&
+        estimatedDeliveryAt == null) {
+      continue;
+    }
 
     return OrderRealtimeUpdate(
       orderId: orderId,
       status: status,
       version: version,
       updatedAt: updatedAt,
+      estimatedDeliveryAt: estimatedDeliveryAt,
     );
   }
   return null;
@@ -139,6 +153,7 @@ OrderSummary orderSummaryWithRealtimeUpdate(
     status: update.status,
     version: update.version,
     updatedAt: update.updatedAt,
+    estimatedDeliveryAt: update.estimatedDeliveryAt,
   );
 }
 
@@ -159,6 +174,7 @@ OrderDetail orderDetailWithRealtimeUpdate(
     status: update.status,
     version: update.version,
     updatedAt: update.updatedAt,
+    estimatedDeliveryAt: update.estimatedDeliveryAt,
   );
 }
 
@@ -167,8 +183,6 @@ bool _shouldApplyUpdate(
   required int? currentVersion,
   required DateTime? currentUpdatedAt,
 }) {
-  if (update.status == null) return false;
-
   final updateVersion = update.version;
   if (updateVersion != null && currentVersion != null) {
     return updateVersion >= currentVersion;
@@ -202,6 +216,8 @@ String? _readOrderId(Map<dynamic, dynamic> map) {
     'orderVersion',
     'updatedAt',
     'updated_at',
+    'estimatedDeliveryAt',
+    'estimated_delivery_at',
   ].any(map.containsKey);
   if (!hasOrderFields) return null;
   return _readText(map, const <String>['id']);

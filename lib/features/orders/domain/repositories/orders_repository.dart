@@ -42,6 +42,7 @@ class OrderCreationResult {
     this.status,
     this.version,
     this.estimatedDeliveryCost,
+    this.estimatedDeliveryAt,
     this.totalAmount,
     this.priceStatus,
   });
@@ -50,6 +51,7 @@ class OrderCreationResult {
   final String? status;
   final int? version;
   final double? estimatedDeliveryCost;
+  final DateTime? estimatedDeliveryAt;
   final double? totalAmount;
   final String? priceStatus;
 }

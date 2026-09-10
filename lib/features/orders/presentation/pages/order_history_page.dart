@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/estimated_delivery_formatter.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -303,6 +304,12 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                                   AppIconLabelPill(
                                     icon: Icons.schedule_outlined,
                                     label: _formatCompactDate(order.createdAt!),
+                                  ),
+                                if (order.estimatedDeliveryAt != null)
+                                  AppIconLabelPill(
+                                    icon: Icons.event_available_outlined,
+                                    label:
+                                        '${order.fulfillmentType.requiresAddress ? 'Entrega' : 'Disponible'}: ${formatEstimatedDeliveryAt(order.estimatedDeliveryAt!)}',
                                   ),
                               ],
                             ),

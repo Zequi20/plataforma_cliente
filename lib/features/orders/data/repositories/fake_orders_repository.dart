@@ -22,6 +22,10 @@ class FakeOrdersRepository implements OrdersRepository {
   final Map<String, CourierLocation> _courierLocations;
   int _sequence = 2000;
 
+  static const Duration defaultEstimatedDeliveryDuration = Duration(
+    minutes: 30,
+  );
+
   static final List<OrderDetail> _defaultOrders = <OrderDetail>[
     OrderDetail(
       id: 'o_1001',
@@ -32,6 +36,7 @@ class FakeOrdersRepository implements OrdersRepository {
       address: 'Av. Mariscal Lopez 123',
       notes: 'Sin cebolla',
       createdAt: DateTime(2026, 2, 10, 20, 30),
+      estimatedDeliveryAt: DateTime(2026, 2, 10, 21),
       totalAmount: 49.8,
       currency: 'PYG',
       items: <OrderDetailItem>[
@@ -88,6 +93,7 @@ class FakeOrdersRepository implements OrdersRepository {
           ),
         )
         .toList(growable: false);
+    final createdAt = DateTime.now();
     _orders.insert(
       0,
       OrderDetail(
@@ -100,11 +106,17 @@ class FakeOrdersRepository implements OrdersRepository {
         deliveryLocation: normalizedLocation,
         notes: notes,
         currency: normalizedCurrency,
-        createdAt: DateTime.now(),
+        createdAt: createdAt,
+        estimatedDeliveryAt: createdAt.add(defaultEstimatedDeliveryDuration),
         items: orderItems,
       ),
     );
-    return OrderCreationResult(orderId: orderId, status: 'CREATED', version: 0);
+    return OrderCreationResult(
+      orderId: orderId,
+      status: 'CREATED',
+      version: 0,
+      estimatedDeliveryAt: createdAt.add(defaultEstimatedDeliveryDuration),
+    );
   }
 
   @override
@@ -116,6 +128,7 @@ class FakeOrdersRepository implements OrdersRepository {
     await Future<void>.delayed(artificialDelay);
     final orderId = 'o_${_sequence++}';
     const estimate = 12000.0;
+    final createdAt = DateTime.now();
     _orders.insert(
       0,
       OrderDetail(
@@ -126,7 +139,8 @@ class FakeOrdersRepository implements OrdersRepository {
         currency: currency,
         address: request.destination.address,
         notes: notes,
-        createdAt: DateTime.now(),
+        createdAt: createdAt,
+        estimatedDeliveryAt: createdAt.add(defaultEstimatedDeliveryDuration),
         isCustom: true,
         customRequest: request,
         estimatedDeliveryCost: estimate,
@@ -138,6 +152,7 @@ class FakeOrdersRepository implements OrdersRepository {
       status: 'PLACED',
       version: 0,
       estimatedDeliveryCost: estimate,
+      estimatedDeliveryAt: createdAt.add(defaultEstimatedDeliveryDuration),
       priceStatus: 'PENDING',
     );
   }
@@ -213,6 +228,7 @@ class FakeOrdersRepository implements OrdersRepository {
       notes: existingOrder.notes,
       createdAt: existingOrder.createdAt,
       updatedAt: DateTime.now(),
+      estimatedDeliveryAt: existingOrder.estimatedDeliveryAt,
     );
 
     return OrderCreationResult(
@@ -244,6 +260,7 @@ class FakeOrdersRepository implements OrdersRepository {
             isCustom: order.isCustom,
             productDescription: order.customRequest?.productDescription,
             estimatedDeliveryCost: order.estimatedDeliveryCost,
+            estimatedDeliveryAt: order.estimatedDeliveryAt,
             priceStatus: order.priceStatus,
           ),
         )
