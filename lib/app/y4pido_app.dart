@@ -12,8 +12,11 @@ import '../features/courier/presentation/pages/courier_home_page.dart';
 import '../features/experience_feedback/presentation/widgets/experience_feedback_prompt_host.dart';
 import '../features/merchant/presentation/pages/merchant_home_page.dart';
 import '../features/notifications/data/notification_device_service.dart';
+import '../features/notifications/data/remote_notification_interaction_source.dart';
 import '../features/notifications/data/remote_message_notification_mapper.dart';
+import '../features/notifications/presentation/navigation/notification_navigation.dart';
 import '../features/notifications/presentation/viewmodels/notification_center_viewmodel.dart';
+import '../features/notifications/presentation/viewmodels/notification_navigation_viewmodel.dart';
 import '../features/orders/presentation/realtime/orders_realtime_service.dart';
 
 class Y4PidoApp extends StatelessWidget {
@@ -308,8 +311,34 @@ class AuthGate extends ConsumerWidget {
       (previous, next) {
         if (previous == next) return;
         ref.read(notificationCenterProvider.notifier).clear();
+        if (previous != null) {
+          ref.read(notificationNavigationProvider.notifier).clear();
+        }
       },
     );
+
+    ref.listen<bool>(
+      authViewModelProvider.select((state) => state.isAuthenticated),
+      (previous, next) {
+        if (next) {
+          _openPendingNotification(context, ref);
+        }
+      },
+    );
+
+    ref.listen(notificationNavigationProvider, (previous, next) {
+      if (next != null) {
+        _openPendingNotification(context, ref);
+      }
+    });
+
+    ref.listen(notificationInteractionProvider, (previous, next) {
+      next.whenData((message) {
+        final notification = appNotificationFromRemoteMessage(message);
+        if (notification == null) return;
+        ref.read(notificationNavigationProvider.notifier).request(notification);
+      });
+    });
 
     ref.listen(foregroundNotificationProvider, (previous, next) {
       next.whenData((message) {
@@ -321,11 +350,16 @@ class AuthGate extends ConsumerWidget {
 
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!context.mounted) return;
+          final canOpenOrder = notificationOrderId(notification) != null;
           AppToast.show(
             context,
             title: notification.title,
             message: notification.body,
             duration: const Duration(seconds: 5),
+            actionLabel: canOpenOrder ? 'Ver pedido' : null,
+            onAction: canOpenOrder
+                ? () => openNotificationOrder(context, notification)
+                : null,
           );
         });
       });
@@ -366,4 +400,21 @@ class AuthGate extends ConsumerWidget {
         );
     }
   }
+}
+
+void _openPendingNotification(BuildContext context, WidgetRef ref) {
+  if (!ref.read(authViewModelProvider).isAuthenticated) return;
+
+  final notification = ref.read(notificationNavigationProvider.notifier).take();
+  if (notification == null) return;
+
+  ref
+      .read(notificationCenterProvider.notifier)
+      .add(notification.copyWith(isRead: true));
+  if (notificationOrderId(notification) == null) return;
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!context.mounted) return;
+    openNotificationOrder(context, notification);
+  });
 }

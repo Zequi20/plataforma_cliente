@@ -37,6 +37,8 @@ abstract final class AppToast {
     String? title,
     AppToastType type = AppToastType.info,
     Duration duration = const Duration(seconds: 4),
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
     final normalizedMessage = message.trim();
     final normalizedTitle = title?.trim() ?? '';
@@ -59,6 +61,9 @@ abstract final class AppToast {
       ..showSnackBar(
         SnackBar(
           duration: duration,
+          action: actionLabel == null || onAction == null
+              ? null
+              : SnackBarAction(label: actionLabel, onPressed: onAction),
           content: Semantics(
             container: true,
             liveRegion: true,

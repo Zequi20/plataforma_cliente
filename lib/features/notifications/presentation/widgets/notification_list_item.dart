@@ -9,10 +9,12 @@ class NotificationListItem extends StatelessWidget {
     super.key,
     required this.notification,
     this.compact = false,
+    this.onTap,
   });
 
   final AppNotification notification;
   final bool compact;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -21,78 +23,89 @@ class NotificationListItem extends StatelessWidget {
 
     return Semantics(
       label: '${notification.title}. ${notification.body}',
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(AppRadii.small),
+      button: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(AppRadii.small),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  _notificationIcon(notification.source),
+                  size: 22,
+                  color: scheme.onPrimaryContainer,
+                ),
               ),
-              alignment: Alignment.center,
-              child: Icon(
-                _notificationIcon(notification.source),
-                size: 22,
-                color: scheme.onPrimaryContainer,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          notification.title,
-                          maxLines: compact ? 1 : 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                      ),
-                      if (!notification.isRead) ...[
-                        const SizedBox(width: AppSpacing.sm),
-                        Semantics(
-                          label: 'No leída',
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            margin: const EdgeInsets.only(top: 5),
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              shape: BoxShape.circle,
-                            ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            notification.title,
+                            maxLines: compact ? 1 : 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall,
                           ),
                         ),
+                        if (!notification.isRead) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          Semantics(
+                            label: 'No leída',
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              margin: const EdgeInsets.only(top: 5),
+                              decoration: BoxDecoration(
+                                color: scheme.primary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
+                    ),
+                    if (notification.body.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        notification.body,
+                        maxLines: compact ? 2 : 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
-                  ),
-                  if (notification.body.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      notification.body,
-                      maxLines: compact ? 2 : 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      formatNotificationTimestamp(notification.receivedAt),
+                      style: theme.textTheme.bodySmall,
                     ),
                   ],
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    formatNotificationTimestamp(notification.receivedAt),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
+              if (onTap != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

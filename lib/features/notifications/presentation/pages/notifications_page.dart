@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
+import '../navigation/notification_navigation.dart';
 import '../viewmodels/notification_center_viewmodel.dart';
 import '../widgets/notification_list_item.dart';
 
@@ -42,7 +43,17 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                   final notification = notifications[index];
                   return Card(
                     key: ValueKey('notification_item_${notification.id}'),
-                    child: NotificationListItem(notification: notification),
+                    child: NotificationListItem(
+                      notification: notification,
+                      onTap: notificationOrderId(notification) == null
+                          ? null
+                          : () {
+                              ref
+                                  .read(notificationCenterProvider.notifier)
+                                  .markAsRead(<String>[notification.id]);
+                              openNotificationOrder(context, notification);
+                            },
+                    ),
                   );
                 },
               ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
 import '../../domain/entities/app_notification.dart';
+import '../navigation/notification_navigation.dart';
 import '../pages/notifications_page.dart';
 import '../viewmodels/notification_center_viewmodel.dart';
 import 'notification_list_item.dart';
@@ -55,6 +56,13 @@ class NotificationBellButton extends ConsumerWidget {
             return _NotificationPreviewSheet(
               notifications: notifications,
               onClose: () => Navigator.of(sheetContext).pop(),
+              onOpenNotification: (notification) {
+                ref.read(notificationCenterProvider.notifier).markAsRead(
+                  <String>[notification.id],
+                );
+                Navigator.of(sheetContext).pop();
+                openNotificationOrder(context, notification);
+              },
               onOpenAll: () {
                 ref.read(notificationCenterProvider.notifier).markAllAsRead();
                 Navigator.of(sheetContext).pop();
@@ -76,11 +84,13 @@ class _NotificationPreviewSheet extends StatelessWidget {
   const _NotificationPreviewSheet({
     required this.notifications,
     required this.onClose,
+    required this.onOpenNotification,
     required this.onOpenAll,
   });
 
   final List<AppNotification> notifications;
   final VoidCallback onClose;
+  final ValueChanged<AppNotification> onOpenNotification;
   final VoidCallback onOpenAll;
 
   @override
@@ -145,6 +155,9 @@ class _NotificationPreviewSheet extends StatelessWidget {
                           ),
                           notification: notification,
                           compact: true,
+                          onTap: notificationOrderId(notification) == null
+                              ? null
+                              : () => onOpenNotification(notification),
                         );
                       },
                     ),
