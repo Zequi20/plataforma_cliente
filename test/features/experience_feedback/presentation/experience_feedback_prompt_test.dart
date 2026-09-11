@@ -94,6 +94,48 @@ void main() {
     expect(repository.feedback.single.comment, isNull);
   });
 
+  testWidgets('customer prompt stays above the bottom system inset', (
+    tester,
+  ) async {
+    const systemBottomInset = 40.0;
+    await _pumpHost(
+      tester,
+      user: _customer,
+      storage: _eligibleStorage('customer-customer-1'),
+      repository: _RecordingFeedbackRepository(),
+      now: DateTime.utc(2026, 9, 3),
+      systemBottomInset: systemBottomInset,
+    );
+
+    final screenBottom = tester.getRect(find.byType(Scaffold)).bottom;
+    final actionBottom = tester
+        .getRect(find.byKey(const ValueKey('experience_feedback_submit')))
+        .bottom;
+
+    expect(actionBottom, lessThanOrEqualTo(screenBottom - systemBottomInset));
+  });
+
+  testWidgets('courier prompt stays above the bottom system inset', (
+    tester,
+  ) async {
+    const systemBottomInset = 40.0;
+    await _pumpHost(
+      tester,
+      user: _driver,
+      storage: _eligibleStorage('driver-driver-1'),
+      repository: _RecordingFeedbackRepository(),
+      now: DateTime.utc(2026, 9, 3),
+      systemBottomInset: systemBottomInset,
+    );
+
+    final screenBottom = tester.getRect(find.byType(Scaffold)).bottom;
+    final actionBottom = tester
+        .getRect(find.byKey(const ValueKey('experience_feedback_submit')))
+        .bottom;
+
+    expect(actionBottom, lessThanOrEqualTo(screenBottom - systemBottomInset));
+  });
+
   testWidgets('dismissal prevents the prompt from returning immediately', (
     tester,
   ) async {
@@ -178,6 +220,7 @@ Future<void> _pumpHost(
   required _MemoryPromptStorage storage,
   required _RecordingFeedbackRepository repository,
   required DateTime now,
+  double systemBottomInset = 0,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -187,6 +230,18 @@ Future<void> _pumpHost(
         experienceFeedbackClockProvider.overrideWithValue(() => now),
       ],
       child: MaterialApp(
+        builder: (context, child) {
+          final mediaQuery = MediaQuery.of(context);
+          return MediaQuery(
+            data: mediaQuery.copyWith(
+              padding: mediaQuery.padding.copyWith(bottom: systemBottomInset),
+              viewPadding: mediaQuery.viewPadding.copyWith(
+                bottom: systemBottomInset,
+              ),
+            ),
+            child: child!,
+          );
+        },
         home: ExperienceFeedbackPromptHost(
           key: key,
           user: user,

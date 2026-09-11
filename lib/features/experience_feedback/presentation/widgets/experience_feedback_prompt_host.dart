@@ -147,97 +147,102 @@ class _ExperienceFeedbackSheetState extends State<_ExperienceFeedbackSheet> {
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       padding: EdgeInsets.only(bottom: keyboardInset),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              '¿Cómo está siendo tu experiencia con la app?',
-              key: const ValueKey('experience_feedback_title'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.headlineSmall,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Tu opinión es sobre la aplicación en general y nos ayuda a mejorarla.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                '¿Cómo está siendo tu experiencia con la app?',
+                key: const ValueKey('experience_feedback_title'),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall,
               ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            Semantics(
-              label: _rating == 0
-                  ? 'Sin puntuación seleccionada'
-                  : 'Puntuación seleccionada: $_rating de 5 estrellas',
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  for (var value = 1; value <= 5; value++)
-                    IconButton(
-                      key: ValueKey<String>('experience_feedback_star_$value'),
-                      tooltip: value == 1 ? '1 estrella' : '$value estrellas',
-                      onPressed: _isSubmitting
-                          ? null
-                          : () => setState(() => _rating = value),
-                      iconSize: 36,
-                      color: theme.colorScheme.primary,
-                      icon: Icon(
-                        value <= _rating
-                            ? Icons.star_rounded
-                            : Icons.star_border_rounded,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              key: const ValueKey('experience_feedback_comment'),
-              controller: _commentController,
-              enabled: !_isSubmitting,
-              minLines: 3,
-              maxLines: 5,
-              maxLength: 500,
-              decoration: const InputDecoration(
-                labelText: 'Comentario (opcional)',
-                hintText: 'Cuéntanos qué podríamos mejorar',
-              ),
-            ),
-            if (_errorMessage != null) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
-                _errorMessage!,
-                key: const ValueKey('experience_feedback_error'),
+                'Tu opinión es sobre la aplicación en general y nos ayuda a mejorarla.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.error,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-            ],
-            const SizedBox(height: AppSpacing.md),
-            FilledButton(
-              key: const ValueKey('experience_feedback_submit'),
-              onPressed: _rating == 0 || _isSubmitting ? null : _submit,
-              child: _isSubmitting
-                  ? SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: theme.colorScheme.onPrimary,
+              const SizedBox(height: AppSpacing.xl),
+              Semantics(
+                label: _rating == 0
+                    ? 'Sin puntuación seleccionada'
+                    : 'Puntuación seleccionada: $_rating de 5 estrellas',
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    for (var value = 1; value <= 5; value++)
+                      IconButton(
+                        key: ValueKey<String>(
+                          'experience_feedback_star_$value',
+                        ),
+                        tooltip: value == 1 ? '1 estrella' : '$value estrellas',
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => setState(() => _rating = value),
+                        iconSize: 36,
+                        color: theme.colorScheme.primary,
+                        icon: Icon(
+                          value <= _rating
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                        ),
                       ),
-                    )
-                  : const Text('Enviar valoración'),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            TextButton(
-              key: const ValueKey('experience_feedback_dismiss'),
-              onPressed: _isSubmitting ? null : _dismiss,
-              child: const Text('Ahora no'),
-            ),
-          ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                key: const ValueKey('experience_feedback_comment'),
+                controller: _commentController,
+                enabled: !_isSubmitting,
+                minLines: 3,
+                maxLines: 5,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'Comentario (opcional)',
+                  hintText: 'Cuéntanos qué podríamos mejorar',
+                ),
+              ),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  _errorMessage!,
+                  key: const ValueKey('experience_feedback_error'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              FilledButton(
+                key: const ValueKey('experience_feedback_submit'),
+                onPressed: _rating == 0 || _isSubmitting ? null : _submit,
+                child: _isSubmitting
+                    ? SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: theme.colorScheme.onPrimary,
+                        ),
+                      )
+                    : const Text('Enviar valoración'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextButton(
+                key: const ValueKey('experience_feedback_dismiss'),
+                onPressed: _isSubmitting ? null : _dismiss,
+                child: const Text('Ahora no'),
+              ),
+            ],
+          ),
         ),
       ),
     );
