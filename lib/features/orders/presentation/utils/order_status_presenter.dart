@@ -1,4 +1,5 @@
 import '../../domain/entities/order_fulfillment_type.dart';
+import '../../domain/entities/order_status_contract.dart';
 
 enum OrderStatusAudience { customer, merchant, courier }
 
@@ -17,18 +18,9 @@ class OrderStatusPresentation {
 class OrderStatusPresenter {
   const OrderStatusPresenter._();
 
-  static const List<String> timelineStatuses = <String>[
-    'CREATED',
-    'CONFIRMED',
-    'ASSIGNED',
-    'IN_TRANSIT',
-    'DELIVERED',
-  ];
-  static const List<String> _pickupTimelineStatuses = <String>[
-    'CREATED',
-    'CONFIRMED',
-    'DELIVERED',
-  ];
+  static List<String> get timelineStatuses => orderStatusVisualTimeline(
+    fulfillmentType: 'DELIVERY',
+  );
 
   static String normalize(String rawStatus) {
     final normalized = rawStatus.trim().toUpperCase().replaceAll(
@@ -36,11 +28,14 @@ class OrderStatusPresenter {
       '_',
     );
     switch (normalized) {
+      case 'PENDING':
+        return 'PENDING';
       case 'PLACED':
       case 'ORDER_CREATED':
         return 'CREATED';
       case 'READY':
       case 'AVAILABLE':
+      case 'READY_FOR_PICKUP':
       case 'READY_FOR_DELIVERY':
         return 'READY_FOR_PICKUP';
       case 'IN_PROGRESS':
@@ -72,11 +67,22 @@ class OrderStatusPresenter {
       case 'VOIDED':
         return 'CANCELLED';
       default:
-        return normalized;
+        final canonical = normalizeCanonicalOrderStatus(normalized);
+        switch (canonical) {
+          case 'PLACED':
+            return 'CREATED';
+          case 'PICKED_UP':
+            return 'IN_TRANSIT';
+          case 'CANCELED':
+            return 'CANCELLED';
+          default:
+            return canonical ?? normalized;
+        }
     }
   }
 
   static bool isKnown(String rawStatus) {
+    if (normalizeCanonicalOrderStatus(rawStatus) != null) return true;
     return switch (normalize(rawStatus)) {
       'PENDING' ||
       'CREATED' ||
@@ -114,16 +120,30 @@ class OrderStatusPresenter {
     String rawStatus, {
     OrderFulfillmentType fulfillmentType = OrderFulfillmentType.delivery,
   }) {
+    final normalizedRaw = rawStatus.trim().toUpperCase().replaceAll(
+      RegExp(r'[\s-]+'),
+      '_',
+    );
+    if (orderStatusValues.contains(normalizedRaw)) {
+      return orderStatusContractLabel(
+        status: normalizedRaw,
+        audience: 'customer',
+        fulfillmentType: fulfillmentType == OrderFulfillmentType.pickup
+            ? 'PICKUP'
+            : 'DELIVERY',
+      );
+    }
     return presentation(rawStatus, fulfillmentType: fulfillmentType).label;
   }
 
   static List<String> timelineStatusesFor(
     OrderFulfillmentType fulfillmentType,
   ) {
-    if (fulfillmentType == OrderFulfillmentType.pickup) {
-      return _pickupTimelineStatuses;
-    }
-    return timelineStatuses;
+    return orderStatusVisualTimeline(
+      fulfillmentType: fulfillmentType == OrderFulfillmentType.pickup
+          ? 'PICKUP'
+          : 'DELIVERY',
+    );
   }
 
   static int timelineIndex(

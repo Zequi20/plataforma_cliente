@@ -45,6 +45,16 @@ void main() {
       }
     });
 
+    test('keeps the ready-for-pickup alias distinct from confirmation', () {
+      expect(
+        OrderStatusPresenter.label(
+          'READY_FOR_PICKUP',
+          fulfillmentType: OrderFulfillmentType.pickup,
+        ),
+        equals('Listo para retirar'),
+      );
+    });
+
     test('allows adding items only for early order states', () {
       expect(OrderStatusPresenter.canAddItems('PENDING'), isTrue);
       expect(OrderStatusPresenter.canAddItems('CREATED'), isTrue);
