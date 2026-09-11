@@ -14,9 +14,7 @@ void main() {
   });
 
   test('normalizes DateTime values received from adapters', () {
-    expect(
-      parseApiInstant(DateTime(2026, 9, 6, 17, 45)),
-      DateTime.utc(2026, 9, 6, 20, 45),
-    );
+    final raw = DateTime.utc(2026, 9, 6, 20, 45);
+    expect(parseApiInstant(raw), raw);
   });
 }

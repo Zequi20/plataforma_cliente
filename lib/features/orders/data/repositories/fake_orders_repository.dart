@@ -35,8 +35,8 @@ class FakeOrdersRepository implements OrdersRepository {
       merchantId: 'c_pizza',
       address: 'Av. Mariscal Lopez 123',
       notes: 'Sin cebolla',
-      createdAt: DateTime(2026, 2, 10, 20, 30),
-      estimatedDeliveryAt: DateTime(2026, 2, 10, 21),
+      createdAt: DateTime.utc(2026, 2, 10, 20, 30),
+      estimatedDeliveryAt: DateTime.utc(2026, 2, 10, 21),
       totalAmount: 49.8,
       currency: 'PYG',
       items: <OrderDetailItem>[
@@ -93,7 +93,7 @@ class FakeOrdersRepository implements OrdersRepository {
           ),
         )
         .toList(growable: false);
-    final createdAt = DateTime.now();
+    final createdAt = DateTime.now().toUtc();
     _orders.insert(
       0,
       OrderDetail(
@@ -128,7 +128,7 @@ class FakeOrdersRepository implements OrdersRepository {
     await Future<void>.delayed(artificialDelay);
     final orderId = 'o_${_sequence++}';
     const estimate = 12000.0;
-    final createdAt = DateTime.now();
+    final createdAt = DateTime.now().toUtc();
     _orders.insert(
       0,
       OrderDetail(
@@ -227,7 +227,7 @@ class FakeOrdersRepository implements OrdersRepository {
       deliveryLocation: existingOrder.deliveryLocation,
       notes: existingOrder.notes,
       createdAt: existingOrder.createdAt,
-      updatedAt: DateTime.now(),
+      updatedAt: DateTime.now().toUtc(),
       estimatedDeliveryAt: existingOrder.estimatedDeliveryAt,
     );
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/ui/app_tokens.dart';
+import '../../../../core/utils/business_datetime.dart';
 import '../../domain/entities/app_notification.dart';
 
 class NotificationListItem extends StatelessWidget {
@@ -113,8 +114,8 @@ class NotificationListItem extends StatelessWidget {
 }
 
 String formatNotificationTimestamp(DateTime receivedAt, {DateTime? now}) {
-  final localReceivedAt = receivedAt.toLocal();
-  final localNow = (now ?? DateTime.now()).toLocal();
+  final localReceivedAt = toBusinessTime(receivedAt);
+  final localNow = toBusinessTime(now ?? DateTime.now());
   final difference = localNow.difference(localReceivedAt);
 
   if (difference.isNegative || difference.inMinutes < 1) return 'Ahora';

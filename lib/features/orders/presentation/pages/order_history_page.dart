@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
+import '../../../../core/utils/business_datetime.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/estimated_delivery_formatter.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
@@ -407,7 +408,7 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
   }
 
   String _formatDate(DateTime date) {
-    final d = date.toLocal();
+    final d = toBusinessTime(date);
     final day = d.day.toString().padLeft(2, '0');
     final month = d.month.toString().padLeft(2, '0');
     final year = d.year.toString();
@@ -417,7 +418,7 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
   }
 
   String _formatCompactDate(DateTime date) {
-    final d = date.toLocal();
+    final d = toBusinessTime(date);
     final day = d.day.toString().padLeft(2, '0');
     final month = d.month.toString().padLeft(2, '0');
     final hour = d.hour.toString().padLeft(2, '0');

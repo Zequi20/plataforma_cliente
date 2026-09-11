@@ -5,6 +5,7 @@ import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/utils/business_datetime.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/estimated_delivery_formatter.dart';
 import '../../../catalog/domain/entities/commerce.dart';
@@ -684,7 +685,7 @@ class _OrderTrackingContent extends StatelessWidget {
   }
 
   String _formatDate(DateTime date) {
-    final localDate = date.toLocal();
+    final localDate = toBusinessTime(date);
     final day = localDate.day.toString().padLeft(2, '0');
     final month = localDate.month.toString().padLeft(2, '0');
     final year = localDate.year.toString();
@@ -905,7 +906,7 @@ class _UserLocationError extends StatelessWidget {
 }
 
 String _formatLocationDate(DateTime date) {
-  final localDate = date.toLocal();
+  final localDate = toBusinessTime(date);
   final day = localDate.day.toString().padLeft(2, '0');
   final month = localDate.month.toString().padLeft(2, '0');
   final year = localDate.year.toString();
