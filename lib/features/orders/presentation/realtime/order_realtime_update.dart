@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/api_datetime.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_summary.dart';
 
@@ -246,7 +247,7 @@ DateTime? _readDateTime(Map<dynamic, dynamic> map, List<String> keys) {
   for (final key in keys) {
     final raw = map[key]?.toString().trim();
     if (raw == null || raw.isEmpty) continue;
-    final parsed = DateTime.tryParse(raw);
+    final parsed = parseApiInstant(raw);
     if (parsed != null) return parsed;
   }
   return null;

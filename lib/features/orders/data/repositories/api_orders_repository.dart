@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/config/app_env.dart';
 import '../../../../core/network/problem_details.dart';
+import '../../../../core/utils/api_datetime.dart';
 import '../../domain/entities/courier_location.dart';
 import '../../domain/entities/custom_delivery_request.dart';
 import '../../domain/entities/delivery_location.dart';
@@ -1170,7 +1171,7 @@ class ApiOrdersRepository implements OrdersRepository {
       if (raw == null) continue;
       final value = raw.toString().trim();
       if (value.isEmpty) continue;
-      final parsed = DateTime.tryParse(value);
+      final parsed = parseApiInstant(value);
       if (parsed != null) return parsed;
     }
     return null;

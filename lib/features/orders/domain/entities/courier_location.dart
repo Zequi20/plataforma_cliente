@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/utils/api_datetime.dart';
+
 @immutable
 class CourierLocation {
   const CourierLocation({
@@ -81,6 +83,5 @@ double? _readDouble(Object? value) {
 }
 
 DateTime? _readDateTime(Object? value) {
-  if (value is DateTime) return value;
-  return DateTime.tryParse(value?.toString() ?? '');
+  return parseApiInstant(value);
 }

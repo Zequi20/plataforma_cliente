@@ -1,5 +1,6 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 
+import '../../../core/utils/api_datetime.dart';
 import '../domain/entities/app_notification.dart';
 import 'notification_copy_resolver.dart';
 
@@ -64,7 +65,7 @@ AppNotification? appNotificationFromRemoteMessage(RemoteMessage message) {
 
 DateTime? _readDateTime(Object? value) {
   final text = _readText(value);
-  return text == null ? null : DateTime.tryParse(text);
+  return parseApiInstant(text);
 }
 
 String? _readText(Object? value) {
