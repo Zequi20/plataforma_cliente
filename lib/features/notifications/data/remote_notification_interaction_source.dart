@@ -5,20 +5,43 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'notification_presentation_service.dart';
+
 typedef InitialRemoteMessageLoader = Future<RemoteMessage?> Function();
 
 final notificationInteractionProvider = StreamProvider<RemoteMessage>((ref) {
   return remoteNotificationInteractions(
     loadInitialMessage: () {
       if (Firebase.apps.isEmpty) return Future<RemoteMessage?>.value();
-      return FirebaseMessaging.instance.getInitialMessage();
+      return _loadInitialNotificationInteraction();
     },
-    openedMessages: FirebaseMessaging.onMessageOpenedApp,
+    openedMessages: _openedNotificationInteractions(),
     onInitialMessageError: (error, _) {
       debugPrint('Unable to read the notification that opened the app: $error');
     },
   );
 });
+
+Future<RemoteMessage?> _loadInitialNotificationInteraction() async {
+  final remoteMessage = await FirebaseMessaging.instance.getInitialMessage();
+  if (remoteMessage != null) return remoteMessage;
+  return NotificationPresentationService.initialInteraction();
+}
+
+Stream<RemoteMessage> _openedNotificationInteractions() {
+  return Stream<RemoteMessage>.multi((controller) {
+    final remoteSubscription = FirebaseMessaging.onMessageOpenedApp.listen(
+      controller.addSync,
+      onError: controller.addErrorSync,
+    );
+    final localSubscription = NotificationPresentationService.interactions
+        .listen(controller.addSync, onError: controller.addErrorSync);
+    controller.onCancel = () async {
+      await remoteSubscription.cancel();
+      await localSubscription.cancel();
+    };
+  });
+}
 
 Stream<RemoteMessage> remoteNotificationInteractions({
   required InitialRemoteMessageLoader loadInitialMessage,
