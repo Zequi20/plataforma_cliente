@@ -22,13 +22,20 @@ import '../realtime/order_realtime_update.dart';
 import '../utils/order_status_presenter.dart';
 import '../viewmodels/courier_location_viewmodel.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
+import '../viewmodels/operational_messages_viewmodel.dart';
 import '../widgets/courier_location_map.dart';
+import '../widgets/operational_message_history_card.dart';
 import '../widgets/order_status_chip.dart';
 
 class OrderTrackingPage extends ConsumerStatefulWidget {
-  const OrderTrackingPage({super.key, required this.orderId});
+  const OrderTrackingPage({
+    super.key,
+    required this.orderId,
+    this.initialMessageId,
+  });
 
   final String orderId;
+  final String? initialMessageId;
 
   @override
   ConsumerState<OrderTrackingPage> createState() => _OrderTrackingPageState();
@@ -43,6 +50,12 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
     super.initState();
     _realtime = ref.read(ordersRealtimeServiceProvider);
     _realtime.watchOrder(widget.orderId);
+    final messageId = widget.initialMessageId?.trim();
+    if (messageId != null && messageId.isNotEmpty) {
+      ref
+          .read(operationalMessagesViewModelProvider(widget.orderId).notifier)
+          .markAsRead(messageId);
+    }
   }
 
   @override
@@ -624,6 +637,8 @@ class _OrderTrackingContent extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        OperationalMessageHistoryCard(orderId: order.id),
         const SizedBox(height: 12),
         if (OrderStatusPresenter.isSearchingCourier(
           order.status,

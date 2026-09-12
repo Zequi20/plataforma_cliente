@@ -3,6 +3,7 @@ import '../../domain/entities/courier_location.dart';
 import '../../domain/entities/custom_delivery_request.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
+import '../../domain/entities/operational_message.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/entities/order_item_input.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -12,15 +13,25 @@ class FakeOrdersRepository implements OrdersRepository {
     this.artificialDelay = const Duration(milliseconds: 250),
     List<OrderDetail>? seededOrders,
     Map<String, CourierLocation>? seededCourierLocations,
+    Map<String, List<OperationalMessage>>? seededOperationalMessages,
   }) : _orders = List<OrderDetail>.from(seededOrders ?? _defaultOrders),
        _courierLocations = Map<String, CourierLocation>.from(
          seededCourierLocations ?? const <String, CourierLocation>{},
-       );
+       ),
+       _operationalMessages = <String, List<OperationalMessage>>{
+         for (final entry
+             in (seededOperationalMessages ??
+                     const <String, List<OperationalMessage>>{})
+                 .entries)
+           entry.key: List<OperationalMessage>.from(entry.value),
+       };
 
   final Duration artificialDelay;
   final List<OrderDetail> _orders;
   final Map<String, CourierLocation> _courierLocations;
+  final Map<String, List<OperationalMessage>> _operationalMessages;
   int _sequence = 2000;
+  int _messageSequence = 1;
 
   static const Duration defaultEstimatedDeliveryDuration = Duration(
     minutes: 30,
@@ -278,6 +289,123 @@ class FakeOrdersRepository implements OrdersRepository {
     }
 
     throw const OrderHistoryException('No se encontró el pedido solicitado.');
+  }
+
+  @override
+  Future<OperationalMessagePage> listOperationalMessages({
+    required String orderId,
+    int limit = 20,
+    String? cursor,
+  }) async {
+    await Future<void>.delayed(artificialDelay);
+    if (limit < 1 || limit > 100) {
+      throw const OperationalMessageException(
+        'La cantidad solicitada no es válida.',
+        failure: OperationalMessageFailure.validation,
+      );
+    }
+    final normalizedOrderId = orderId.trim();
+    if (!_orders.any((order) => order.id == normalizedOrderId)) {
+      throw const OperationalMessageException(
+        'No se encontró el pedido solicitado.',
+        failure: OperationalMessageFailure.notFound,
+      );
+    }
+
+    final messages =
+        List<OperationalMessage>.from(
+          _operationalMessages[normalizedOrderId] ??
+              const <OperationalMessage>[],
+        )..sort((a, b) {
+          final byDate = a.createdAt.compareTo(b.createdAt);
+          return byDate == 0 ? a.id.compareTo(b.id) : byDate;
+        });
+    var start = 0;
+    final normalizedCursor = cursor?.trim();
+    if (normalizedCursor != null && normalizedCursor.isNotEmpty) {
+      final cursorIndex = messages.indexWhere(
+        (message) => message.id == normalizedCursor,
+      );
+      if (cursorIndex < 0) {
+        throw const OperationalMessageException(
+          'La página solicitada no es válida.',
+          failure: OperationalMessageFailure.validation,
+        );
+      }
+      start = cursorIndex + 1;
+    }
+
+    final page = messages.skip(start).take(limit).toList(growable: false);
+    final consumed = start + page.length;
+    return OperationalMessagePage(
+      messages: page,
+      nextCursor: consumed < messages.length && page.isNotEmpty
+          ? page.last.id
+          : null,
+    );
+  }
+
+  @override
+  Future<OperationalMessage> sendOperationalMessage({
+    required String orderId,
+    required OperationalMessageType type,
+    String? text,
+  }) async {
+    await Future<void>.delayed(artificialDelay);
+    final normalizedOrderId = orderId.trim();
+    final order = _orders
+        .where((item) => item.id == normalizedOrderId)
+        .firstOrNull;
+    if (order == null) {
+      throw const OperationalMessageException(
+        'No se encontró el pedido solicitado.',
+        failure: OperationalMessageFailure.notFound,
+      );
+    }
+    final normalizedText = text?.trim();
+    if (type.requiresText &&
+        (normalizedText == null || normalizedText.isEmpty)) {
+      throw const OperationalMessageException(
+        'Escribe un mensaje antes de enviarlo.',
+        failure: OperationalMessageFailure.validation,
+      );
+    }
+    if (type.requiresText && normalizedText!.length > 300) {
+      throw const OperationalMessageException(
+        'El mensaje no puede superar los 300 caracteres.',
+        failure: OperationalMessageFailure.validation,
+      );
+    }
+    if (!type.requiresText &&
+        normalizedText != null &&
+        normalizedText.isNotEmpty) {
+      throw const OperationalMessageException(
+        'Los mensajes predefinidos no admiten texto adicional.',
+        failure: OperationalMessageFailure.validation,
+      );
+    }
+
+    final normalizedStatus = order.status.trim().toUpperCase();
+    if (normalizedStatus != 'ASSIGNED' && normalizedStatus != 'PICKED_UP') {
+      throw const OperationalMessageException(
+        'El pedido ya no permite enviar mensajes.',
+        failure: OperationalMessageFailure.orderStateConflict,
+      );
+    }
+
+    final message = OperationalMessage(
+      id: 'fake-message-${_messageSequence++}',
+      orderId: normalizedOrderId,
+      senderId: 'fake-courier',
+      courierId: 'fake-courier',
+      type: type,
+      text: normalizedText ?? type.predefinedText!,
+      createdAt: DateTime.now().toUtc(),
+    );
+    (_operationalMessages[normalizedOrderId] ??= <OperationalMessage>[]).add(
+      message,
+    );
+    return message;
   }
 
   @override

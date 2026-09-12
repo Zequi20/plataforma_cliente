@@ -12,8 +12,10 @@ import '../../domain/entities/delivery_location.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_item_input.dart';
+import '../../domain/entities/operational_message.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/repositories/orders_repository.dart';
+import '../operational_message_error_mapper.dart';
 
 class ApiOrdersRepository implements OrdersRepository {
   ApiOrdersRepository({required Dio dio, this.baseUrl = AppEnv.ordersBaseUrl})
@@ -210,6 +212,115 @@ class ApiOrdersRepository implements OrdersRepository {
     } catch (_) {
       throw const OrderHistoryException(
         'No se pudo leer el detalle del pedido.',
+      );
+    }
+  }
+
+  @override
+  Future<OperationalMessagePage> listOperationalMessages({
+    required String orderId,
+    int limit = 20,
+    String? cursor,
+  }) async {
+    final normalizedOrderId = orderId.trim();
+    final normalizedCursor = cursor?.trim();
+    if (normalizedOrderId.isEmpty || limit < 1 || limit > 100) {
+      throw const OperationalMessageException(
+        'La solicitud de mensajes no es válida.',
+        failure: OperationalMessageFailure.validation,
+      );
+    }
+    if (normalizedCursor != null &&
+        normalizedCursor.isNotEmpty &&
+        (int.tryParse(normalizedCursor) ?? 0) < 1) {
+      throw const OperationalMessageException(
+        'La página solicitada no es válida.',
+        failure: OperationalMessageFailure.validation,
+      );
+    }
+
+    try {
+      final response = await _dio.get<Object?>(
+        '$baseUrl/orders/${Uri.encodeComponent(normalizedOrderId)}/messages',
+        queryParameters: <String, Object>{
+          'limit': limit,
+          if (normalizedCursor != null && normalizedCursor.isNotEmpty)
+            'cursor': normalizedCursor,
+        },
+        options: Options(headers: const {'Accept': apiAcceptHeader}),
+      );
+      return OperationalMessagePage.fromJson(response.data);
+    } on DioException catch (error) {
+      throw operationalMessageExceptionFromDio(error);
+    } on FormatException {
+      throw const OperationalMessageException(
+        'No pudimos leer el historial de mensajes.',
+        failure: OperationalMessageFailure.unknown,
+      );
+    }
+  }
+
+  @override
+  Future<OperationalMessage> sendOperationalMessage({
+    required String orderId,
+    required OperationalMessageType type,
+    String? text,
+  }) async {
+    final normalizedOrderId = orderId.trim();
+    final normalizedText = text?.trim();
+    if (normalizedOrderId.isEmpty) {
+      throw const OperationalMessageException(
+        'No se pudo identificar el pedido.',
+        failure: OperationalMessageFailure.validation,
+      );
+    }
+    if (type.requiresText &&
+        (normalizedText == null || normalizedText.isEmpty)) {
+      throw const OperationalMessageException(
+        'Escribe un mensaje antes de enviarlo.',
+        failure: OperationalMessageFailure.validation,
+      );
+    }
+    if (type.requiresText && normalizedText!.length > 300) {
+      throw const OperationalMessageException(
+        'El mensaje no puede superar los 300 caracteres.',
+        failure: OperationalMessageFailure.validation,
+      );
+    }
+    if (!type.requiresText &&
+        normalizedText != null &&
+        normalizedText.isNotEmpty) {
+      throw const OperationalMessageException(
+        'Los mensajes predefinidos no admiten texto adicional.',
+        failure: OperationalMessageFailure.validation,
+      );
+    }
+
+    try {
+      final response = await _dio.post<Object?>(
+        '$baseUrl/orders/${Uri.encodeComponent(normalizedOrderId)}/messages',
+        data: <String, Object?>{
+          'type': type.apiValue,
+          if (type.requiresText) 'text': normalizedText,
+        },
+        options: Options(
+          headers: <String, String>{
+            'Accept': apiAcceptHeader,
+            'Content-Type': apiJsonMediaType,
+          },
+        ),
+      );
+      final messagePayload = _extractObject(response.data);
+      if (messagePayload == null) {
+        throw const FormatException('Missing operational message payload.');
+      }
+      return OperationalMessage.fromJson(messagePayload);
+    } on DioException catch (error) {
+      throw operationalMessageExceptionFromDio(error);
+    } on FormatException {
+      throw const OperationalMessageException(
+        'No pudimos leer el mensaje enviado.',
+        failure: OperationalMessageFailure.unknown,
       );
     }
   }

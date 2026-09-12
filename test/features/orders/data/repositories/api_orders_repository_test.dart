@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:y4pido_app/features/orders/data/repositories/api_orders_repository.dart';
+import 'package:y4pido_app/features/orders/domain/entities/operational_message.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_fulfillment_type.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_item_input.dart';
 import 'package:y4pido_app/features/orders/domain/repositories/orders_repository.dart';
@@ -130,4 +131,194 @@ void main() {
       expect(error.message, isNot(contains('Catalog items not available')));
     }
   });
+
+  test('requests and maps paginated operational message history', () async {
+    final dio = Dio();
+    late RequestOptions capturedRequest;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          capturedRequest = options;
+          handler.resolve(
+            Response<Object?>(
+              requestOptions: options,
+              statusCode: 200,
+              data: const <String, Object?>{
+                'data': <Object?>[
+                  <String, Object?>{
+                    'id': 17,
+                    'orderId': 123,
+                    'senderId': 401,
+                    'courierId': 501,
+                    'type': 'ARRIVING',
+                    'text': 'Estoy llegando.',
+                    'createdAt': '2026-09-11T18:00:00Z',
+                  },
+                ],
+                'cursor': 17,
+              },
+            ),
+          );
+        },
+      ),
+    );
+
+    final repository = ApiOrdersRepository(
+      dio: dio,
+      baseUrl: 'https://orders.test/api/v1',
+    );
+
+    final page = await repository.listOperationalMessages(
+      orderId: '123',
+      limit: 1,
+      cursor: '8',
+    );
+
+    expect(
+      capturedRequest.path,
+      'https://orders.test/api/v1/orders/123/messages',
+    );
+    expect(capturedRequest.queryParameters['limit'], 1);
+    expect(capturedRequest.queryParameters['cursor'], '8');
+    expect(page.messages.single.type, OperationalMessageType.arriving);
+    expect(page.nextCursor, '17');
+  });
+
+  test(
+    'sends a predefined operational message with the canonical API value',
+    () async {
+      final dio = Dio();
+      late RequestOptions capturedRequest;
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            capturedRequest = options;
+            handler.resolve(
+              Response<Object?>(
+                requestOptions: options,
+                statusCode: 201,
+                data: const <String, Object?>{
+                  'data': <String, Object?>{
+                    'id': 17,
+                    'orderId': 123,
+                    'senderId': 401,
+                    'courierId': 501,
+                    'type': 'TRAFFIC_DELAY',
+                    'text': 'Hay mucho tráfico, voy a demorarme.',
+                    'createdAt': '2026-09-11T18:00:00Z',
+                  },
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final repository = ApiOrdersRepository(
+        dio: dio,
+        baseUrl: 'https://orders.test/api/v1',
+      );
+
+      final message = await repository.sendOperationalMessage(
+        orderId: '123',
+        type: OperationalMessageType.trafficDelay,
+      );
+
+      expect(capturedRequest.method, 'POST');
+      expect(
+        capturedRequest.path,
+        'https://orders.test/api/v1/orders/123/messages',
+      );
+      expect(capturedRequest.data, <String, Object?>{'type': 'TRAFFIC_DELAY'});
+      expect(message.id, '17');
+    },
+  );
+
+  test('maps backend conflicts to a typed operational message failure', () async {
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          handler.reject(
+            DioException(
+              requestOptions: options,
+              type: DioExceptionType.badResponse,
+              response: Response<Object?>(
+                requestOptions: options,
+                statusCode: 409,
+                data: const <String, Object?>{
+                  'type': 'urn:y4pido:problem:order-not-active',
+                  'title': 'Message cannot be sent',
+                  'status': 409,
+                  'detail':
+                      'Operational messages can only be sent for active deliveries',
+                  'code': 'ORDER_NOT_ACTIVE',
+                },
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    final repository = ApiOrdersRepository(
+      dio: dio,
+      baseUrl: 'https://orders.test/api/v1',
+    );
+
+    await expectLater(
+      repository.sendOperationalMessage(
+        orderId: '123',
+        type: OperationalMessageType.arriving,
+      ),
+      throwsA(
+        isA<OperationalMessageException>()
+            .having(
+              (error) => error.failure,
+              'failure',
+              OperationalMessageFailure.orderStateConflict,
+            )
+            .having((error) => error.statusCode, 'statusCode', 409)
+            .having((error) => error.code, 'code', 'ORDER_NOT_ACTIVE'),
+      ),
+    );
+  });
+
+  test(
+    'maps connectivity failures to a safe operational message error',
+    () async {
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                type: DioExceptionType.connectionError,
+              ),
+            );
+          },
+        ),
+      );
+      final repository = ApiOrdersRepository(
+        dio: dio,
+        baseUrl: 'https://orders.test/api/v1',
+      );
+
+      await expectLater(
+        repository.listOperationalMessages(orderId: '123'),
+        throwsA(
+          isA<OperationalMessageException>()
+              .having(
+                (error) => error.failure,
+                'failure',
+                OperationalMessageFailure.network,
+              )
+              .having(
+                (error) => error.message,
+                'message',
+                contains('conectarnos'),
+              ),
+        ),
+      );
+    },
+  );
 }

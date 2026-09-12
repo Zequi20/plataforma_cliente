@@ -12,12 +12,14 @@ import '../features/courier/presentation/pages/courier_home_page.dart';
 import '../features/experience_feedback/presentation/widgets/experience_feedback_prompt_host.dart';
 import '../features/merchant/presentation/pages/merchant_home_page.dart';
 import '../features/notifications/data/notification_device_service.dart';
+import '../features/notifications/data/notifications_realtime_service.dart';
 import '../features/notifications/data/remote_notification_interaction_source.dart';
 import '../features/notifications/data/remote_message_notification_mapper.dart';
 import '../features/notifications/presentation/navigation/notification_navigation.dart';
 import '../features/notifications/presentation/viewmodels/notification_center_viewmodel.dart';
 import '../features/notifications/presentation/viewmodels/notification_navigation_viewmodel.dart';
 import '../features/orders/presentation/realtime/orders_realtime_service.dart';
+import '../features/orders/presentation/viewmodels/operational_messages_viewmodel.dart';
 
 class Y4PidoApp extends StatelessWidget {
   const Y4PidoApp({super.key});
@@ -347,6 +349,12 @@ class AuthGate extends ConsumerWidget {
         final notification = appNotificationFromRemoteMessage(message);
         if (notification == null) return;
         ref.read(notificationCenterProvider.notifier).add(notification);
+        final orderId = notification.orderId?.trim();
+        if (isOperationalMessageNotification(notification) &&
+            orderId != null &&
+            orderId.isNotEmpty) {
+          ref.invalidate(operationalMessagesViewModelProvider(orderId));
+        }
 
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!context.mounted) return;
@@ -358,7 +366,12 @@ class AuthGate extends ConsumerWidget {
             duration: const Duration(seconds: 5),
             actionLabel: canOpenOrder ? 'Ver pedido' : null,
             onAction: canOpenOrder
-                ? () => openNotificationOrder(context, notification)
+                ? () {
+                    ref.read(notificationCenterProvider.notifier).markAsRead(
+                      <String>[notification.id],
+                    );
+                    openNotificationOrder(context, notification);
+                  }
                 : null,
           );
         });
@@ -366,6 +379,7 @@ class AuthGate extends ConsumerWidget {
     });
 
     ref.watch(ordersRealtimeBootstrapProvider);
+    ref.watch(notificationsRealtimeBootstrapProvider);
     ref.watch(catalogRealtimeBootstrapProvider);
 
     final authState = ref.watch(authViewModelProvider);

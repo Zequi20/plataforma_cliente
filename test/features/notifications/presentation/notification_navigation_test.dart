@@ -17,6 +17,7 @@ import 'package:y4pido_app/features/notifications/presentation/viewmodels/notifi
 import 'package:y4pido_app/features/notifications/presentation/viewmodels/notification_navigation_viewmodel.dart';
 import 'package:y4pido_app/features/notifications/presentation/widgets/notification_bell_button.dart';
 import 'package:y4pido_app/features/orders/data/repositories/fake_orders_repository.dart';
+import 'package:y4pido_app/features/orders/domain/entities/operational_message.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_detail.dart';
 import 'package:y4pido_app/features/orders/presentation/pages/order_tracking_page.dart';
 import 'package:y4pido_app/features/orders/presentation/viewmodels/orders_viewmodel.dart';
@@ -28,6 +29,15 @@ const _estimatedDeliveryMessage = RemoteMessage(
     'template': 'order.estimated_delivery_updated.customer',
     'orderId': _orderId,
     'estimatedDeliveryAt': '2026-09-10T18:30:00.000Z',
+  },
+);
+const _operationalMessagePush = RemoteMessage(
+  messageId: 'operational-push-1',
+  data: <String, dynamic>{
+    'template': 'order.operational_message.customer',
+    'orderId': _orderId,
+    'messageId': '17',
+    'body': 'Estoy llegando.',
   },
 );
 const _order = OrderDetail(
@@ -215,6 +225,53 @@ void main() {
 
     expect(find.byType(OrderTrackingPage), findsOneWidget);
   });
+
+  testWidgets('an operational push opens the order and shows its history', (
+    tester,
+  ) async {
+    final interactions = StreamController<RemoteMessage>();
+    final foreground = StreamController<RemoteMessage>();
+    addTearDown(interactions.close);
+    addTearDown(foreground.close);
+    await _pumpApp(
+      tester,
+      interactions: interactions.stream,
+      foreground: foreground.stream,
+      operationalMessages: <String, List<OperationalMessage>>{
+        _orderId: <OperationalMessage>[
+          OperationalMessage(
+            id: '17',
+            orderId: _orderId,
+            senderId: '91',
+            courierId: '7',
+            type: OperationalMessageType.arriving,
+            text: 'Estoy llegando.',
+            createdAt: DateTime.utc(2026, 9, 12, 15),
+          ),
+        ],
+      },
+    );
+    await _login(tester);
+
+    interactions.add(_operationalMessagePush);
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OrderTrackingPage), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('operational_message_history_card')),
+      500,
+    );
+    expect(find.text('Mensajes del repartidor'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('operational_message_17')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('operational_message_history_card')),
+      findsOneWidget,
+    );
+  });
 }
 
 ProviderContainer _notificationContainer() {
@@ -234,6 +291,7 @@ Future<void> _pumpApp(
   WidgetTester tester, {
   required Stream<RemoteMessage> interactions,
   required Stream<RemoteMessage> foreground,
+  Map<String, List<OperationalMessage>>? operationalMessages,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -246,6 +304,7 @@ Future<void> _pumpApp(
           FakeOrdersRepository(
             artificialDelay: Duration.zero,
             seededOrders: const <OrderDetail>[_order],
+            seededOperationalMessages: operationalMessages,
           ),
         ),
         notificationInteractionProvider.overrideWith((ref) => interactions),

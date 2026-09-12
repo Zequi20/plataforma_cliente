@@ -20,6 +20,14 @@ NotificationCopy resolveFriendlyNotificationCopy({
   final fulfillmentType = _fulfillmentTypeFromData(data);
 
   switch (normalizedSource) {
+    case 'order.operational_message.customer':
+    case 'orders.order.operational_message_created':
+      return NotificationCopy(
+        title: 'Mensaje del repartidor',
+        body: fallbackBody.isEmpty
+            ? 'El repartidor te envió una actualización sobre tu pedido.'
+            : fallbackBody,
+      );
     case 'order.created.customer':
       return _customerOrderCreatedCopy(data, fallbackBody);
     case 'order.price_confirmed.customer':

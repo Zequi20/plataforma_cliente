@@ -17,7 +17,10 @@ Future<void> openNotificationOrder(
 
   return Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
-      builder: (_) => OrderTrackingPage(orderId: orderId),
+      builder: (_) => OrderTrackingPage(
+        orderId: orderId,
+        initialMessageId: notification.messageId,
+      ),
     ),
   );
 }
