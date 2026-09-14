@@ -220,7 +220,7 @@ class _WelcomeBlock extends StatelessWidget {
           OutlinedButton.icon(
             key: const ValueKey('open_custom_delivery_button'),
             onPressed: onOpenCustomDelivery,
-            icon: const Icon(Icons.local_shipping_outlined),
+            icon: const Icon(Icons.delivery_dining_outlined),
             label: const Text('Pedir de cualquier lugar'),
           ),
         ],

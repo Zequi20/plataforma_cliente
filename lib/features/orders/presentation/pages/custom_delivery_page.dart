@@ -312,7 +312,7 @@ class _IntroCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              Icons.local_shipping_outlined,
+              Icons.delivery_dining_outlined,
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: AppSpacing.md),
@@ -420,10 +420,10 @@ class _CustomLocationPicker extends StatelessWidget {
                             point: point!,
                             width: 44,
                             height: 44,
-                            child: const Icon(
+                            child: Icon(
                               Icons.location_pin,
                               size: 42,
-                              color: Colors.red,
+                              color: Theme.of(context).colorScheme.primary,
                             ),
                           ),
                         ],

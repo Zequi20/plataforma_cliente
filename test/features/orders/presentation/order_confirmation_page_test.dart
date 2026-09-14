@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:y4pido_app/core/ui/app_tokens.dart';
 import 'package:y4pido_app/features/orders/data/repositories/fake_orders_repository.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_detail.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_fulfillment_type.dart';
@@ -46,6 +47,12 @@ void main() {
 
     expect(find.text('Pedido realizado correctamente'), findsOneWidget);
     expect(find.text('Tu pedido fue registrado con éxito.'), findsOneWidget);
+    expect(find.text('COMPROBANTE DE PEDIDO'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('order_confirmation_ticket')),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(find.text('Pedido #order-123456'), findsOneWidget);
     expect(find.text('₲ 10.000.000'), findsOneWidget);
     expect(
@@ -64,6 +71,8 @@ void main() {
     expect(find.text('Entrega a domicilio'), findsOneWidget);
     expect(find.text('GPS -25.300000, -57.660000'), findsOneWidget);
     expect(find.text('~35 min'), findsOneWidget);
+    expect(find.byIcon(Icons.delivery_dining_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.local_shipping_rounded), findsNothing);
     expect(
       find.text('Tocar el timbre azul y dejar en portería.'),
       findsOneWidget,
@@ -110,6 +119,44 @@ void main() {
     expect(find.text('Indicaciones'), findsNothing);
     expect(find.textContaining('undefined'), findsNothing);
     expect(find.textContaining('null'), findsNothing);
+  });
+
+  testWidgets('ticket remains readable in compact dark mode', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: AppColors.franceBlue,
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: AppColors.franceBlueDark,
+          primaryContainer: AppColors.franceBlueContainerDark,
+          onPrimaryContainer: AppColors.onFranceBlueContainerDark,
+        );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(useMaterial3: true, colorScheme: colorScheme),
+        home: const OrderConfirmationPage(order: _deliveryOrder),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('order_confirmation_ticket')),
+      findsOneWidget,
+    );
+    expect(find.text('Pedido realizado correctamente'), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const ValueKey('order_confirmation_content')),
+      const Offset(0, -1000),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Recibido'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('opens tracking with the confirmed order identifier', (

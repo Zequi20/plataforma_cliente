@@ -1,5 +1,16 @@
 import 'package:flutter/material.dart';
 
+abstract final class AppColors {
+  // France blue is the product identity color. Semantic feedback colors keep
+  // living in ColorScheme.error and the dedicated success colors.
+  static const Color franceBlue = Color(0xFF0055A4);
+  static const Color franceBlueDark = Color(0xFF9CCAFF);
+  static const Color franceBlueContainer = Color(0xFFD4E8FF);
+  static const Color onFranceBlueContainer = Color(0xFF001D36);
+  static const Color franceBlueContainerDark = Color(0xFF003258);
+  static const Color onFranceBlueContainerDark = Color(0xFFD4E8FF);
+}
+
 abstract final class AppInsets {
   static const EdgeInsets listPage = EdgeInsets.fromLTRB(20, 12, 20, 32);
   static const EdgeInsets bottomBarSafeArea = EdgeInsets.fromLTRB(

@@ -138,13 +138,9 @@ class AuthViewModel extends Notifier<AuthState> {
         return;
       }
 
-      state = state.copyWith(
-        user: session.user,
-        accessToken: session.accessToken,
-        isInitializing: false,
-        isSubmitting: false,
-        clearError: true,
-      );
+      // Keep login and session restoration on the same path so the FCM token
+      // is registered immediately after a fresh login as well.
+      _applySession(session);
     } catch (error) {
       final resolvedError = _resolveLoginError(error);
       state = state.copyWith(isSubmitting: false, errorMessage: resolvedError);

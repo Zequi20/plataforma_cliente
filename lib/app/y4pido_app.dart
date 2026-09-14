@@ -29,21 +29,21 @@ class Y4PidoApp extends StatelessWidget {
 
   static final ColorScheme _lightColorScheme =
       ColorScheme.fromSeed(
-        seedColor: const Color(0xFFE53935),
+        seedColor: AppColors.franceBlue,
         brightness: Brightness.light,
       ).copyWith(
-        primary: const Color(0xFFE53935),
+        primary: AppColors.franceBlue,
         onPrimary: const Color(0xFFFFFFFF),
-        primaryContainer: const Color(0xFFFFDAD6),
-        onPrimaryContainer: const Color(0xFF410002),
-        secondary: const Color(0xFFFF6F61),
+        primaryContainer: AppColors.franceBlueContainer,
+        onPrimaryContainer: AppColors.onFranceBlueContainer,
+        secondary: const Color(0xFF316A97),
         onSecondary: const Color(0xFFFFFFFF),
-        secondaryContainer: const Color(0xFFFFE2DD),
-        onSecondaryContainer: const Color(0xFF2C1512),
-        tertiary: const Color(0xFFFF8A65),
+        secondaryContainer: const Color(0xFFCFE5FF),
+        onSecondaryContainer: const Color(0xFF001D32),
+        tertiary: const Color(0xFF006B5B),
         onTertiary: const Color(0xFFFFFFFF),
-        tertiaryContainer: const Color(0xFFFFDCCF),
-        onTertiaryContainer: const Color(0xFF33150D),
+        tertiaryContainer: const Color(0xFF77F8DC),
+        onTertiaryContainer: const Color(0xFF00201A),
         surface: const Color(0xFFFFFFFF),
         onSurface: const Color(0xFF151515),
         surfaceContainerHighest: const Color(0xFFF4F4F5),
@@ -54,24 +54,33 @@ class Y4PidoApp extends StatelessWidget {
         onError: const Color(0xFFFFFFFF),
         errorContainer: const Color(0xFFFFDAD6),
         onErrorContainer: const Color(0xFF410002),
-        surfaceTint: const Color(0xFFE53935),
+        surfaceTint: AppColors.franceBlue,
       );
 
   static final ColorScheme _darkColorScheme =
       ColorScheme.fromSeed(
-        seedColor: const Color(0xFFFF6B5F),
+        seedColor: AppColors.franceBlue,
         brightness: Brightness.dark,
       ).copyWith(
-        primary: const Color(0xFFFF6B5F),
-        secondary: const Color(0xFFFF8A80),
-        tertiary: const Color(0xFFFF9E80),
+        primary: AppColors.franceBlueDark,
+        onPrimary: const Color(0xFF003258),
+        primaryContainer: AppColors.franceBlueContainerDark,
+        onPrimaryContainer: AppColors.onFranceBlueContainerDark,
+        secondary: const Color(0xFF9CCAFF),
+        onSecondary: const Color(0xFF003352),
+        secondaryContainer: const Color(0xFF164A70),
+        onSecondaryContainer: const Color(0xFFCFE5FF),
+        tertiary: const Color(0xFF56DBC2),
+        onTertiary: const Color(0xFF00382F),
+        tertiaryContainer: const Color(0xFF005143),
+        onTertiaryContainer: const Color(0xFF77F8DC),
         surface: const Color(0xFF151517),
         onSurface: const Color(0xFFF2F2F3),
         surfaceContainerHighest: const Color(0xFF242428),
         onSurfaceVariant: const Color(0xFFC6C6CC),
         outline: const Color(0xFF44444A),
         outlineVariant: const Color(0xFF2D2D31),
-        surfaceTint: const Color(0xFFFF6B5F),
+        surfaceTint: AppColors.franceBlueDark,
       );
 
   @override

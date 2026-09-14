@@ -53,8 +53,13 @@ class NotificationDeviceService {
         sound: true,
       );
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        debugPrint('FCM notification permission was denied.');
-        return;
+        // A denied status must not prevent token synchronization. It can be
+        // returned while Android is restoring the session before the Activity
+        // is resumed; the user may grant the permission later in system
+        // settings, while the FCM token remains valid in notify-svc.
+        debugPrint(
+          'FCM notification permission is not granted; synchronizing token anyway.',
+        );
       }
 
       final token = await _messaging.getToken();

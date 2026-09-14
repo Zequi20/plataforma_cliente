@@ -31,17 +31,7 @@ class OrderConfirmationPage extends StatelessWidget {
         child: ListView(
           key: const ValueKey('order_confirmation_content'),
           padding: AppInsets.listPage,
-          children: <Widget>[
-            const _SuccessHeader(),
-            const SizedBox(height: AppSpacing.xl),
-            _OrderHeadlineCard(order: order),
-            const SizedBox(height: AppSpacing.md),
-            _ItemsCard(order: order),
-            const SizedBox(height: AppSpacing.md),
-            _FulfillmentCard(order: order),
-            const SizedBox(height: AppSpacing.md),
-            _StatusCard(order: order),
-          ],
+          children: <Widget>[_OrderTicket(order: order)],
         ),
       ),
       bottomNavigationBar: AppBottomActionBar(
@@ -69,6 +59,49 @@ class OrderConfirmationPage extends StatelessWidget {
   }
 }
 
+class _OrderTicket extends StatelessWidget {
+  const _OrderTicket({required this.order});
+
+  final OrderConfirmationData order;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Card(
+      key: const ValueKey('order_confirmation_ticket'),
+      clipBehavior: Clip.antiAlias,
+      elevation: 2,
+      shadowColor: colorScheme.shadow.withValues(alpha: 0.12),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.large),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      child: Column(
+        children: <Widget>[
+          Container(height: 6, color: colorScheme.primary),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 26, 24, 30),
+            child: Column(
+              children: <Widget>[
+                const _SuccessHeader(),
+                const _TicketDivider(),
+                _OrderHeadlineSection(order: order),
+                const _TicketDivider(),
+                _ItemsSection(order: order),
+                const _TicketDivider(),
+                _FulfillmentSection(order: order),
+                const _TicketDivider(),
+                _StatusSection(order: order),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SuccessHeader extends StatelessWidget {
   const _SuccessHeader();
 
@@ -81,16 +114,28 @@ class _SuccessHeader extends StatelessWidget {
       label: 'Pedido realizado correctamente',
       child: Column(
         children: <Widget>[
+          Text(
+            'COMPROBANTE DE PEDIDO',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.4,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
           Container(
-            width: 72,
-            height: 72,
+            width: 92,
+            height: 92,
             decoration: BoxDecoration(
               color: theme.colorScheme.primaryContainer,
               shape: BoxShape.circle,
+              border: Border.all(
+                color: theme.colorScheme.primary.withValues(alpha: 0.2),
+              ),
             ),
             child: Icon(
               Icons.check_rounded,
-              size: 40,
+              size: 54,
               color: theme.colorScheme.primary,
             ),
           ),
@@ -114,82 +159,139 @@ class _SuccessHeader extends StatelessWidget {
   }
 }
 
-class _OrderHeadlineCard extends StatelessWidget {
-  const _OrderHeadlineCard({required this.order});
+class _OrderHeadlineSection extends StatelessWidget {
+  const _OrderHeadlineSection({required this.order});
 
   final OrderConfirmationData order;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: AppInsets.card,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text('Número de pedido', style: theme.textTheme.bodySmall),
-            const SizedBox(height: AppSpacing.xs),
-            SelectableText(
-              'Pedido #${order.orderId}',
-              key: const ValueKey('order_confirmation_order_id'),
-              style: theme.textTheme.titleLarge,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            const Divider(),
-            const SizedBox(height: AppSpacing.lg),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                Expanded(
-                  child: Text('Total', style: theme.textTheme.titleMedium),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Flexible(
-                  child: Text(
-                    _formatAmount(order.totalAmount, order.currency),
-                    key: const ValueKey('order_confirmation_total'),
-                    textAlign: TextAlign.end,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          'Número de pedido',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        SelectableText(
+          'Pedido #${order.orderId}',
+          key: const ValueKey('order_confirmation_order_id'),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleLarge,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(AppRadii.medium),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Expanded(
+                child: Text('Total', style: theme.textTheme.titleMedium),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Flexible(
+                child: Text(
+                  _formatAmount(order.totalAmount, order.currency),
+                  key: const ValueKey('order_confirmation_total'),
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
+      ],
+    );
+  }
+}
+
+class _TicketDivider extends StatelessWidget {
+  const _TicketDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+      child: CustomPaint(
+        painter: _DashedLinePainter(
+          color: Theme.of(context).colorScheme.outlineVariant,
+        ),
+        child: const SizedBox(width: double.infinity, height: 1),
       ),
     );
   }
 }
 
-class _ItemsCard extends StatelessWidget {
-  const _ItemsCard({required this.order});
+class _DashedLinePainter extends CustomPainter {
+  const _DashedLinePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    const dashWidth = 7.0;
+    const dashGap = 6.0;
+    for (var startX = 0.0; startX < size.width; startX += dashWidth + dashGap) {
+      canvas.drawLine(
+        Offset(startX, size.height / 2),
+        Offset((startX + dashWidth).clamp(0, size.width), size.height / 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedLinePainter oldDelegate) {
+    return oldDelegate.color != color;
+  }
+}
+
+class _ItemsSection extends StatelessWidget {
+  const _ItemsSection({required this.order});
 
   final OrderConfirmationData order;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: AppInsets.card,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
           children: <Widget>[
-            Text('Productos', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.md),
-            for (var index = 0; index < order.items.length; index++) ...[
-              _ItemRow(item: order.items[index], currency: order.currency),
-              if (index < order.items.length - 1) ...[
-                const SizedBox(height: AppSpacing.md),
-                const Divider(),
-                const SizedBox(height: AppSpacing.md),
-              ],
-            ],
+            Icon(
+              Icons.receipt_long_outlined,
+              size: 20,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Text('Detalle', style: theme.textTheme.titleMedium),
           ],
         ),
-      ),
+        const SizedBox(height: AppSpacing.md),
+        for (var index = 0; index < order.items.length; index++) ...[
+          _ItemRow(item: order.items[index], currency: order.currency),
+          if (index < order.items.length - 1) ...[
+            const SizedBox(height: AppSpacing.md),
+            Divider(color: theme.colorScheme.outlineVariant),
+            const SizedBox(height: AppSpacing.md),
+          ],
+        ],
+      ],
     );
   }
 }
@@ -237,8 +339,8 @@ class _ItemRow extends StatelessWidget {
   }
 }
 
-class _FulfillmentCard extends StatelessWidget {
-  const _FulfillmentCard({required this.order});
+class _FulfillmentSection extends StatelessWidget {
+  const _FulfillmentSection({required this.order});
 
   final OrderConfirmationData order;
 
@@ -251,103 +353,96 @@ class _FulfillmentCard extends StatelessWidget {
     final estimatedDeliveryAt = order.estimatedDeliveryAt;
     final estimatedMinutes = order.estimatedDeliveryMinutes;
 
-    return Card(
-      child: Padding(
-        padding: AppInsets.card,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(AppRadii.small),
-                  ),
-                  child: Icon(
-                    isDelivery
-                        ? Icons.delivery_dining_rounded
-                        : Icons.storefront_rounded,
-                    size: 20,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text('Modalidad', style: theme.textTheme.bodySmall),
-                      Text(
-                        order.fulfillmentType.label,
-                        key: const ValueKey(
-                          'order_confirmation_fulfillment_type',
-                        ),
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(AppRadii.small),
+              ),
+              child: Icon(
+                isDelivery
+                    ? Icons.delivery_dining_rounded
+                    : Icons.storefront_rounded,
+                size: 20,
+                color: theme.colorScheme.primary,
+              ),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            _DetailRow(
-              icon: Icons.store_mall_directory_outlined,
-              label: 'Comercio',
-              value: order.merchantName,
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('Modalidad', style: theme.textTheme.bodySmall),
+                  Text(
+                    order.fulfillmentType.label,
+                    key: const ValueKey('order_confirmation_fulfillment_type'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
+              ),
             ),
-            if (isDelivery && address != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              _DetailRow(
-                icon: Icons.location_on_outlined,
-                label: 'Dirección de entrega',
-                value: address,
-              ),
-            ],
-            if (estimatedDeliveryAt != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              _DetailRow(
-                icon: Icons.schedule_rounded,
-                label: isDelivery ? 'Entrega estimada' : 'Pedido disponible',
-                value: formatEstimatedDeliveryAt(estimatedDeliveryAt),
-              ),
-            ] else if (isDelivery &&
-                estimatedMinutes != null &&
-                estimatedMinutes > 0) ...[
-              const SizedBox(height: AppSpacing.md),
-              _DetailRow(
-                icon: Icons.schedule_rounded,
-                label: 'Tiempo estimado',
-                value: '~$estimatedMinutes min',
-              ),
-            ],
-            if (!isDelivery) ...[
-              const SizedBox(height: AppSpacing.md),
-              _DetailRow(
-                icon: Icons.shopping_bag_outlined,
-                label: 'Retiro',
-                value: 'Retira tu pedido en ${order.merchantName}.',
-              ),
-            ],
-            if (notes != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              _DetailRow(
-                icon: Icons.notes_rounded,
-                label: 'Indicaciones',
-                value: notes,
-              ),
-            ],
           ],
         ),
-      ),
+        const SizedBox(height: AppSpacing.lg),
+        _DetailRow(
+          icon: Icons.store_mall_directory_outlined,
+          label: 'Comercio',
+          value: order.merchantName,
+        ),
+        if (isDelivery && address != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          _DetailRow(
+            icon: Icons.location_on_outlined,
+            label: 'Dirección de entrega',
+            value: address,
+          ),
+        ],
+        if (estimatedDeliveryAt != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          _DetailRow(
+            icon: Icons.schedule_rounded,
+            label: isDelivery ? 'Entrega estimada' : 'Pedido disponible',
+            value: formatEstimatedDeliveryAt(estimatedDeliveryAt),
+          ),
+        ] else if (isDelivery &&
+            estimatedMinutes != null &&
+            estimatedMinutes > 0) ...[
+          const SizedBox(height: AppSpacing.md),
+          _DetailRow(
+            icon: Icons.schedule_rounded,
+            label: 'Tiempo estimado',
+            value: '~$estimatedMinutes min',
+          ),
+        ],
+        if (!isDelivery) ...[
+          const SizedBox(height: AppSpacing.md),
+          _DetailRow(
+            icon: Icons.shopping_bag_outlined,
+            label: 'Retiro',
+            value: 'Retira tu pedido en ${order.merchantName}.',
+          ),
+        ],
+        if (notes != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          _DetailRow(
+            icon: Icons.notes_rounded,
+            label: 'Indicaciones',
+            value: notes,
+          ),
+        ],
+      ],
     );
   }
 }
 
-class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.order});
+class _StatusSection extends StatelessWidget {
+  const _StatusSection({required this.order});
 
   final OrderConfirmationData order;
 
@@ -358,32 +453,34 @@ class _StatusCard extends StatelessWidget {
       order.status,
       fulfillmentType: order.fulfillmentType,
     );
-    return Card(
-      child: Padding(
-        padding: AppInsets.card,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Icon(Icons.receipt_long_outlined, color: theme.colorScheme.primary),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text('Estado', style: theme.textTheme.bodySmall),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    presentation.label,
-                    key: const ValueKey('order_confirmation_status'),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(presentation.message, style: theme.textTheme.bodySmall),
-                ],
-              ),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AppRadii.medium),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(Icons.receipt_long_outlined, color: theme.colorScheme.primary),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('Estado', style: theme.textTheme.bodySmall),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  presentation.label,
+                  key: const ValueKey('order_confirmation_status'),
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(presentation.message, style: theme.textTheme.bodySmall),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

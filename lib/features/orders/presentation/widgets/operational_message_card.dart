@@ -112,7 +112,7 @@ class _MessageAvatar extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: Icon(
-        isOutgoing ? Icons.local_shipping_outlined : Icons.chat_bubble_outline,
+        isOutgoing ? Icons.delivery_dining_outlined : Icons.chat_bubble_outline,
         size: 21,
         color: isOutgoing ? scheme.onPrimary : scheme.onSecondaryContainer,
       ),

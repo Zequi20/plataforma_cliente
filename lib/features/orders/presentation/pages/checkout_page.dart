@@ -1103,7 +1103,7 @@ class _FulfillmentPresentation {
             'Entregamos los productos y realizamos el servicio en tu dirección.',
         pickupDescription:
             'Retiras los productos y realizas el servicio en el local.',
-        deliveryIcon: Icons.local_shipping_rounded,
+        deliveryIcon: Icons.delivery_dining_rounded,
         pickupIcon: Icons.local_activity_rounded,
       ),
     };

@@ -10,6 +10,5 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-  await NotificationPresentationService.initialize();
   runApp(const ProviderScope(child: Y4PidoApp()));
 }

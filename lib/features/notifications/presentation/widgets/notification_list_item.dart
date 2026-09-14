@@ -134,7 +134,7 @@ IconData _notificationIcon(String? source) {
   if (normalizedSource.contains('deliver') ||
       normalizedSource.contains('courier') ||
       normalizedSource.contains('repart')) {
-    return Icons.local_shipping_outlined;
+    return Icons.delivery_dining_outlined;
   }
   return Icons.notifications_none_rounded;
 }
