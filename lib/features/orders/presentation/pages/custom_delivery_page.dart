@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../../core/location/device_location_service.dart';
+import '../../../../core/location/location_geocoding_service.dart';
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_bottom_action_bar.dart';
@@ -12,8 +13,10 @@ import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../domain/entities/custom_delivery_request.dart';
 import '../../domain/repositories/orders_repository.dart';
+import '../models/selected_location.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
 import '../viewmodels/orders_viewmodel.dart';
+import 'location_selection_page.dart';
 import 'order_tracking_page.dart';
 
 class CustomDeliveryPage extends ConsumerStatefulWidget {
@@ -34,10 +37,10 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
   final _notesController = TextEditingController();
   final _phoneController = TextEditingController();
 
-  LatLng? _originPoint;
-  LatLng? _destinationPoint;
+  SelectedLocation? _originLocation;
+  SelectedLocation? _destinationLocation;
   bool _isSubmitting = false;
-  String? _capturingLocation;
+  String? _locationOperation;
 
   @override
   void dispose() {
@@ -71,13 +74,19 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                 nameFieldKey: const ValueKey('custom_origin_name'),
                 addressController: _originAddressController,
                 addressFieldKey: const ValueKey('custom_origin_address'),
-                point: _originPoint,
+                searchButtonKey: const ValueKey('custom_origin_search'),
+                mapButtonKey: const ValueKey('custom_origin_select_map'),
+                mapPreviewKey: const ValueKey('custom_origin_map_preview'),
+                location: _originLocation,
                 fallbackCenter: _asuncionCenter,
-                isCapturing: _capturingLocation == 'origin',
+                isBusy: _isLocationBusy(origin: true),
                 currentLocationButtonKey: const ValueKey(
                   'custom_origin_current_location',
                 ),
-                onPointChanged: (point) => setState(() => _originPoint = point),
+                onAddressChanged: (value) =>
+                    _clearLocationAfterAddressEdit(value, origin: true),
+                onSearchAddress: () => _searchAddress(origin: true),
+                onOpenMap: () => _openLocationMap(origin: true),
                 onUseCurrentLocation: () =>
                     _captureCurrentLocation(origin: true),
               ),
@@ -116,14 +125,20 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                 description: 'Marca el destino o usa tu ubicación actual.',
                 addressController: _destinationAddressController,
                 addressFieldKey: const ValueKey('custom_destination_address'),
-                point: _destinationPoint,
-                fallbackCenter: _originPoint ?? _asuncionCenter,
-                isCapturing: _capturingLocation == 'destination',
+                searchButtonKey: const ValueKey('custom_destination_search'),
+                mapButtonKey: const ValueKey('custom_destination_select_map'),
+                mapPreviewKey: const ValueKey('custom_destination_map_preview'),
+                location: _destinationLocation,
+                fallbackCenter:
+                    _latLngFromLocation(_originLocation) ?? _asuncionCenter,
+                isBusy: _isLocationBusy(origin: false),
                 currentLocationButtonKey: const ValueKey(
                   'custom_destination_current_location',
                 ),
-                onPointChanged: (point) =>
-                    setState(() => _destinationPoint = point),
+                onAddressChanged: (value) =>
+                    _clearLocationAfterAddressEdit(value, origin: false),
+                onSearchAddress: () => _searchAddress(origin: false),
+                onOpenMap: () => _openLocationMap(origin: false),
                 onUseCurrentLocation: () =>
                     _captureCurrentLocation(origin: false),
               ),
@@ -197,35 +212,132 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
         : null;
   }
 
+  bool _isLocationBusy({required bool origin}) {
+    return _locationOperation == (origin ? 'origin' : 'destination');
+  }
+
+  LatLng? _latLngFromLocation(SelectedLocation? location) {
+    if (location == null) return null;
+    return LatLng(location.latitude, location.longitude);
+  }
+
+  void _clearLocationAfterAddressEdit(String value, {required bool origin}) {
+    final location = origin ? _originLocation : _destinationLocation;
+    if (location == null || value.trim() == location.displayAddress) return;
+    setState(() {
+      if (origin) {
+        _originLocation = null;
+      } else {
+        _destinationLocation = null;
+      }
+    });
+  }
+
+  Future<void> _searchAddress({required bool origin}) async {
+    if (_locationOperation != null) return;
+    final controller = origin
+        ? _originAddressController
+        : _destinationAddressController;
+    final address = controller.text.trim();
+    if (address.isEmpty) {
+      _showMessage(
+        'Escribe una dirección o referencia para buscarla.',
+        type: AppToastType.info,
+      );
+      return;
+    }
+
+    setState(() => _locationOperation = origin ? 'origin' : 'destination');
+    try {
+      final coordinates = await ref
+          .read(locationGeocodingServiceProvider)
+          .coordinatesFromAddress(address);
+      if (!mounted) return;
+      if (coordinates == null) {
+        _showMessage(
+          'No encontramos esa dirección. Revisa el texto o selecciónala en el mapa.',
+          type: AppToastType.info,
+        );
+        return;
+      }
+      await _openLocationMap(
+        origin: origin,
+        initialLocation: SelectedLocation(
+          latitude: coordinates.latitude,
+          longitude: coordinates.longitude,
+          formattedAddress: address,
+        ),
+      );
+    } catch (_) {
+      _showMessage(
+        'No pudimos buscar la dirección ahora. Puedes seleccionarla en el mapa.',
+        type: AppToastType.info,
+      );
+    } finally {
+      if (mounted) setState(() => _locationOperation = null);
+    }
+  }
+
   Future<void> _captureCurrentLocation({required bool origin}) async {
-    if (_capturingLocation != null) return;
-    setState(() => _capturingLocation = origin ? 'origin' : 'destination');
+    if (_locationOperation != null) return;
+    setState(() => _locationOperation = origin ? 'origin' : 'destination');
     try {
       final location = await ref
           .read(deviceLocationServiceProvider)
           .getCurrentLocation();
       if (!mounted) return;
-      setState(() {
-        final point = LatLng(location.latitude, location.longitude);
-        if (origin) {
-          _originPoint = point;
-        } else {
-          _destinationPoint = point;
-        }
-      });
+      await _openLocationMap(
+        origin: origin,
+        initialLocation: SelectedLocation(
+          latitude: location.latitude,
+          longitude: location.longitude,
+        ),
+      );
     } on DeviceLocationException catch (error) {
       _showMessage(error.message);
     } finally {
-      if (mounted) setState(() => _capturingLocation = null);
+      if (mounted) setState(() => _locationOperation = null);
     }
+  }
+
+  Future<void> _openLocationMap({
+    required bool origin,
+    SelectedLocation? initialLocation,
+  }) async {
+    final currentLocation = origin ? _originLocation : _destinationLocation;
+    final fallbackCenter = origin
+        ? _asuncionCenter
+        : _latLngFromLocation(_originLocation) ?? _asuncionCenter;
+    final selected = await Navigator.of(context).push<SelectedLocation>(
+      MaterialPageRoute<SelectedLocation>(
+        builder: (_) => LocationSelectionPage(
+          title: origin ? 'Seleccionar retiro' : 'Seleccionar entrega',
+          fallbackCenter: fallbackCenter,
+          initialLocation: initialLocation ?? currentLocation,
+        ),
+      ),
+    );
+    if (!mounted || selected == null) return;
+
+    final controller = origin
+        ? _originAddressController
+        : _destinationAddressController;
+    controller.text = selected.displayAddress;
+    setState(() {
+      if (origin) {
+        _originLocation = selected;
+      } else {
+        _destinationLocation = selected;
+      }
+    });
   }
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_originPoint == null || _destinationPoint == null) {
-      _showMessage(
-        'Selecciona en el mapa dónde retiramos y dónde entregamos tu pedido.',
-      );
+    final originLocation = _originLocation;
+    final destinationLocation = _destinationLocation;
+    if (originLocation == null || destinationLocation == null) {
+      _showMessage('Confirma dónde retiramos y dónde entregamos tu pedido.');
       return;
     }
 
@@ -234,15 +346,15 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
       final request = CustomDeliveryRequest(
         origin: CustomDeliveryLocation(
           label: _originNameController.text.trim(),
-          address: _nullableText(_originAddressController.text),
-          latitude: _originPoint!.latitude,
-          longitude: _originPoint!.longitude,
+          address: originLocation.displayAddress,
+          latitude: originLocation.latitude,
+          longitude: originLocation.longitude,
         ),
         productDescription: _productController.text.trim(),
         destination: CustomDeliveryLocation(
-          address: _nullableText(_destinationAddressController.text),
-          latitude: _destinationPoint!.latitude,
-          longitude: _destinationPoint!.longitude,
+          address: destinationLocation.displayAddress,
+          latitude: destinationLocation.latitude,
+          longitude: destinationLocation.longitude,
         ),
         contactPhone: _phoneController.text.trim(),
       );
@@ -296,9 +408,9 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
     return normalized.isEmpty ? null : normalized;
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String message, {AppToastType type = AppToastType.error}) {
     if (!mounted) return;
-    AppToast.show(context, message: message, type: AppToastType.error);
+    AppToast.show(context, message: message, type: type);
   }
 }
 
@@ -334,11 +446,16 @@ class _CustomLocationPicker extends StatelessWidget {
     required this.description,
     required this.addressController,
     required this.addressFieldKey,
-    required this.point,
+    required this.searchButtonKey,
+    required this.mapButtonKey,
+    required this.mapPreviewKey,
+    required this.location,
     required this.fallbackCenter,
-    required this.isCapturing,
+    required this.isBusy,
     required this.currentLocationButtonKey,
-    required this.onPointChanged,
+    required this.onAddressChanged,
+    required this.onSearchAddress,
+    required this.onOpenMap,
     required this.onUseCurrentLocation,
     this.nameController,
     this.nameFieldKey,
@@ -350,16 +467,24 @@ class _CustomLocationPicker extends StatelessWidget {
   final Key? nameFieldKey;
   final TextEditingController addressController;
   final Key addressFieldKey;
-  final LatLng? point;
+  final Key searchButtonKey;
+  final Key mapButtonKey;
+  final Key mapPreviewKey;
+  final SelectedLocation? location;
   final LatLng fallbackCenter;
-  final bool isCapturing;
+  final bool isBusy;
   final Key currentLocationButtonKey;
-  final ValueChanged<LatLng> onPointChanged;
+  final ValueChanged<String> onAddressChanged;
+  final VoidCallback onSearchAddress;
+  final VoidCallback onOpenMap;
   final VoidCallback onUseCurrentLocation;
 
   @override
   Widget build(BuildContext context) {
-    final center = point ?? fallbackCenter;
+    final theme = Theme.of(context);
+    final center = location == null
+        ? fallbackCenter
+        : LatLng(location!.latitude, location!.longitude);
     return Card(
       child: Padding(
         padding: AppInsets.card,
@@ -390,8 +515,23 @@ class _CustomLocationPicker extends StatelessWidget {
               child: TextFormField(
                 key: addressFieldKey,
                 controller: addressController,
-                decoration: const InputDecoration(
-                  labelText: 'Dirección o referencia (opcional)',
+                textInputAction: TextInputAction.search,
+                onChanged: onAddressChanged,
+                onFieldSubmitted: (_) => onSearchAddress(),
+                decoration: InputDecoration(
+                  labelText: 'Dirección o referencia',
+                  hintText: 'Ej.: Av. España 1234, Asunción',
+                  suffixIcon: IconButton(
+                    key: searchButtonKey,
+                    onPressed: isBusy ? null : onSearchAddress,
+                    tooltip: 'Buscar dirección',
+                    icon: isBusy
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.search_rounded),
+                  ),
                 ),
               ),
             ),
@@ -401,11 +541,13 @@ class _CustomLocationPicker extends StatelessWidget {
               child: SizedBox(
                 height: 190,
                 child: FlutterMap(
-                  key: ValueKey('${center.latitude}:${center.longitude}'),
+                  key: mapPreviewKey,
                   options: MapOptions(
                     initialCenter: center,
                     initialZoom: 14,
-                    onTap: (_, selectedPoint) => onPointChanged(selectedPoint),
+                    interactionOptions: const InteractionOptions(
+                      flags: InteractiveFlag.none,
+                    ),
                   ),
                   children: [
                     TileLayer(
@@ -413,11 +555,11 @@ class _CustomLocationPicker extends StatelessWidget {
                           'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                       userAgentPackageName: 'com.y4pido.app',
                     ),
-                    if (point != null)
+                    if (location != null)
                       MarkerLayer(
                         markers: [
                           Marker(
-                            point: point!,
+                            point: center,
                             width: 44,
                             height: 44,
                             child: Icon(
@@ -433,26 +575,62 @@ class _CustomLocationPicker extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            Row(
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: location == null
+                    ? theme.colorScheme.surfaceContainerHighest
+                    : theme.colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(AppRadii.small),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    location == null
+                        ? Icons.location_searching_rounded
+                        : Icons.check_circle_rounded,
+                    color: location == null
+                        ? theme.colorScheme.onSurfaceVariant
+                        : theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      location?.displayAddress ??
+                          'Aún no confirmaste una ubicación.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: [
-                Expanded(
-                  child: Text(
-                    point == null
-                        ? 'Toca el mapa para marcar el punto.'
-                        : 'Punto seleccionado en el mapa.',
-                    style: Theme.of(context).textTheme.bodySmall,
+                OutlinedButton.icon(
+                  key: mapButtonKey,
+                  onPressed: isBusy ? null : onOpenMap,
+                  icon: const Icon(Icons.map_outlined),
+                  label: Text(
+                    location == null
+                        ? 'Seleccionar en el mapa'
+                        : 'Ajustar en el mapa',
                   ),
                 ),
                 TextButton.icon(
                   key: currentLocationButtonKey,
-                  onPressed: isCapturing ? null : onUseCurrentLocation,
-                  icon: isCapturing
+                  onPressed: isBusy ? null : onUseCurrentLocation,
+                  icon: isBusy
                       ? const SizedBox.square(
                           dimension: 14,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.my_location_outlined),
-                  label: const Text('Mi ubicación'),
+                  label: const Text('Usar mi ubicación'),
                 ),
               ],
             ),

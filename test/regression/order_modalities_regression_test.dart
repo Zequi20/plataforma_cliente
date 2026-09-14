@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:y4pido_app/app/y4pido_app.dart';
 import 'package:y4pido_app/core/location/device_location_service.dart';
+import 'package:y4pido_app/core/location/location_geocoding_service.dart';
 import 'package:y4pido_app/features/auth/data/repositories/fake_auth_repository.dart';
 import 'package:y4pido_app/features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:y4pido_app/features/catalog/data/repositories/fake_catalog_repository.dart';
@@ -26,6 +27,23 @@ class _RegressionLocationService implements DeviceLocationService {
       accuracyMeters: 6,
       capturedAt: DateTime(2026, 9, 1, 10),
     );
+  }
+}
+
+class _RegressionGeocodingService implements LocationGeocodingService {
+  const _RegressionGeocodingService();
+
+  @override
+  Future<String?> addressFromCoordinates({
+    required double latitude,
+    required double longitude,
+  }) async {
+    return 'Av. Mariscal López, Asunción';
+  }
+
+  @override
+  Future<GeocodedCoordinates?> coordinatesFromAddress(String address) async {
+    return const GeocodedCoordinates(latitude: -25.3, longitude: -57.66);
   }
 }
 
@@ -97,6 +115,9 @@ Future<void> _pumpLoggedInApp(
         ordersRepositoryProvider.overrideWithValue(orders),
         deviceLocationServiceProvider.overrideWithValue(
           const _RegressionLocationService(),
+        ),
+        locationGeocodingServiceProvider.overrideWithValue(
+          const _RegressionGeocodingService(),
         ),
       ],
       child: const Y4PidoApp(),
@@ -304,6 +325,11 @@ void main() {
         await _scrollCustomFormTo(tester, originLocation);
         tester.widget<TextButton>(originLocation).onPressed?.call();
         await tester.pumpAndSettle();
+        expect(find.text('Seleccionar retiro'), findsOneWidget);
+        await tester.tap(
+          find.byKey(const ValueKey('confirm_selected_location')),
+        );
+        await tester.pumpAndSettle();
 
         final productDescription = find.byKey(
           const ValueKey('custom_product_description'),
@@ -321,6 +347,11 @@ void main() {
         );
         await _scrollCustomFormTo(tester, destinationLocation);
         tester.widget<TextButton>(destinationLocation).onPressed?.call();
+        await tester.pumpAndSettle();
+        expect(find.text('Seleccionar entrega'), findsOneWidget);
+        await tester.tap(
+          find.byKey(const ValueKey('confirm_selected_location')),
+        );
         await tester.pumpAndSettle();
 
         final phone = find.byKey(const ValueKey('custom_contact_phone'));
@@ -358,7 +389,7 @@ void main() {
         );
         expect(
           orders.submittedCustomRequest!.destination.address,
-          'Casa del cliente',
+          'Av. Mariscal López, Asunción',
         );
         expect(orders.submittedCustomRequest!.contactPhone, '+595981123456');
         expect(orders.submittedNotes, 'Llamar antes de comprar');

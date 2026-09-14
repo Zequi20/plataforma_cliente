@@ -50,8 +50,8 @@ class GeolocatorDeviceLocationService implements DeviceLocationService {
 
   @override
   Future<DeviceLocationResult> getCurrentLocation() async {
-    await _ensurePermissionGranted();
     await _ensureLocationServiceEnabled();
+    await _ensurePermissionGranted();
 
     try {
       final position = await Geolocator.getCurrentPosition(
