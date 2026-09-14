@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'remote_message_notification_mapper.dart';
+import 'firebase_bootstrap.dart';
 
 /// Receives FCM data messages when the Flutter UI isolate is not running.
 ///
@@ -14,14 +14,22 @@ import 'remote_message_notification_mapper.dart';
 /// background isolate and release builds can otherwise tree-shake it away.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
-  await NotificationPresentationService.initialize();
+  final firebaseReady = await initializeFirebaseSafely();
+  if (!firebaseReady) return;
 
-  // Android displays notification payloads itself while the app is in the
-  // background. Only data messages need a local notification here; showing
-  // both would result in duplicate entries in the notification shade.
-  if (message.notification == null) {
-    await NotificationPresentationService.show(message);
+  try {
+    await NotificationPresentationService.initialize();
+
+    // Android displays notification payloads itself while the app is in the
+    // background. Only data messages need a local notification here; showing
+    // both would result in duplicate entries in the notification shade.
+    if (message.notification == null) {
+      await NotificationPresentationService.show(message);
+    }
+  } catch (error, stackTrace) {
+    debugPrint(
+      'Unable to present a background notification: $error\n$stackTrace',
+    );
   }
 }
 
