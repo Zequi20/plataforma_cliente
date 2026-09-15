@@ -99,6 +99,37 @@ class _HomeScaffold extends StatelessWidget {
           ],
         ),
       ),
+      bottomNavigationBar: MediaQuery.sizeOf(context).height >= 700
+          ? NavigationBar(
+              selectedIndex: 0,
+              onDestinationSelected: (index) {
+                if (index == 1) onOpenSearchPage();
+                if (index == 2) onOpenOrderHistory();
+              },
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Inicio',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.explore_outlined),
+                  selectedIcon: Icon(Icons.explore_rounded),
+                  label: 'Explorar',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.receipt_long_outlined),
+                  selectedIcon: Icon(Icons.receipt_long_rounded),
+                  label: 'Pedidos',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: 'Cuenta',
+                ),
+              ],
+            )
+          : null,
     );
   }
 }
@@ -112,7 +143,11 @@ class _HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: const Text('Inicio'),
+      // The greeting below is the page heading on larger screens; retain the
+      // compact title on small layouts where the bottom bar is intentionally hidden.
+      title: MediaQuery.sizeOf(context).height < 700
+          ? const Text('Inicio')
+          : const SizedBox.shrink(),
       actions: [
         const NotificationBellButton(),
         IconButton(
@@ -223,6 +258,37 @@ class _WelcomeBlock extends StatelessWidget {
             icon: const Icon(Icons.delivery_dining_outlined),
             label: const Text('Pedir de cualquier lugar'),
           ),
+          if (MediaQuery.sizeOf(context).height >= 700) ...[
+            const SizedBox(height: AppSpacing.xl),
+            Text('Explora por categoría', style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              height: 86,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: const [
+                  _HomeCategoryShortcut(
+                    icon: Icons.restaurant_rounded,
+                    label: 'Comida',
+                  ),
+                  _HomeCategoryShortcut(
+                    icon: Icons.local_grocery_store_rounded,
+                    label: 'Supermercado',
+                  ),
+                  _HomeCategoryShortcut(
+                    icon: Icons.spa_rounded,
+                    label: 'Bienestar',
+                  ),
+                  _HomeCategoryShortcut(
+                    icon: Icons.build_rounded,
+                    label: 'Servicios',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            _HomePromotionBanner(onTap: onOpenCustomDelivery),
+          ],
         ],
       ),
     );
@@ -236,6 +302,92 @@ class _WelcomeBlock extends StatelessWidget {
     final normalized = prefix.replaceAll(RegExp(r'[^a-zA-Z0-9]'), ' ').trim();
     if (normalized.isEmpty) return '';
     return normalized.split(' ').first;
+  }
+}
+
+class _HomeCategoryShortcut extends StatelessWidget {
+  const _HomeCategoryShortcut({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(right: AppSpacing.md),
+      child: SizedBox(
+        width: 76,
+        child: Column(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(AppRadii.large),
+              ),
+              child: Icon(icon, color: scheme.primary, size: 26),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelMedium,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomePromotionBanner extends StatelessWidget {
+  const _HomePromotionBanner({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Material(
+      color: scheme.primary,
+      borderRadius: BorderRadius.circular(AppRadii.large),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.large),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '¿No sabes dónde comprar?',
+                      style: text.titleSmall?.copyWith(color: scheme.onPrimary),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Pide de cualquier lugar y nosotros lo buscamos por ti.',
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onPrimary.withValues(alpha: .86),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.arrow_forward_rounded, color: scheme.onPrimary),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

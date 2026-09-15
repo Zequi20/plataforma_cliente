@@ -26,7 +26,7 @@ class AppBottomActionBar extends StatelessWidget {
         minimum: AppInsets.bottomBarSafeArea,
         child: Material(
           color: colorScheme.surface,
-          elevation: 1,
+          elevation: AppElevations.bottomBar,
           shadowColor: colorScheme.shadow.withValues(alpha: 0.12),
           surfaceTintColor: colorScheme.surfaceTint,
           shape: RoundedRectangleBorder(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_focus_scroll_field.dart';
 import '../../../../core/widgets/generic_error_dialog.dart';
 import '../viewmodels/auth_viewmodel.dart';
@@ -98,14 +99,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           builder: (context, constraints) {
             final isCompact = constraints.maxHeight < 640;
             return SingleChildScrollView(
-              padding: appKeyboardAwareScrollPadding(
-                context,
-                const EdgeInsets.fromLTRB(20, 12, 20, 32),
-              ),
+              padding: appKeyboardAwareScrollPadding(context, AppInsets.screen),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 430),
+                  constraints: const BoxConstraints(
+                    maxWidth: AppLayout.formMaxWidth,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -113,10 +113,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         const _CompactHero()
                       else
                         const _HeroBanner(),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.lg),
                       Card(
                         child: Padding(
-                          padding: const EdgeInsets.all(20),
+                          padding: AppInsets.card,
                           child: Form(
                             key: _formKey,
                             child: Column(
@@ -128,7 +128,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     context,
                                   ).textTheme.headlineSmall,
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: AppSpacing.sm),
                                 Text(
                                   'Entregas rápidas, seguimiento en vivo y compras sencillas.',
                                   style: Theme.of(context).textTheme.bodySmall
@@ -138,7 +138,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                         ).colorScheme.onSurfaceVariant,
                                       ),
                                 ),
-                                const SizedBox(height: 20),
+                                const SizedBox(height: AppSpacing.xl),
                                 AppFocusScrollField(
                                   child: TextFormField(
                                     key: const ValueKey('login_email'),
@@ -153,7 +153,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     enabled: !isSubmitting,
                                   ),
                                 ),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: AppSpacing.md),
                                 AppFocusScrollField(
                                   child: TextFormField(
                                     key: const ValueKey('login_password'),
@@ -171,7 +171,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     onFieldSubmitted: (_) => _submit(),
                                   ),
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: AppSpacing.lg),
                                 FilledButton(
                                   key: const ValueKey('login_button'),
                                   onPressed: isSubmitting ? null : _submit,
@@ -219,17 +219,17 @@ class _CompactHero extends StatelessWidget {
     return Material(
       color: scheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadii.medium),
         side: BorderSide(color: scheme.outlineVariant),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: AppInsets.control,
         child: Row(
           children: [
             DecoratedBox(
               decoration: BoxDecoration(
                 color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadii.small),
               ),
               child: SizedBox(
                 width: 32,
@@ -241,7 +241,7 @@ class _CompactHero extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
                 'Pide fácil, rápido y con tracking en vivo',
@@ -265,18 +265,18 @@ class _HeroBanner extends StatelessWidget {
     return Material(
       color: scheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadii.medium),
         side: BorderSide(color: scheme.outlineVariant),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: AppInsets.card,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             DecoratedBox(
               decoration: BoxDecoration(
                 color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadii.small),
               ),
               child: SizedBox(
                 width: 42,
@@ -288,12 +288,12 @@ class _HeroBanner extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Tu producto favorito en minutos',
               style: theme.textTheme.headlineSmall,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               'Explora comercios, arma tu carrito y sigue tu pedido en tiempo real.',
               style: theme.textTheme.bodyMedium?.copyWith(

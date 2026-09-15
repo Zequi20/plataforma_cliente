@@ -17,8 +17,13 @@ abstract final class AppToastTheme {
       contentTextStyle: textTheme.bodyMedium?.copyWith(
         color: colorScheme.onSurface,
       ),
-      elevation: 8,
-      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      elevation: AppElevations.toast,
+      insetPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
       showCloseIcon: true,
       closeIconColor: colorScheme.onSurfaceVariant,
       dismissDirection: DismissDirection.horizontal,
@@ -139,8 +144,8 @@ abstract final class AppToast {
       AppToastType.info => colorScheme.primary,
       AppToastType.success =>
         colorScheme.brightness == Brightness.dark
-            ? const Color(0xFF86D98C)
-            : const Color(0xFF2E7D32),
+            ? AppColors.success.withValues(alpha: 0.72)
+            : AppColors.success,
       AppToastType.error => colorScheme.error,
     };
   }

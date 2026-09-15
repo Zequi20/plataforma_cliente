@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+
+import 'app_tokens.dart';
+
+/// Shared component recipes for both customer and courier experiences.
+///
+/// Feature screens should consume these recipes through the Material theme
+/// instead of introducing one-off colours, radii or control heights.
+abstract final class AppTheme {
+  static RoundedRectangleBorder cardShape(ColorScheme scheme) {
+    return RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      side: BorderSide(color: scheme.outlineVariant),
+    );
+  }
+
+  static RoundedRectangleBorder controlShape(Color color, {double width = 1}) {
+    return RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadii.control),
+      side: BorderSide(color: color, width: width),
+    );
+  }
+
+  static InputDecorationTheme inputDecoration(
+    ColorScheme scheme,
+    TextTheme text,
+  ) {
+    final enabledBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadii.control),
+      borderSide: BorderSide(color: scheme.outlineVariant),
+    );
+    final focusedBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadii.control),
+      borderSide: BorderSide(color: scheme.primary, width: 1.4),
+    );
+    return InputDecorationTheme(
+      filled: true,
+      fillColor: scheme.surfaceContainerHighest,
+      contentPadding: AppInsets.control,
+      labelStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+      hintStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+      border: enabledBorder,
+      enabledBorder: enabledBorder,
+      focusedBorder: focusedBorder,
+      errorBorder: enabledBorder.copyWith(
+        borderSide: BorderSide(color: scheme.error),
+      ),
+      focusedErrorBorder: focusedBorder.copyWith(
+        borderSide: BorderSide(color: scheme.error, width: 1.4),
+      ),
+    );
+  }
+
+  static FilledButtonThemeData filledButtons(TextTheme text) {
+    return FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, AppControlHeights.standard),
+        padding: AppInsets.control,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.control),
+        ),
+        textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
+  static OutlinedButtonThemeData outlinedButtons(TextTheme text) {
+    return OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        // Outlined controls stay compact so dense forms remain scrollable.
+        minimumSize: const Size(0, AppControlHeights.compact),
+        padding: AppInsets.controlCompact,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.control),
+        ),
+        textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
+  static ChipThemeData chips(ColorScheme scheme, TextTheme text) {
+    return ChipThemeData(
+      side: BorderSide(color: scheme.outlineVariant),
+      shape: const StadiumBorder(),
+      backgroundColor: scheme.surfaceContainerHighest,
+      selectedColor: scheme.primaryContainer,
+      secondarySelectedColor: scheme.primaryContainer,
+      labelStyle: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+      padding: AppInsets.pillCompact,
+    );
+  }
+
+  static NavigationBarThemeData navigation(ColorScheme scheme, TextTheme text) {
+    return NavigationBarThemeData(
+      elevation: 0,
+      height: AppControlHeights.large,
+      backgroundColor: scheme.surface,
+      indicatorColor: scheme.primaryContainer,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>(
+        (states) => text.labelMedium?.copyWith(
+          color: states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
