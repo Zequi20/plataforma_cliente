@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
+import '../../../../core/ui/promo_models.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
+import '../../../../core/widgets/promo_widgets.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../notifications/presentation/widgets/notification_bell_button.dart';
 import '../../../orders/presentation/pages/order_history_page.dart';
@@ -287,7 +289,19 @@ class _WelcomeBlock extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            _HomePromotionBanner(onTap: onOpenCustomDelivery),
+            PromoHeroCard(
+              promo: const PromoData(
+                id: 'custom_delivery',
+                title: 'Pedir de cualquier lugar',
+                description: 'Nosotros lo buscamos por ti.',
+                action: PromoAction(
+                  type: PromoActionType.screen,
+                  value: 'custom_delivery',
+                ),
+              ),
+              icon: Icons.delivery_dining_rounded,
+              onTap: onOpenCustomDelivery,
+            ),
           ],
         ],
       ),
@@ -337,54 +351,6 @@ class _HomeCategoryShortcut extends StatelessWidget {
               style: text.labelMedium,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HomePromotionBanner extends StatelessWidget {
-  const _HomePromotionBanner({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: scheme.primary,
-      borderRadius: BorderRadius.circular(AppRadii.large),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.large),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '¿No sabes dónde comprar?',
-                      style: text.titleSmall?.copyWith(color: scheme.onPrimary),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Pide de cualquier lugar y nosotros lo buscamos por ti.',
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onPrimary.withValues(alpha: .86),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.arrow_forward_rounded, color: scheme.onPrimary),
-            ],
-          ),
         ),
       ),
     );
