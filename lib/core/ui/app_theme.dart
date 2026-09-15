@@ -35,7 +35,8 @@ abstract final class AppTheme {
     );
     return InputDecorationTheme(
       filled: true,
-      fillColor: scheme.surfaceContainerHighest,
+      // Inputs share the same clean, white surface as the Home search field.
+      fillColor: scheme.surface,
       contentPadding: AppInsets.control,
       labelStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
       hintStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),

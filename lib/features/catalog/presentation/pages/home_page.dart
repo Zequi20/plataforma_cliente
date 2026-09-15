@@ -9,13 +9,18 @@ import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../../../core/widgets/promo_widgets.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../notifications/presentation/widgets/notification_bell_button.dart';
+import '../../../notifications/presentation/pages/notifications_page.dart';
 import '../../../orders/presentation/pages/order_history_page.dart';
 import '../../../orders/presentation/pages/custom_delivery_page.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/repositories/catalog_repository.dart';
+import '../config/category_presentation_config.dart';
+import '../models/category_option.dart';
 import '../viewmodels/catalog_viewmodel.dart';
+import '../viewmodels/category_options_provider.dart';
 import '../viewmodels/home_product_search_viewmodel.dart';
 import 'commerce_page.dart';
+import 'explore_page.dart';
 import 'home_search_page.dart';
 
 class HomePage extends ConsumerWidget {
@@ -27,6 +32,9 @@ class HomePage extends ConsumerWidget {
       authViewModelProvider.select((state) => state.user?.email ?? ''),
     );
     final catalogState = ref.watch(catalogViewModelProvider);
+    final categoryOptions = ref.watch(
+      categoryOptionsProvider.select((state) => state.valueOrNull),
+    );
 
     Future<void> refreshCatalog() async {
       await ref.read(catalogViewModelProvider.notifier).refresh();
@@ -36,91 +44,127 @@ class HomePage extends ConsumerWidget {
     return _HomeScaffold(
       userEmail: userEmail,
       catalogState: catalogState,
+      categoryOptions: categoryOptions ?? const [],
       onLogout: () => ref.read(authViewModelProvider.notifier).logout(),
       onRefresh: refreshCatalog,
-      onOpenOrderHistory: () {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const OrderHistoryPage()),
-        );
+      onOpenSearchPage: () {
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const HomeSearchPage()));
       },
       onOpenCustomDelivery: () {
         Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => const CustomDeliveryPage()),
         );
       },
-      onOpenSearchPage: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => const HomeSearchPage()));
-      },
-      onOpenServices: () {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const HomeSearchPage(servicesOnly: true),
-          ),
-        );
-      },
     );
   }
 }
 
-class _HomeScaffold extends StatelessWidget {
+class _HomeScaffold extends StatefulWidget {
   const _HomeScaffold({
     required this.userEmail,
     required this.catalogState,
+    required this.categoryOptions,
     required this.onLogout,
     required this.onRefresh,
-    required this.onOpenOrderHistory,
     required this.onOpenSearchPage,
     required this.onOpenCustomDelivery,
-    required this.onOpenServices,
   });
 
   final String userEmail;
   final AsyncValue<List<Commerce>> catalogState;
+  final List<CategoryOption> categoryOptions;
   final VoidCallback onLogout;
   final Future<void> Function() onRefresh;
-  final VoidCallback onOpenOrderHistory;
   final VoidCallback onOpenSearchPage;
   final VoidCallback onOpenCustomDelivery;
-  final VoidCallback onOpenServices;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: AppGradientSurface(
-        useSafeArea: false,
-        child: RefreshIndicator(
-          onRefresh: onRefresh,
+  State<_HomeScaffold> createState() => _HomeScaffoldState();
+}
+
+class _HomeScaffoldState extends State<_HomeScaffold> {
+  int _selectedSection = 0;
+  Widget? _exploreSection;
+  Widget? _ordersSection;
+  Widget? _notificationsSection;
+
+  void _selectSection(int index, {String? categoryId}) {
+    if (index == _selectedSection && categoryId == null) return;
+    switch (index) {
+      case 1:
+        if (categoryId != null) {
+          _exploreSection = ExplorePage(
+            key: ValueKey('explore_category_$categoryId'),
+            initialCategoryId: categoryId,
+          );
+        } else {
+          _exploreSection ??= const ExplorePage();
+        }
+        break;
+      case 2:
+        _ordersSection ??= const OrderHistoryPage();
+        break;
+      case 3:
+        _notificationsSection ??= const NotificationsPage();
+        break;
+    }
+    setState(() {
+      _selectedSection = index;
+    });
+  }
+
+  Widget _buildHomeBody(BuildContext context) {
+    return AppGradientSurface(
+      useSafeArea: false,
+      child: RefreshIndicator(
+        onRefresh: widget.onRefresh,
+        child: KeyedSubtree(
+          key: const ValueKey('home_commerce_list'),
           child: CustomScrollView(
-            key: const ValueKey('home_commerce_list'),
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               _HomeAppBar(
-                userEmail: userEmail,
-                onLogout: onLogout,
-                onOpenOrderHistory: onOpenOrderHistory,
-                onOpenSearchPage: onOpenSearchPage,
+                userEmail: widget.userEmail,
+                onLogout: widget.onLogout,
+                onOpenOrderHistory: () => _selectSection(2),
+                onOpenSearchPage: widget.onOpenSearchPage,
               ),
               SliverToBoxAdapter(
                 child: _HomeDiscoveryContent(
-                  onOpenSearchPage: onOpenSearchPage,
-                  onOpenCustomDelivery: onOpenCustomDelivery,
-                  onOpenServices: onOpenServices,
+                  categoryOptions: widget.categoryOptions,
+                  onOpenSearchPage: widget.onOpenSearchPage,
+                  onOpenExplore: () => _selectSection(1),
+                  onCategorySelected: (category) =>
+                      _selectSection(1, categoryId: category.functionalId),
+                  onOpenCustomDelivery: widget.onOpenCustomDelivery,
                 ),
               ),
-              _CatalogBody(catalogState: catalogState),
+              _CatalogBody(catalogState: widget.catalogState),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _selectedSection,
+        children: [
+          _buildHomeBody(context),
+          _exploreSection ?? const SizedBox.shrink(),
+          _ordersSection ?? const SizedBox.shrink(),
+          _notificationsSection ?? const SizedBox.shrink(),
+        ],
+      ),
       bottomNavigationBar: MediaQuery.sizeOf(context).height >= 700
           ? NavigationBar(
-              selectedIndex: 0,
-              onDestinationSelected: (index) {
-                if (index == 1) onOpenSearchPage();
-                if (index == 2) onOpenOrderHistory();
-              },
+              selectedIndex: _selectedSection,
+              onDestinationSelected: _selectSection,
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.home_outlined),
@@ -138,9 +182,9 @@ class _HomeScaffold extends StatelessWidget {
                   label: 'Pedidos',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon: Icon(Icons.person_rounded),
-                  label: 'Cuenta',
+                  icon: Icon(Icons.notifications_none_rounded),
+                  selectedIcon: Icon(Icons.notifications_rounded),
+                  label: 'Notificaciones',
                 ),
               ],
             )
@@ -166,9 +210,9 @@ class _HomeAppBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverAppBar(
       pinned: true,
-      expandedHeight: 208,
-      // The greeting below is the page heading on larger screens; retain the
-      // compact title on small layouts where the bottom bar is intentionally hidden.
+      expandedHeight: 144,
+      // The greeting lives in flexible space and progressively collapses above
+      // the persistent search bar.
       title: MediaQuery.sizeOf(context).height < 700
           ? const Text('Inicio')
           : const SizedBox.shrink(),
@@ -177,13 +221,18 @@ class _HomeAppBar extends StatelessWidget {
         background: SafeArea(
           bottom: false,
           child: Padding(
-            padding: const EdgeInsets.only(top: kToolbarHeight, bottom: 72),
+            padding: const EdgeInsets.only(top: kToolbarHeight),
             child: _WelcomeIntro(email: userEmail),
           ),
         ),
       ),
-      bottom: _HomeSearchBar(onOpenSearchPage: onOpenSearchPage),
       actions: [
+        IconButton(
+          key: const ValueKey('open_home_search_action_button'),
+          tooltip: 'Buscar',
+          onPressed: onOpenSearchPage,
+          icon: const Icon(Icons.search_outlined),
+        ),
         const NotificationBellButton(),
         IconButton(
           key: const ValueKey('open_order_history_button'),
@@ -253,32 +302,37 @@ class _WelcomeIntro extends StatelessWidget {
 
 class _HomeDiscoveryContent extends StatelessWidget {
   const _HomeDiscoveryContent({
+    required this.categoryOptions,
     required this.onOpenSearchPage,
+    required this.onOpenExplore,
+    required this.onCategorySelected,
     required this.onOpenCustomDelivery,
-    required this.onOpenServices,
   });
 
+  final List<CategoryOption> categoryOptions;
   final VoidCallback onOpenSearchPage;
+  final VoidCallback onOpenExplore;
+  final ValueChanged<CategoryOption> onCategorySelected;
   final VoidCallback onOpenCustomDelivery;
-  final VoidCallback onOpenServices;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final categories = categoryOptions;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: AppSpacing.sm),
-          OutlinedButton.icon(
+          _HomeSearchQuickButton(onTap: onOpenSearchPage),
+          const SizedBox(height: AppSpacing.md),
+          _HomeCustomDeliveryCard(
             key: const ValueKey('open_custom_delivery_button'),
-            onPressed: onOpenCustomDelivery,
-            icon: const Icon(Icons.delivery_dining_outlined),
-            label: const Text('Pedir de cualquier lugar'),
+            onTap: onOpenCustomDelivery,
           ),
-          if (MediaQuery.sizeOf(context).height >= 700) ...[
+          if (MediaQuery.sizeOf(context).height >= 700 &&
+              categories.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.xl),
             Text('Explora por categoría', style: theme.textTheme.titleMedium),
             const SizedBox(height: AppSpacing.md),
@@ -287,23 +341,16 @@ class _HomeDiscoveryContent extends StatelessWidget {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
-                  const _HomeCategoryShortcut(
-                    icon: Icons.restaurant_rounded,
-                    label: 'Comida',
-                  ),
-                  const _HomeCategoryShortcut(
-                    icon: Icons.local_grocery_store_rounded,
-                    label: 'Supermercado',
-                  ),
-                  const _HomeCategoryShortcut(
-                    icon: Icons.spa_rounded,
-                    label: 'Bienestar',
-                  ),
-                  _HomeCategoryShortcut(
-                    icon: Icons.build_rounded,
-                    label: 'Servicios',
-                    onTap: onOpenServices,
-                  ),
+                  for (final category in categories)
+                    _HomeCategoryShortcut(
+                      categoryKey: category.functionalId,
+                      icon: CategoryOptionIcon(
+                        category,
+                        color: theme.colorScheme.primary,
+                      ),
+                      label: category.label,
+                      onTap: () => onCategorySelected(category),
+                    ),
                 ],
               ),
             ),
@@ -318,11 +365,11 @@ class _HomeDiscoveryContent extends StatelessWidget {
                 type: PromoType.benefit,
                 action: PromoAction(
                   type: PromoActionType.screen,
-                  value: 'search',
+                  value: 'explore',
                 ),
               ),
               variant: PromoBannerVariant.primary,
-              onTap: onOpenSearchPage,
+              onTap: onOpenExplore,
             ),
           ],
         ],
@@ -331,49 +378,40 @@ class _HomeDiscoveryContent extends StatelessWidget {
   }
 }
 
-class _HomeSearchButton extends StatelessWidget {
-  const _HomeSearchButton({required this.onTap});
+class _HomeSearchQuickButton extends StatelessWidget {
+  const _HomeSearchQuickButton({required this.onTap});
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Material(
-      color: scheme.surfaceContainerHighest,
+      color: scheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.medium),
-        side: BorderSide(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(AppRadii.large),
       ),
+      elevation: 1,
       child: InkWell(
         key: const ValueKey('open_home_search_page_button'),
-        borderRadius: BorderRadius.circular(AppRadii.medium),
         onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.large),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
-              Icon(
-                Icons.search_outlined,
-                color: scheme.onSurfaceVariant,
-                size: 20,
-              ),
+              Icon(Icons.search_rounded, color: scheme.onSurfaceVariant),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   'Buscar productos y servicios',
-                  style: theme.textTheme.bodyLarge?.copyWith(
+                  style: textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
               ),
-              Icon(
-                Icons.arrow_forward_rounded,
-                color: scheme.onSurfaceVariant,
-                size: 18,
-              ),
+              Icon(Icons.arrow_forward_rounded, color: scheme.onSurfaceVariant),
             ],
           ),
         ),
@@ -382,36 +420,100 @@ class _HomeSearchButton extends StatelessWidget {
   }
 }
 
-class _HomeSearchBar extends StatelessWidget implements PreferredSizeWidget {
-  const _HomeSearchBar({required this.onOpenSearchPage});
+class _HomeCustomDeliveryCard extends StatelessWidget {
+  const _HomeCustomDeliveryCard({super.key, required this.onTap});
 
-  final VoidCallback onOpenSearchPage;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
     return Material(
-      key: const ValueKey('home_pinned_search_header'),
-      color: scheme.surface,
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-        child: _HomeSearchButton(onTap: onOpenSearchPage),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.large),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF3500A8), Color(0xFF2053C7)],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            child: Row(
+              children: [
+                const SizedBox(
+                  width: 76,
+                  height: 64,
+                  child: Center(
+                    child: Icon(
+                      Icons.door_front_door_outlined,
+                      color: Colors.white,
+                      size: 48,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pedir de cualquier lugar',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Indicá origen y destino',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.82),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(AppRadii.small),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
-
-  @override
-  Size get preferredSize => const Size.fromHeight(72);
 }
 
 class _HomeCategoryShortcut extends StatelessWidget {
   const _HomeCategoryShortcut({
+    required this.categoryKey,
     required this.icon,
     required this.label,
     this.onTap,
   });
-  final IconData icon;
+  final String categoryKey;
+  final Widget icon;
   final String label;
   final VoidCallback? onTap;
 
@@ -425,7 +527,7 @@ class _HomeCategoryShortcut extends StatelessWidget {
         button: onTap != null,
         label: label,
         child: InkWell(
-          key: ValueKey('home_category_${label.toLowerCase()}'),
+          key: ValueKey('home_category_$categoryKey'),
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadii.large),
           child: SizedBox(
@@ -439,7 +541,7 @@ class _HomeCategoryShortcut extends StatelessWidget {
                     color: scheme.primaryContainer,
                     borderRadius: BorderRadius.circular(AppRadii.large),
                   ),
-                  child: Icon(icon, color: scheme.primary, size: 26),
+                  child: icon,
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
@@ -499,24 +601,8 @@ enum _CommerceDeliveryFilter {
   }
 }
 
-enum _CommerceRatingFilter {
-  any('Todas'),
-  atLeast40('4.0+', 4.0),
-  atLeast45('4.5+', 4.5);
-
-  const _CommerceRatingFilter(this.label, [this.minimumRating]);
-  final String label;
-  final double? minimumRating;
-
-  bool matches(Commerce commerce) {
-    final threshold = minimumRating;
-    return threshold == null || commerce.rating >= threshold;
-  }
-}
-
 enum _CommerceSortOption {
   recommended('Recomendados'),
-  ratingDesc('Mejor puntuados'),
   deliveryAsc('Entrega más rápida'),
   nameAsc('Nombre A-Z');
 
@@ -581,35 +667,23 @@ class _CommerceList extends StatefulWidget {
 }
 
 class _CommerceListState extends State<_CommerceList> {
-  String? _selectedCategoryFilter;
   _CommerceDeliveryFilter _selectedDeliveryFilter = _CommerceDeliveryFilter.any;
-  _CommerceRatingFilter _selectedRatingFilter = _CommerceRatingFilter.any;
   _CommerceSortOption _selectedSortOption = _CommerceSortOption.recommended;
   bool _filtersExpanded = false;
 
   void _resetFilters() {
     setState(() {
-      _selectedCategoryFilter = null;
       _selectedDeliveryFilter = _CommerceDeliveryFilter.any;
-      _selectedRatingFilter = _CommerceRatingFilter.any;
       _selectedSortOption = _CommerceSortOption.recommended;
     });
   }
 
-  List<Commerce> _visibleCommerces(
-    List<Commerce> commerces, {
-    required String? selectedCategory,
-  }) {
-    final normalizedCategory = selectedCategory == null
-        ? null
-        : _normalizeFilterValue(selectedCategory);
+  List<Commerce> _visibleCommerces(List<Commerce> commerces) {
     final filtered = <Commerce>[
       for (final commerce in commerces)
         if (_matchesCommerceFilters(
           commerce,
-          normalizedCategory: normalizedCategory,
           deliveryFilter: _selectedDeliveryFilter,
-          ratingFilter: _selectedRatingFilter,
         ))
           commerce,
     ];
@@ -622,10 +696,6 @@ class _CommerceListState extends State<_CommerceList> {
       switch (_selectedSortOption) {
         case _CommerceSortOption.recommended:
           return 0;
-        case _CommerceSortOption.ratingDesc:
-          final byRating = b.rating.compareTo(a.rating);
-          if (byRating != 0) return byRating;
-          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
         case _CommerceSortOption.deliveryAsc:
           final byDelivery = a.deliveryMinutes.compareTo(b.deliveryMinutes);
           if (byDelivery != 0) return byDelivery;
@@ -640,19 +710,9 @@ class _CommerceListState extends State<_CommerceList> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = _commerceCategories(widget.commerces);
-    final selectedCategory = _resolveCategoryFilter(
-      _selectedCategoryFilter,
-      categories,
-    );
-    final visibleCommerces = _visibleCommerces(
-      widget.commerces,
-      selectedCategory: selectedCategory,
-    );
+    final visibleCommerces = _visibleCommerces(widget.commerces);
     final hasActiveFilters =
-        selectedCategory != null ||
         _selectedDeliveryFilter != _CommerceDeliveryFilter.any ||
-        _selectedRatingFilter != _CommerceRatingFilter.any ||
         _selectedSortOption != _CommerceSortOption.recommended;
 
     return SliverMainAxisGroup(
@@ -661,26 +721,13 @@ class _CommerceListState extends State<_CommerceList> {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
           sliver: SliverToBoxAdapter(
             child: _CommerceFiltersPanel(
-              categories: categories,
-              selectedCategory: selectedCategory,
               selectedDeliveryFilter: _selectedDeliveryFilter,
-              selectedRatingFilter: _selectedRatingFilter,
               selectedSortOption: _selectedSortOption,
               isExpanded: _filtersExpanded,
               hasActiveFilters: hasActiveFilters,
-              onCategorySelected: (nextCategory) {
-                setState(() {
-                  _selectedCategoryFilter = nextCategory;
-                });
-              },
               onDeliveryFilterSelected: (nextFilter) {
                 setState(() {
                   _selectedDeliveryFilter = nextFilter;
-                });
-              },
-              onRatingFilterSelected: (nextFilter) {
-                setState(() {
-                  _selectedRatingFilter = nextFilter;
                 });
               },
               onSortOptionSelected: (nextSort) {
@@ -700,7 +747,10 @@ class _CommerceListState extends State<_CommerceList> {
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
         if (visibleCommerces.isEmpty)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            // Leave enough trailing room for the last card to clear the root
+            // navigation bar when it is brought into view by accessibility
+            // actions or automated scrolling.
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
             sliver: SliverToBoxAdapter(
               child: _NoCommerceResultsCard(
                 showClearAction: hasActiveFilters,
@@ -729,31 +779,21 @@ class _CommerceListState extends State<_CommerceList> {
 
 class _CommerceFiltersPanel extends StatelessWidget {
   const _CommerceFiltersPanel({
-    required this.categories,
-    required this.selectedCategory,
     required this.selectedDeliveryFilter,
-    required this.selectedRatingFilter,
     required this.selectedSortOption,
     required this.isExpanded,
     required this.hasActiveFilters,
-    required this.onCategorySelected,
     required this.onDeliveryFilterSelected,
-    required this.onRatingFilterSelected,
     required this.onSortOptionSelected,
     required this.onToggleExpanded,
     required this.onClearFilters,
   });
 
-  final List<String> categories;
-  final String? selectedCategory;
   final _CommerceDeliveryFilter selectedDeliveryFilter;
-  final _CommerceRatingFilter selectedRatingFilter;
   final _CommerceSortOption selectedSortOption;
   final bool isExpanded;
   final bool hasActiveFilters;
-  final ValueChanged<String?> onCategorySelected;
   final ValueChanged<_CommerceDeliveryFilter> onDeliveryFilterSelected;
-  final ValueChanged<_CommerceRatingFilter> onRatingFilterSelected;
   final ValueChanged<_CommerceSortOption> onSortOptionSelected;
   final VoidCallback onToggleExpanded;
   final VoidCallback onClearFilters;
@@ -763,14 +803,8 @@ class _CommerceFiltersPanel extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final activeLabels = <String>[];
-    if (selectedCategory != null) {
-      activeLabels.add(selectedCategory!);
-    }
     if (selectedDeliveryFilter != _CommerceDeliveryFilter.any) {
       activeLabels.add(selectedDeliveryFilter.label);
-    }
-    if (selectedRatingFilter != _CommerceRatingFilter.any) {
-      activeLabels.add(selectedRatingFilter.label);
     }
     if (selectedSortOption != _CommerceSortOption.recommended) {
       activeLabels.add(selectedSortOption.label);
@@ -795,7 +829,7 @@ class _CommerceFiltersPanel extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Explorar comercios',
+                        'Ordenar comercios',
                         style: theme.textTheme.titleSmall,
                       ),
                       const SizedBox(height: 2),
@@ -881,39 +915,6 @@ class _CommerceFiltersPanel extends StatelessWidget {
             ],
             if (isExpanded) ...[
               const SizedBox(height: AppSpacing.md),
-              _CommerceFilterSectionLabel(text: 'Categoría'),
-              const SizedBox(height: AppSpacing.xs),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    ChoiceChip(
-                      key: const ValueKey('home_commerce_filter_category_all'),
-                      label: const Text('Todas'),
-                      selected: selectedCategory == null,
-                      onSelected: (selected) {
-                        if (!selected) return;
-                        onCategorySelected(null);
-                      },
-                    ),
-                    for (final category in categories) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      ChoiceChip(
-                        key: ValueKey(
-                          'home_commerce_filter_category_${_filterKey(category)}',
-                        ),
-                        label: Text(category),
-                        selected: selectedCategory == category,
-                        onSelected: (selected) {
-                          if (!selected) return;
-                          onCategorySelected(category);
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
               _CommerceFilterSectionLabel(text: 'Tiempo de entrega'),
               const SizedBox(height: AppSpacing.xs),
               SingleChildScrollView(
@@ -940,38 +941,6 @@ class _CommerceFiltersPanel extends StatelessWidget {
                           if (!selected) return;
                           onDeliveryFilterSelected(
                             _CommerceDeliveryFilter.values[index],
-                          );
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              _CommerceFilterSectionLabel(text: 'Estrellas'),
-              const SizedBox(height: AppSpacing.xs),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (
-                      var index = 0;
-                      index < _CommerceRatingFilter.values.length;
-                      index++
-                    ) ...[
-                      if (index > 0) const SizedBox(width: AppSpacing.sm),
-                      ChoiceChip(
-                        key: ValueKey(
-                          'home_commerce_filter_rating_${_CommerceRatingFilter.values[index].name}',
-                        ),
-                        label: Text(_CommerceRatingFilter.values[index].label),
-                        selected:
-                            selectedRatingFilter ==
-                            _CommerceRatingFilter.values[index],
-                        onSelected: (selected) {
-                          if (!selected) return;
-                          onRatingFilterSelected(
-                            _CommerceRatingFilter.values[index],
                           );
                         },
                       ),
@@ -1061,58 +1030,9 @@ class _NoCommerceResultsCard extends StatelessWidget {
 
 bool _matchesCommerceFilters(
   Commerce commerce, {
-  required String? normalizedCategory,
   required _CommerceDeliveryFilter deliveryFilter,
-  required _CommerceRatingFilter ratingFilter,
 }) {
-  final categoryMatches =
-      normalizedCategory == null ||
-      _normalizeFilterValue(_commerceCategoryLabel(commerce)) ==
-          normalizedCategory;
-  return categoryMatches &&
-      deliveryFilter.matches(commerce) &&
-      ratingFilter.matches(commerce);
-}
-
-List<String> _commerceCategories(List<Commerce> commerces) {
-  final seen = <String>{};
-  final categories = <String>[];
-  for (final commerce in commerces) {
-    final category = _commerceCategoryLabel(commerce);
-    final normalized = _normalizeFilterValue(category);
-    if (!seen.add(normalized)) continue;
-    categories.add(category);
-  }
-  categories.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-  return categories;
-}
-
-String? _resolveCategoryFilter(String? selected, List<String> categories) {
-  if (selected == null) return null;
-  final normalizedSelected = _normalizeFilterValue(selected);
-  for (final category in categories) {
-    if (_normalizeFilterValue(category) == normalizedSelected) {
-      return category;
-    }
-  }
-  return null;
-}
-
-String _commerceCategoryLabel(Commerce commerce) {
-  final category = commerce.category.trim();
-  if (category.isEmpty) return 'General';
-  return category;
-}
-
-String _normalizeFilterValue(String value) {
-  return value.trim().toLowerCase();
-}
-
-String _filterKey(String value) {
-  final normalized = _normalizeFilterValue(
-    value,
-  ).replaceAll(RegExp(r'[^a-z0-9]+'), '_');
-  return normalized.isEmpty ? 'general' : normalized;
+  return deliveryFilter.matches(commerce);
 }
 
 class _CommerceListItem extends StatelessWidget {
@@ -1124,9 +1044,9 @@ class _CommerceListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final categoryLabel = commerce.category.trim().isEmpty
-        ? 'General'
-        : commerce.category.trim();
+    final categories = commerce.categoryMetadata;
+    final primaryCategory = categories.isEmpty ? '' : categories.first.name;
+    final categoryLabel = categoryPresentationLabel(primaryCategory);
     final descriptionLabel = commerce.description?.trim();
     final hasDescription =
         descriptionLabel != null && descriptionLabel.isNotEmpty;
@@ -1205,13 +1125,6 @@ class _CommerceListItem extends StatelessWidget {
                         AppIconLabelPill(
                           icon: Icons.schedule_outlined,
                           label: '${commerce.deliveryMinutes} min',
-                          padding: AppInsets.pillCompact,
-                          gap: AppSpacing.xs,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        AppIconLabelPill(
-                          icon: Icons.star_outline_rounded,
-                          label: commerce.rating.toStringAsFixed(1),
                           padding: AppInsets.pillCompact,
                           gap: AppSpacing.xs,
                         ),

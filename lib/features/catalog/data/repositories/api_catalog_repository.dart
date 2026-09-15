@@ -152,9 +152,8 @@ class ApiCatalogRepository implements CatalogRepository {
     if (id == null || name == null) return null;
 
     final metadata = _asJsonMap(json['metadata']);
-    final metadataCategory = metadata == null
-        ? null
-        : _readString(metadata, const ['category', 'categoryName', 'type']);
+    final categories = _readCommerceCategories(json, metadata);
+    final primaryCategory = categories.isEmpty ? null : categories.first.name;
     final metadataDescription = metadata == null
         ? null
         : _readString(metadata, const ['description', 'details', 'summary']);
@@ -162,10 +161,8 @@ class ApiCatalogRepository implements CatalogRepository {
     return Commerce(
       id: id,
       name: name,
-      category:
-          metadataCategory ??
-          _readString(json, const ['category', 'categoryName', 'type']) ??
-          'General',
+      category: primaryCategory,
+      categories: categories,
       description: metadataDescription,
       deliveryMinutes:
           _readInt(json, const [
@@ -184,6 +181,51 @@ class ApiCatalogRepository implements CatalogRepository {
               : _readString(metadata, const ['imageUrl'])) ??
           _readString(json, const ['imageUrl']),
     );
+  }
+
+  List<CommerceCategory> _readCommerceCategories(
+    Map<String, dynamic> json,
+    Map<String, dynamic>? metadata,
+  ) {
+    final categories = <CommerceCategory>[];
+
+    for (final source in <Map<String, dynamic>>[?metadata, json]) {
+      final rawCategories = _asList(source['categories']);
+      if (rawCategories != null) {
+        for (final rawCategory in rawCategories) {
+          final category = _mapCommerceCategory(rawCategory);
+          if (category != null) categories.add(category);
+        }
+      }
+
+      final singleCategory = _mapCommerceCategory(source['category']);
+      if (singleCategory != null) categories.add(singleCategory);
+
+      final categoryName = _readString(source, const ['categoryName']);
+      if (categoryName != null) {
+        categories.add(CommerceCategory(name: categoryName));
+      }
+    }
+
+    return List<CommerceCategory>.unmodifiable(categories);
+  }
+
+  CommerceCategory? _mapCommerceCategory(Object? value) {
+    final map = _asMap(value);
+    if (map != null) {
+      final id = _readString(map, const ['id']);
+      final code = _readString(map, const ['code']);
+      final slug = _readString(map, const ['slug']);
+      final name =
+          _readString(map, const ['name', 'label', 'title']) ?? code ?? slug;
+      if (name == null || name.trim().isEmpty) return null;
+      return CommerceCategory(name: name, id: id, code: code, slug: slug);
+    }
+
+    if (value == null) return null;
+    final name = value.toString().trim();
+    if (name.isEmpty) return null;
+    return CommerceCategory(name: name);
   }
 
   bool _readCommerceIsOpen(

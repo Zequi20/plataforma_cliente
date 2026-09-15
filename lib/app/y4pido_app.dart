@@ -118,10 +118,10 @@ class Y4PidoApp extends StatelessWidget {
       ),
       cardTheme: CardThemeData(
         color: colorScheme.surface,
-        elevation: AppElevations.card,
-        shadowColor: colorScheme.shadow.withValues(alpha: 0.12),
+        elevation: 0,
+        shadowColor: Colors.transparent,
         margin: EdgeInsets.zero,
-        surfaceTintColor: colorScheme.surfaceTint,
+        surfaceTintColor: Colors.transparent,
         shape: AppTheme.cardShape(colorScheme),
       ),
       inputDecorationTheme: AppTheme.inputDecoration(colorScheme, textTheme),
@@ -139,6 +139,14 @@ class Y4PidoApp extends StatelessWidget {
         ),
       ),
       chipTheme: AppTheme.chips(colorScheme, textTheme),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        inputDecorationTheme: AppTheme.inputDecoration(colorScheme, textTheme),
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(colorScheme.surface),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          shape: WidgetStatePropertyAll(AppTheme.cardShape(colorScheme)),
+        ),
+      ),
       dividerTheme: DividerThemeData(
         color: colorScheme.outlineVariant,
         thickness: 1,
@@ -165,6 +173,11 @@ class Y4PidoApp extends StatelessWidget {
             top: Radius.circular(AppRadii.large),
           ),
         ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: AppTheme.cardShape(colorScheme),
       ),
       snackBarTheme: AppToastTheme.build(
         colorScheme: colorScheme,

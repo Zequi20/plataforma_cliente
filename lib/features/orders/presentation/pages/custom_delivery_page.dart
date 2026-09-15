@@ -58,139 +58,129 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Pedido libre')),
       body: AppGradientSurface(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            key: const ValueKey('custom_delivery_form'),
-            padding: appKeyboardAwareScrollPadding(context, AppInsets.listPage),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            children: [
-              _IntroCard(),
-              const SizedBox(height: AppSpacing.md),
-              _CustomLocationPicker(
-                title: '¿Dónde retiramos?',
-                description: 'Indica el local, casa o punto de retiro.',
-                nameController: _originNameController,
-                nameFieldKey: const ValueKey('custom_origin_name'),
-                addressController: _originAddressController,
-                addressFieldKey: const ValueKey('custom_origin_address'),
-                searchButtonKey: const ValueKey('custom_origin_search'),
-                mapButtonKey: const ValueKey('custom_origin_select_map'),
-                mapPreviewKey: const ValueKey('custom_origin_map_preview'),
-                location: _originLocation,
-                fallbackCenter: _asuncionCenter,
-                isBusy: _isLocationBusy(origin: true),
-                currentLocationButtonKey: const ValueKey(
-                  'custom_origin_current_location',
-                ),
-                onAddressChanged: (value) =>
-                    _clearLocationAfterAddressEdit(value, origin: true),
-                onSearchAddress: () => _searchAddress(origin: true),
-                onOpenMap: () => _openLocationMap(origin: true),
-                onUseCurrentLocation: () =>
-                    _captureCurrentLocation(origin: true),
+        child: KeyedSubtree(
+          key: const ValueKey('custom_delivery_form'),
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: appKeyboardAwareScrollPadding(
+                context,
+                AppInsets.listPage,
               ),
-              const SizedBox(height: AppSpacing.md),
-              Card(
-                child: Padding(
-                  padding: AppInsets.card,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '¿Qué necesitas?',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      AppFocusScrollField(
-                        child: TextFormField(
-                          key: const ValueKey('custom_product_description'),
-                          controller: _productController,
-                          minLines: 3,
-                          maxLines: 5,
-                          decoration: const InputDecoration(
-                            labelText: 'Producto solicitado',
-                            hintText: 'Ej.: Una estufa marca X, color negro',
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              children: [
+                _IntroCard(),
+                const SizedBox(height: AppSpacing.md),
+                _CustomLocationPicker(
+                  title: 'Retirar en',
+                  description: 'Indica dónde debemos retirar tu pedido.',
+                  nameController: _originNameController,
+                  nameFieldKey: const ValueKey('custom_origin_name'),
+                  addressController: _originAddressController,
+                  addressFieldKey: const ValueKey('custom_origin_address'),
+                  searchButtonKey: const ValueKey('custom_origin_search'),
+                  mapButtonKey: const ValueKey('custom_origin_select_map'),
+                  mapPreviewKey: const ValueKey('custom_origin_map_preview'),
+                  location: _originLocation,
+                  fallbackCenter: _asuncionCenter,
+                  isBusy: _isLocationBusy(origin: true),
+                  currentLocationButtonKey: const ValueKey(
+                    'custom_origin_current_location',
+                  ),
+                  onAddressChanged: (value) =>
+                      _clearLocationAfterAddressEdit(value, origin: true),
+                  onSearchAddress: () => _searchAddress(origin: true),
+                  onOpenMap: () => _openLocationMap(origin: true),
+                  onUseCurrentLocation: () =>
+                      _captureCurrentLocation(origin: true),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _CustomLocationPicker(
+                  title: 'Entregar en',
+                  description: 'Indica dónde debemos entregar tu pedido.',
+                  addressController: _destinationAddressController,
+                  addressFieldKey: const ValueKey('custom_destination_address'),
+                  searchButtonKey: const ValueKey('custom_destination_search'),
+                  mapButtonKey: const ValueKey('custom_destination_select_map'),
+                  mapPreviewKey: const ValueKey(
+                    'custom_destination_map_preview',
+                  ),
+                  location: _destinationLocation,
+                  fallbackCenter:
+                      _latLngFromLocation(_originLocation) ?? _asuncionCenter,
+                  isBusy: _isLocationBusy(origin: false),
+                  currentLocationButtonKey: const ValueKey(
+                    'custom_destination_current_location',
+                  ),
+                  onAddressChanged: (value) =>
+                      _clearLocationAfterAddressEdit(value, origin: false),
+                  onSearchAddress: () => _searchAddress(origin: false),
+                  onOpenMap: () => _openLocationMap(origin: false),
+                  onUseCurrentLocation: () =>
+                      _captureCurrentLocation(origin: false),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _OrderDetailsSection(
+                  controller: _productController,
+                  validator: _requiredField,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Card(
+                  child: Padding(
+                    padding: AppInsets.card,
+                    child: Column(
+                      children: [
+                        AppFocusScrollField(
+                          child: TextFormField(
+                            key: const ValueKey('custom_contact_phone'),
+                            controller: _phoneController,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              labelText: 'Teléfono de contacto',
+                              hintText: '+595 981 123456',
+                            ),
+                            validator: (value) {
+                              final phone = value?.trim() ?? '';
+                              if (phone.length < 6) {
+                                return 'Ingresa un teléfono válido.';
+                              }
+                              return null;
+                            },
                           ),
-                          validator: _requiredField,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: AppSpacing.md),
+                        AppFocusScrollField(
+                          child: TextFormField(
+                            key: const ValueKey('custom_notes'),
+                            controller: _notesController,
+                            minLines: 2,
+                            maxLines: 4,
+                            decoration: const InputDecoration(
+                              labelText: 'Observaciones (opcional)',
+                              hintText:
+                                  'Ej.: Si no hay esa marca, consultar antes',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              _CustomLocationPicker(
-                title: '¿Dónde entregamos?',
-                description: 'Marca el destino o usa tu ubicación actual.',
-                addressController: _destinationAddressController,
-                addressFieldKey: const ValueKey('custom_destination_address'),
-                searchButtonKey: const ValueKey('custom_destination_search'),
-                mapButtonKey: const ValueKey('custom_destination_select_map'),
-                mapPreviewKey: const ValueKey('custom_destination_map_preview'),
-                location: _destinationLocation,
-                fallbackCenter:
-                    _latLngFromLocation(_originLocation) ?? _asuncionCenter,
-                isBusy: _isLocationBusy(origin: false),
-                currentLocationButtonKey: const ValueKey(
-                  'custom_destination_current_location',
+                const SizedBox(height: AppSpacing.md),
+                _CustomDeliverySummary(
+                  origin: _originLocation?.displayAddress,
+                  destination: _destinationLocation?.displayAddress,
+                  detailsController: _productController,
+                  notesController: _notesController,
                 ),
-                onAddressChanged: (value) =>
-                    _clearLocationAfterAddressEdit(value, origin: false),
-                onSearchAddress: () => _searchAddress(origin: false),
-                onOpenMap: () => _openLocationMap(origin: false),
-                onUseCurrentLocation: () =>
-                    _captureCurrentLocation(origin: false),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Card(
-                child: Padding(
-                  padding: AppInsets.card,
-                  child: Column(
-                    children: [
-                      AppFocusScrollField(
-                        child: TextFormField(
-                          key: const ValueKey('custom_contact_phone'),
-                          controller: _phoneController,
-                          keyboardType: TextInputType.phone,
-                          decoration: const InputDecoration(
-                            labelText: 'Teléfono de contacto',
-                            hintText: '+595 981 123456',
-                          ),
-                          validator: (value) {
-                            final phone = value?.trim() ?? '';
-                            if (phone.length < 6) {
-                              return 'Ingresa un teléfono válido.';
-                            }
-                            return null;
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      AppFocusScrollField(
-                        child: TextFormField(
-                          key: const ValueKey('custom_notes'),
-                          controller: _notesController,
-                          minLines: 2,
-                          maxLines: 4,
-                          decoration: const InputDecoration(
-                            labelText: 'Observaciones (opcional)',
-                            hintText:
-                                'Ej.: Si no hay esa marca, consultar antes',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
       bottomNavigationBar: AppBottomActionBar(
         leading: const Text(
-          'El costo mostrado será estimado; el precio final se confirma después.',
+          'Revisa los datos antes de solicitar. El precio final se confirma después.',
         ),
         trailing: FilledButton(
           key: const ValueKey('submit_custom_delivery'),
@@ -200,7 +190,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Solicitar'),
+              : const Text('Solicitar delivery'),
         ),
       ),
     );
@@ -414,6 +404,135 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
   }
 }
 
+class _OrderDetailsSection extends StatelessWidget {
+  const _OrderDetailsSection({
+    required this.controller,
+    required this.validator,
+  });
+
+  final TextEditingController controller;
+  final FormFieldValidator<String> validator;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: AppInsets.card,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '¿Qué debemos retirar?',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Cuéntale al repartidor qué debe transportar o comprar.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppFocusScrollField(
+              child: TextFormField(
+                key: const ValueKey('custom_product_description'),
+                controller: controller,
+                minLines: 3,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  labelText: 'Detalle del pedido',
+                  hintText: 'Ej.: retirar un paquete a nombre de Juan Pérez',
+                ),
+                validator: validator,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomDeliverySummary extends StatelessWidget {
+  const _CustomDeliverySummary({
+    required this.origin,
+    required this.destination,
+    required this.detailsController,
+    required this.notesController,
+  });
+
+  final String? origin;
+  final String? destination;
+  final TextEditingController detailsController;
+  final TextEditingController notesController;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([detailsController, notesController]),
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        return Card(
+          child: Padding(
+            padding: AppInsets.card,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Resumen', style: theme.textTheme.titleMedium),
+                const SizedBox(height: AppSpacing.md),
+                _SummaryRow(label: 'Retiro', value: origin),
+                _SummaryRow(label: 'Entrega', value: destination),
+                _SummaryRow(label: 'Pedido', value: detailsController.text),
+                if (notesController.text.trim().isNotEmpty)
+                  _SummaryRow(
+                    label: 'Indicaciones',
+                    value: notesController.text,
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({required this.label, required this.value});
+
+  final String label;
+  final String? value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final resolvedValue = value?.trim();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 92,
+            child: Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              resolvedValue == null || resolvedValue.isEmpty
+                  ? 'Pendiente'
+                  : resolvedValue,
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _IntroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -430,7 +549,7 @@ class _IntroCard extends StatelessWidget {
             const SizedBox(width: AppSpacing.md),
             const Expanded(
               child: Text(
-                'Pide algo de cualquier local o ubicación. Stock, precio y disponibilidad están sujetos a confirmación.',
+                'Coordina un retiro y una entrega. El precio final y la disponibilidad se confirman después.',
               ),
             ),
           ],
@@ -501,12 +620,9 @@ class _CustomLocationPicker extends StatelessWidget {
                   key: nameFieldKey,
                   controller: nameController,
                   decoration: const InputDecoration(
-                    labelText: 'Nombre del local u origen',
-                    hintText: 'Ej.: Negocio X o Casa X',
+                    labelText: 'Nombre del lugar (opcional)',
+                    hintText: 'Ej.: Ferretería Central',
                   ),
-                  validator: (value) => (value?.trim().isEmpty ?? true)
-                      ? 'Este campo es obligatorio.'
-                      : null,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),

@@ -472,6 +472,17 @@ void main() {
       findsOneWidget,
     );
 
+    final reorderButton = find.byKey(
+      const ValueKey('order_history_reorder_o_1001'),
+    );
+    await tester.ensureVisible(reorderButton);
+    await tester.tap(reorderButton);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('commerce_product_list')), findsOneWidget);
+    expect(find.byKey(const ValueKey('place_order_button')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const ValueKey('order_history_item_o_1001')));
     await tester.pumpAndSettle();
 
@@ -544,10 +555,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.byKey(const ValueKey('home_filter_category_all')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('explore_category_all')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('search_suggestion_c_pizza_p_marg')),
       findsOneWidget,
@@ -648,7 +656,7 @@ void main() {
 
     expect(
       find.byKey(const ValueKey('home_commerce_filter_category_all')),
-      findsOneWidget,
+      findsNothing,
     );
 
     await tester.tap(

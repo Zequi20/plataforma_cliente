@@ -1,9 +1,41 @@
 import 'package:flutter/material.dart';
 
-class AppFocusScrollField extends StatefulWidget {
-  const AppFocusScrollField({super.key, required this.child});
+import '../ui/app_tokens.dart';
+
+class AppInputSurface extends StatelessWidget {
+  const AppInputSurface({super.key, required this.child});
 
   final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        boxShadow: [
+          BoxShadow(
+            color: scheme.shadow.withValues(alpha: 0.10),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class AppFocusScrollField extends StatefulWidget {
+  const AppFocusScrollField({
+    super.key,
+    required this.child,
+    this.withSurface = true,
+  });
+
+  final Widget child;
+  final bool withSurface;
 
   @override
   State<AppFocusScrollField> createState() => _AppFocusScrollFieldState();
@@ -31,7 +63,12 @@ class _AppFocusScrollFieldState extends State<AppFocusScrollField> {
     return Focus(
       canRequestFocus: false,
       onFocusChange: _handleFocusChange,
-      child: KeyedSubtree(key: _targetKey, child: widget.child),
+      child: KeyedSubtree(
+        key: _targetKey,
+        child: widget.withSurface
+            ? AppInputSurface(child: widget.child)
+            : widget.child,
+      ),
     );
   }
 

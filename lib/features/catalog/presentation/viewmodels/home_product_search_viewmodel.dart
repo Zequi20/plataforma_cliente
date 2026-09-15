@@ -144,7 +144,9 @@ int _searchScore(
   final itemType = _normalizeSearchText(
     '${result.product.type.label} ${result.product.type.apiValue}',
   );
-  final category = _normalizeSearchText(result.commerce.category);
+  final category = _normalizeSearchText(
+    result.commerce.categoryMetadata.map((item) => item.name).join(' '),
+  );
 
   var score = 0;
   if (productName.startsWith(normalizedQuery)) score += 100;
@@ -170,7 +172,9 @@ String _searchHaystack(HomeProductSearchResult result) {
   final product = result.product;
   final commerce = result.commerce;
   return _normalizeSearchText(
-    '${product.name} ${product.description} ${product.type.label} ${product.type.apiValue} ${commerce.name} ${commerce.category}',
+    '${product.name} ${product.description} ${product.type.label} '
+    '${product.type.apiValue} ${commerce.name} '
+    '${commerce.categoryMetadata.map((item) => item.name).join(' ')}',
   );
 }
 

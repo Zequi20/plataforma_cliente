@@ -11,7 +11,8 @@ import '../../../../core/widgets/promo_widgets.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/repositories/catalog_repository.dart';
-import '../viewmodels/catalog_viewmodel.dart';
+import '../models/category_option.dart';
+import '../viewmodels/category_options_provider.dart';
 import '../viewmodels/home_product_search_viewmodel.dart';
 import 'commerce_page.dart';
 
@@ -34,21 +35,24 @@ enum _SearchDeliveryFilter {
   }
 }
 
-enum _SearchRatingFilter {
-  any('Todas'),
-  atLeast30('3.0+', 3.0),
-  atLeast35('3.5+', 3.5),
-  atLeast40('4.0+', 4.0),
-  atLeast45('4.5+', 4.5);
+enum _SearchCatalogTypeFilter {
+  all('Todos'),
+  products('Productos'),
+  services('Servicios');
 
-  const _SearchRatingFilter(this.label, [this.minimumRating]);
+  const _SearchCatalogTypeFilter(this.label);
 
   final String label;
-  final double? minimumRating;
 
-  bool matches(Commerce commerce) {
-    final threshold = minimumRating;
-    return threshold == null || commerce.rating >= threshold;
+  bool matches(Product product) {
+    switch (this) {
+      case _SearchCatalogTypeFilter.all:
+        return true;
+      case _SearchCatalogTypeFilter.products:
+        return product.type.isProduct;
+      case _SearchCatalogTypeFilter.services:
+        return product.type.isService;
+    }
   }
 }
 
@@ -56,11 +60,17 @@ class HomeSearchPage extends ConsumerStatefulWidget {
   const HomeSearchPage({
     super.key,
     this.initialQuery = '',
+    this.initialCategoryId,
     this.servicesOnly = false,
+    this.appBarTitle,
+    this.autoFocus = true,
   });
 
   final String initialQuery;
+  final String? initialCategoryId;
   final bool servicesOnly;
+  final String? appBarTitle;
+  final bool autoFocus;
 
   @override
   ConsumerState<HomeSearchPage> createState() => _HomeSearchPageState();
@@ -72,17 +82,21 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
   String _searchQuery = '';
   String? _selectedCategoryFilter;
   _SearchDeliveryFilter _selectedDeliveryFilter = _SearchDeliveryFilter.any;
-  _SearchRatingFilter _selectedRatingFilter = _SearchRatingFilter.any;
+  late _SearchCatalogTypeFilter _selectedTypeFilter;
 
   @override
   void initState() {
     super.initState();
     _searchQuery = widget.initialQuery.trim();
+    _selectedCategoryFilter = widget.initialCategoryId;
+    _selectedTypeFilter = widget.servicesOnly
+        ? _SearchCatalogTypeFilter.services
+        : _SearchCatalogTypeFilter.all;
     _searchController = TextEditingController(text: _searchQuery)
       ..addListener(_onSearchChanged);
     _searchFocusNode = FocusNode();
 
-    if (!widget.servicesOnly) {
+    if (!widget.servicesOnly && widget.autoFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _searchFocusNode.requestFocus();
@@ -102,12 +116,8 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
   void _onSearchChanged() {
     final nextQuery = _searchController.text;
     if (nextQuery == _searchQuery) return;
-    final shouldResetFilters =
-        nextQuery.trim().isEmpty && _searchQuery.trim().isNotEmpty;
-
     setState(() {
       _searchQuery = nextQuery;
-      if (shouldResetFilters) _resetFilters();
     });
   }
 
@@ -118,8 +128,14 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
 
   void _resetFilters() {
     _selectedCategoryFilter = null;
+    _resetNonCategoryFilters();
+  }
+
+  void _resetNonCategoryFilters() {
     _selectedDeliveryFilter = _SearchDeliveryFilter.any;
-    _selectedRatingFilter = _SearchRatingFilter.any;
+    _selectedTypeFilter = widget.servicesOnly
+        ? _SearchCatalogTypeFilter.services
+        : _SearchCatalogTypeFilter.all;
   }
 
   void _selectCategoryFilter(String? category) {
@@ -135,18 +151,17 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
     });
   }
 
-  void _selectRatingFilter(_SearchRatingFilter filter) {
-    if (_selectedRatingFilter == filter) return;
+  void _selectTypeFilter(_SearchCatalogTypeFilter filter) {
+    if (_selectedTypeFilter == filter) return;
     setState(() {
-      _selectedRatingFilter = filter;
+      _selectedTypeFilter = filter;
     });
   }
 
   List<Widget> _buildResultsSlivers(
     BuildContext context, {
     required AsyncValue<List<HomeProductSearchResult>> searchResultsState,
-    required AsyncValue<List<HomeProductSearchResult>> searchIndexState,
-    required List<Commerce>? availableCommerces,
+    required List<CategoryOption> categoryOptions,
     required String trimmedQuery,
   }) {
     return searchResultsState.when(
@@ -225,16 +240,7 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
           ];
         }
 
-        final rawFilterUniverse = searchIndexState.valueOrNull ?? results;
-        final filterUniverse = widget.servicesOnly
-            ? rawFilterUniverse
-                  .where((result) => result.product.type.isService)
-                  .toList()
-            : rawFilterUniverse;
-        final categories = _searchCategoryFilters(
-          filterUniverse,
-          commerces: widget.servicesOnly ? null : availableCommerces,
-        );
+        final categories = categoryOptions;
         final selectedCategory = _resolveCategoryFilter(
           _selectedCategoryFilter,
           categories,
@@ -243,26 +249,23 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
           contextualResults,
           category: selectedCategory,
           deliveryFilter: _selectedDeliveryFilter,
-          ratingFilter: _selectedRatingFilter,
+          typeFilter: _selectedTypeFilter,
         );
         final hasActiveFilters =
             selectedCategory != null ||
             _selectedDeliveryFilter != _SearchDeliveryFilter.any ||
-            _selectedRatingFilter != _SearchRatingFilter.any;
+            _selectedTypeFilter != _SearchCatalogTypeFilter.all;
 
         return <Widget>[
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             sliver: SliverToBoxAdapter(
               child: _SearchFiltersCard(
-                categories: categories,
-                selectedCategory: selectedCategory,
                 selectedDeliveryFilter: _selectedDeliveryFilter,
-                selectedRatingFilter: _selectedRatingFilter,
-                onCategorySelected: _selectCategoryFilter,
+                selectedTypeFilter: _selectedTypeFilter,
                 onDeliveryFilterSelected: _selectDeliveryFilter,
-                onRatingFilterSelected: _selectRatingFilter,
-                onClearFilters: () => setState(_resetFilters),
+                onTypeFilterSelected: _selectTypeFilter,
+                onClearFilters: () => setState(_resetNonCategoryFilters),
               ),
             ),
           ),
@@ -343,14 +346,20 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
   @override
   Widget build(BuildContext context) {
     final trimmedQuery = _searchQuery.trim();
-    final catalogState = ref.watch(catalogViewModelProvider);
+    final categoryOptions = ref.watch(
+      categoryOptionsProvider.select((state) => state.valueOrNull),
+    );
     final searchIndexState = ref.watch(homeProductSearchIndexProvider);
     final searchResultsState = trimmedQuery.isEmpty
         ? searchIndexState
         : ref.watch(homeProductSearchProvider(trimmedQuery));
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.servicesOnly ? 'Servicios' : 'Buscar')),
+      appBar: AppBar(
+        title: Text(
+          widget.appBarTitle ?? (widget.servicesOnly ? 'Servicios' : 'Buscar'),
+        ),
+      ),
       body: AppGradientSurface(
         child: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -368,11 +377,23 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+            if ((categoryOptions ?? const <CategoryOption>[]).isNotEmpty) ...[
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                sliver: SliverToBoxAdapter(
+                  child: _SearchCategorySelector(
+                    categories: categoryOptions!,
+                    selectedCategoryId: _selectedCategoryFilter,
+                    onSelected: _selectCategoryFilter,
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+            ],
             ..._buildResultsSlivers(
               context,
               searchResultsState: searchResultsState,
-              searchIndexState: searchIndexState,
-              availableCommerces: catalogState.valueOrNull,
+              categoryOptions: categoryOptions ?? const [],
               trimmedQuery: trimmedQuery,
             ),
           ],
@@ -404,22 +425,23 @@ class _SearchInput extends StatelessWidget {
 
     return Material(
       color: scheme.surface,
+      elevation: 1,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.medium),
-        side: BorderSide(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(AppRadii.large),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
             Icon(
-              Icons.search_outlined,
-              size: 20,
+              Icons.search_rounded,
+              size: 24,
               color: scheme.onSurfaceVariant,
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: AppFocusScrollField(
+                withSurface: false,
                 child: TextField(
                   key: const ValueKey('home_search_input'),
                   controller: controller,
@@ -446,7 +468,9 @@ class _SearchInput extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 onPressed: onClear,
                 icon: const Icon(Icons.close_rounded),
-              ),
+              )
+            else
+              Icon(Icons.arrow_forward_rounded, color: scheme.onSurfaceVariant),
           ],
         ),
       ),
@@ -454,25 +478,74 @@ class _SearchInput extends StatelessWidget {
   }
 }
 
+class _SearchCategorySelector extends StatelessWidget {
+  const _SearchCategorySelector({
+    required this.categories,
+    required this.selectedCategoryId,
+    required this.onSelected,
+  });
+
+  final List<CategoryOption> categories;
+  final String? selectedCategoryId;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Categorías', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ChoiceChip(
+                key: const ValueKey('explore_category_all'),
+                label: const Text('Todas'),
+                selected: selectedCategoryId == null,
+                onSelected: (selected) {
+                  if (selected) onSelected(null);
+                },
+              ),
+              for (final category in categories) ...[
+                const SizedBox(width: AppSpacing.sm),
+                ChoiceChip(
+                  key: ValueKey(
+                    'explore_category_${_filterKey(category.functionalId)}',
+                  ),
+                  avatar: CategoryOptionIcon(
+                    category,
+                    size: AppIconSizes.medium,
+                  ),
+                  label: Text(category.label),
+                  selected: selectedCategoryId == category.functionalId,
+                  onSelected: (selected) {
+                    if (selected) onSelected(category.functionalId);
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SearchFiltersCard extends StatelessWidget {
   const _SearchFiltersCard({
-    required this.categories,
-    required this.selectedCategory,
     required this.selectedDeliveryFilter,
-    required this.selectedRatingFilter,
-    required this.onCategorySelected,
+    required this.selectedTypeFilter,
     required this.onDeliveryFilterSelected,
-    required this.onRatingFilterSelected,
+    required this.onTypeFilterSelected,
     required this.onClearFilters,
   });
 
-  final List<String> categories;
-  final String? selectedCategory;
   final _SearchDeliveryFilter selectedDeliveryFilter;
-  final _SearchRatingFilter selectedRatingFilter;
-  final ValueChanged<String?> onCategorySelected;
+  final _SearchCatalogTypeFilter selectedTypeFilter;
   final ValueChanged<_SearchDeliveryFilter> onDeliveryFilterSelected;
-  final ValueChanged<_SearchRatingFilter> onRatingFilterSelected;
+  final ValueChanged<_SearchCatalogTypeFilter> onTypeFilterSelected;
   final VoidCallback onClearFilters;
 
   @override
@@ -480,9 +553,8 @@ class _SearchFiltersCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final hasActiveFilters =
-        selectedCategory != null ||
         selectedDeliveryFilter != _SearchDeliveryFilter.any ||
-        selectedRatingFilter != _SearchRatingFilter.any;
+        selectedTypeFilter != _SearchCatalogTypeFilter.all;
 
     return Material(
       color: scheme.surface,
@@ -506,39 +578,6 @@ class _SearchFiltersCard extends StatelessWidget {
                   ),
               ],
             ),
-            _FilterSectionLabel(text: 'Categoría'),
-            const SizedBox(height: AppSpacing.xs),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ChoiceChip(
-                    key: const ValueKey('home_filter_category_all'),
-                    label: const Text('Todas'),
-                    selected: selectedCategory == null,
-                    onSelected: (selected) {
-                      if (!selected) return;
-                      onCategorySelected(null);
-                    },
-                  ),
-                  for (final category in categories) ...[
-                    const SizedBox(width: AppSpacing.sm),
-                    ChoiceChip(
-                      key: ValueKey(
-                        'home_filter_category_${_filterKey(category)}',
-                      ),
-                      label: Text(category),
-                      selected: selectedCategory == category,
-                      onSelected: (selected) {
-                        if (!selected) return;
-                        onCategorySelected(category);
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
             _FilterSectionLabel(text: 'Tiempo de entrega'),
             const SizedBox(height: AppSpacing.xs),
             SingleChildScrollView(
@@ -571,7 +610,7 @@ class _SearchFiltersCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            _FilterSectionLabel(text: 'Estrellas'),
+            _FilterSectionLabel(text: 'Qué quieres explorar'),
             const SizedBox(height: AppSpacing.xs),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -579,22 +618,22 @@ class _SearchFiltersCard extends StatelessWidget {
                 children: [
                   for (
                     var index = 0;
-                    index < _SearchRatingFilter.values.length;
+                    index < _SearchCatalogTypeFilter.values.length;
                     index++
                   ) ...[
                     if (index > 0) const SizedBox(width: AppSpacing.sm),
                     ChoiceChip(
                       key: ValueKey(
-                        'home_filter_rating_${_SearchRatingFilter.values[index].name}',
+                        'home_filter_type_${_SearchCatalogTypeFilter.values[index].name}',
                       ),
-                      label: Text(_SearchRatingFilter.values[index].label),
+                      label: Text(_SearchCatalogTypeFilter.values[index].label),
                       selected:
-                          selectedRatingFilter ==
-                          _SearchRatingFilter.values[index],
+                          selectedTypeFilter ==
+                          _SearchCatalogTypeFilter.values[index],
                       onSelected: (selected) {
                         if (!selected) return;
-                        onRatingFilterSelected(
-                          _SearchRatingFilter.values[index],
+                        onTypeFilterSelected(
+                          _SearchCatalogTypeFilter.values[index],
                         );
                       },
                     ),
@@ -880,40 +919,14 @@ class _MessageCard extends StatelessWidget {
   }
 }
 
-List<String> _searchCategoryFilters(
-  List<HomeProductSearchResult> results, {
-  List<Commerce>? commerces,
-}) {
-  final seen = <String>{};
-  final categories = <String>[];
-
-  final commerceUniverse = commerces;
-  if (commerceUniverse != null && commerceUniverse.isNotEmpty) {
-    for (final commerce in commerceUniverse) {
-      final category = _searchCategoryLabel(commerce);
-      final normalized = _normalizeFilterValue(category);
-      if (!seen.add(normalized)) continue;
-      categories.add(category);
-    }
-  } else {
-    for (final result in results) {
-      final category = _searchCategoryLabel(result.commerce);
-      final normalized = _normalizeFilterValue(category);
-      if (!seen.add(normalized)) continue;
-      categories.add(category);
-    }
-  }
-
-  categories.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-  return categories;
-}
-
-String? _resolveCategoryFilter(String? selected, List<String> categories) {
+CategoryOption? _resolveCategoryFilter(
+  String? selected,
+  List<CategoryOption> categories,
+) {
   if (selected == null) return null;
-  final normalizedSelected = _normalizeFilterValue(selected);
 
   for (final category in categories) {
-    if (_normalizeFilterValue(category) == normalizedSelected) {
+    if (category.functionalId == selected) {
       return category;
     }
   }
@@ -923,21 +936,19 @@ String? _resolveCategoryFilter(String? selected, List<String> categories) {
 
 List<HomeProductSearchResult> _applySearchFilters(
   List<HomeProductSearchResult> results, {
-  required String? category,
+  required CategoryOption? category,
   required _SearchDeliveryFilter deliveryFilter,
-  required _SearchRatingFilter ratingFilter,
+  required _SearchCatalogTypeFilter typeFilter,
 }) {
-  final normalizedCategory = category == null
-      ? null
-      : _normalizeFilterValue(category);
+  final selectedCategoryIdentity = category?.functionalId;
 
   return <HomeProductSearchResult>[
     for (final result in results)
       if (_matchesFilters(
         result,
-        normalizedCategory: normalizedCategory,
+        selectedCategoryIdentity: selectedCategoryIdentity,
         deliveryFilter: deliveryFilter,
-        ratingFilter: ratingFilter,
+        typeFilter: typeFilter,
       ))
         result,
   ];
@@ -945,25 +956,21 @@ List<HomeProductSearchResult> _applySearchFilters(
 
 bool _matchesFilters(
   HomeProductSearchResult result, {
-  required String? normalizedCategory,
+  required String? selectedCategoryIdentity,
   required _SearchDeliveryFilter deliveryFilter,
-  required _SearchRatingFilter ratingFilter,
+  required _SearchCatalogTypeFilter typeFilter,
 }) {
   final commerce = result.commerce;
   final categoryMatch =
-      normalizedCategory == null ||
-      _normalizeFilterValue(_searchCategoryLabel(commerce)) ==
-          normalizedCategory;
+      selectedCategoryIdentity == null ||
+      commerce.categoryMetadata.any(
+        (category) =>
+            categoryMatchesFunctionalId(selectedCategoryIdentity, category),
+      );
 
   return categoryMatch &&
       deliveryFilter.matches(commerce) &&
-      ratingFilter.matches(commerce);
-}
-
-String _searchCategoryLabel(Commerce commerce) {
-  final category = commerce.category.trim();
-  if (category.isEmpty) return 'General';
-  return category;
+      typeFilter.matches(result.product);
 }
 
 String _normalizeFilterValue(String value) {

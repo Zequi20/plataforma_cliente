@@ -7,9 +7,12 @@ import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
+import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/utils/business_datetime.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/estimated_delivery_formatter.dart';
+import '../../../catalog/presentation/pages/commerce_page.dart';
+import '../../../catalog/presentation/viewmodels/catalog_viewmodel.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -29,6 +32,7 @@ class OrderHistoryPage extends ConsumerStatefulWidget {
 class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
   late final TextEditingController _searchController;
   String _searchQuery = '';
+  String? _reorderingOrderId;
 
   @override
   void initState() {
@@ -227,6 +231,8 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                   }
 
                   final order = filteredOrders[index - 1];
+                  final isReordering = _reorderingOrderId == order.id;
+                  final canReorder = !order.isCustom;
                   return Card(
                     child: InkWell(
                       key: ValueKey('order_history_item_${order.id}'),
@@ -285,6 +291,8 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                               ],
                             ),
                             const SizedBox(height: 12),
+                            _OrderProgressTrack(status: order.status),
+                            const SizedBox(height: 12),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
@@ -334,6 +342,32 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                key: ValueKey(
+                                  'order_history_reorder_${order.id}',
+                                ),
+                                onPressed:
+                                    !canReorder || _reorderingOrderId != null
+                                    ? null
+                                    : () => _reorder(order),
+                                icon: isReordering
+                                    ? const SizedBox.square(
+                                        dimension: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.replay_rounded),
+                                label: Text(
+                                  canReorder
+                                      ? 'Pedir de nuevo'
+                                      : 'Pedido libre',
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -346,6 +380,88 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _reorder(OrderSummary order) async {
+    if (_reorderingOrderId != null || order.isCustom) return;
+
+    setState(() {
+      _reorderingOrderId = order.id;
+    });
+
+    try {
+      final detail = await ref.read(orderDetailProvider(order.id).future);
+      final merchantId = detail.merchantId?.trim();
+      if (merchantId == null || merchantId.isEmpty) {
+        if (mounted) {
+          AppToast.show(
+            context,
+            type: AppToastType.info,
+            message: 'No pudimos identificar el comercio de este pedido.',
+          );
+        }
+        return;
+      }
+
+      final initialQuantities = <String, int>{
+        for (final item in detail.items)
+          if (item.productId.trim().isNotEmpty && item.quantity > 0)
+            item.productId: item.quantity,
+      };
+      if (initialQuantities.isEmpty) {
+        if (mounted) {
+          AppToast.show(
+            context,
+            type: AppToastType.info,
+            message: 'Este pedido no tiene productos disponibles para repetir.',
+          );
+        }
+        return;
+      }
+
+      final commerces = await ref.read(catalogViewModelProvider.future);
+      CommercePage? commercePage;
+      for (final commerce in commerces) {
+        if (commerce.id == merchantId) {
+          commercePage = CommercePage(
+            commerce: commerce,
+            initialQuantities: initialQuantities,
+          );
+          break;
+        }
+      }
+
+      if (commercePage == null) {
+        if (mounted) {
+          AppToast.show(
+            context,
+            type: AppToastType.info,
+            message:
+                'Este comercio ya no está disponible para repetir el pedido.',
+          );
+        }
+        return;
+      }
+
+      if (!mounted) return;
+      await Navigator.of(
+        context,
+      ).push<void>(MaterialPageRoute<void>(builder: (_) => commercePage!));
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(
+          context,
+          type: AppToastType.error,
+          message: 'No pudimos preparar el pedido para repetirlo.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _reorderingOrderId = null;
+        });
+      }
+    }
   }
 
   String _resolveOrderHistoryErrorMessage(Object error) {
@@ -440,6 +556,95 @@ class _OrderMerchantAvatar extends StatefulWidget {
   final List<String?> imageUrls;
   @override
   State<_OrderMerchantAvatar> createState() => _OrderMerchantAvatarState();
+}
+
+class _OrderProgressTrack extends StatelessWidget {
+  const _OrderProgressTrack({required this.status});
+
+  final String status;
+
+  int get _completedStep {
+    final normalized = status.trim().toUpperCase();
+    if (normalized.contains('DELIVER') ||
+        normalized.contains('COMPLET') ||
+        normalized.contains('ENTREG')) {
+      return 2;
+    }
+    if (normalized.contains('TRANSIT') ||
+        normalized.contains('DISPATCH') ||
+        normalized.contains('SHIPP') ||
+        normalized.contains('CAMINO') ||
+        normalized.contains('PREPAR')) {
+      return 1;
+    }
+    return 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final completedStep = _completedStep;
+    const labels = <String>['Empaquetado', 'En camino', 'Entregado'];
+    const icons = <IconData>[
+      Icons.inventory_2_outlined,
+      Icons.delivery_dining_outlined,
+      Icons.check_box_outlined,
+    ];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer.withValues(alpha: 0.42),
+        borderRadius: BorderRadius.circular(AppRadii.medium),
+        border: Border.all(color: scheme.secondary.withValues(alpha: 0.24)),
+      ),
+      child: Row(
+        children: [
+          for (var index = 0; index < labels.length; index++) ...[
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icons[index],
+                    size: 17,
+                    color: index <= completedStep
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    labels[index],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: index <= completedStep
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
+                      fontWeight: index <= completedStep
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (index < labels.length - 1)
+              SizedBox(
+                width: 22,
+                child: Divider(
+                  color: index < completedStep
+                      ? scheme.primary
+                      : scheme.outlineVariant,
+                  thickness: 1.5,
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _OrderMerchantAvatarState extends State<_OrderMerchantAvatar> {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
+import '../../../../core/widgets/app_focus_scroll_field.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../domain/repositories/experience_feedback_repository.dart';
@@ -198,16 +199,18 @@ class _ExperienceFeedbackSheetState extends State<_ExperienceFeedbackSheet> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              TextField(
-                key: const ValueKey('experience_feedback_comment'),
-                controller: _commentController,
-                enabled: !_isSubmitting,
-                minLines: 3,
-                maxLines: 5,
-                maxLength: 500,
-                decoration: const InputDecoration(
-                  labelText: 'Comentario (opcional)',
-                  hintText: 'Cuéntanos qué podríamos mejorar',
+              AppInputSurface(
+                child: TextField(
+                  key: const ValueKey('experience_feedback_comment'),
+                  controller: _commentController,
+                  enabled: !_isSubmitting,
+                  minLines: 3,
+                  maxLines: 5,
+                  maxLength: 500,
+                  decoration: const InputDecoration(
+                    labelText: 'Comentario (opcional)',
+                    hintText: 'Cuéntanos qué podríamos mejorar',
+                  ),
                 ),
               ),
               if (_errorMessage != null) ...[

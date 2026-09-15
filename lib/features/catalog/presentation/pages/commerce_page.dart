@@ -12,6 +12,7 @@ import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
+import '../config/category_presentation_config.dart';
 import '../../domain/repositories/catalog_repository.dart';
 import '../../../orders/presentation/models/order_checkout_result.dart';
 import '../../../orders/presentation/pages/checkout_page.dart';
@@ -26,12 +27,14 @@ class CommercePage extends ConsumerStatefulWidget {
     this.orderIdToUpdate,
     this.orderVersionToUpdate,
     this.openServicesOnly = false,
+    this.initialQuantities = const <String, int>{},
   });
 
   final Commerce commerce;
   final String? orderIdToUpdate;
   final int? orderVersionToUpdate;
   final bool openServicesOnly;
+  final Map<String, int> initialQuantities;
 
   @override
   ConsumerState<CommercePage> createState() => _CommercePageState();
@@ -78,6 +81,11 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     super.initState();
     if (widget.openServicesOnly) {
       _selectedTypeFilter = _CatalogTypeFilter.services;
+    }
+    for (final entry in widget.initialQuantities.entries) {
+      if (entry.value > 0) {
+        _selectedQuantities[entry.key] = entry.value;
+      }
     }
     _searchController = TextEditingController()..addListener(_onSearchChanged);
   }
@@ -583,9 +591,7 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     final hasQuery = trimmedQuery.isNotEmpty;
     final showNoResults = visibleProducts.isEmpty;
     final itemCount = showNoResults ? 3 : visibleProducts.length + 2;
-    final categoryLabel = commerce.category.trim().isEmpty
-        ? 'General'
-        : commerce.category.trim();
+    final categoryLabel = categoryPresentationLabel(commerce.category ?? '');
     final descriptionLabel = commerce.description?.trim();
     final hasCommerceDescription =
         descriptionLabel != null && descriptionLabel.isNotEmpty;
@@ -634,10 +640,6 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                           AppIconLabelPill(
                             icon: Icons.schedule_outlined,
                             label: '~${commerce.deliveryMinutes} min',
-                          ),
-                          AppIconLabelPill(
-                            icon: Icons.star_outline_rounded,
-                            label: commerce.rating.toStringAsFixed(1),
                           ),
                         ],
                       ),

@@ -173,6 +173,52 @@ void main() {
     expect(services.single.hasExplicitServiceMode, isTrue);
     expect(services.single.serviceMode, ServiceMode.local);
   });
+
+  test('maps multiple commerce categories without extra requests', () async {
+    var requestCount = 0;
+    final dio = Dio();
+    dio.httpClientAdapter = _CallbackAdapter((request) {
+      requestCount++;
+      expect(request.path, 'https://auth.test/api/v1/merchants');
+      return _jsonResponse(
+        statusCode: 200,
+        data: <String, Object?>{
+          'data': <Object?>[
+            <String, Object?>{
+              'id': 'merchant-1',
+              'name': 'Local mixto',
+              'metadata': <String, Object?>{
+                'categories': <Object?>[
+                  <String, Object?>{
+                    'id': 'food',
+                    'code': 'FOOD',
+                    'slug': 'comida',
+                    'name': 'Comida',
+                  },
+                  <String, Object?>{'slug': 'pharmacy', 'name': 'Farmacia'},
+                  null,
+                  '',
+                ],
+              },
+            },
+          ],
+        },
+      );
+    });
+    final repository = ApiCatalogRepository(
+      dio: dio,
+      authBaseUrl: 'https://auth.test/api/v1',
+    );
+
+    final commerces = await repository.listCommerces();
+
+    expect(requestCount, 1);
+    expect(commerces, hasLength(1));
+    expect(commerces.single.category, 'Comida');
+    expect(commerces.single.categories, hasLength(2));
+    expect(commerces.single.categories.first.id, 'food');
+    expect(commerces.single.categories.last.slug, 'pharmacy');
+  });
 }
 
 typedef _RequestCallback =

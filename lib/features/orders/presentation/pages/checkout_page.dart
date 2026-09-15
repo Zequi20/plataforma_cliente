@@ -749,22 +749,24 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           ),
                           const SizedBox(height: 12),
                           // Solo GPS: este campo no abre el teclado.
-                          TextFormField(
-                            key: const ValueKey('checkout_address'),
-                            controller: _addressController,
-                            minLines: 1,
-                            maxLines: 4,
-                            decoration: InputDecoration(
-                              labelText: 'Dirección',
-                              hintText: _addressHint,
-                              helperText: _deliveryLocation == null
-                                  ? 'Usa el botón para seleccionar tu ubicación.'
-                                  : 'Ubicación lista para usar.',
+                          AppInputSurface(
+                            child: TextFormField(
+                              key: const ValueKey('checkout_address'),
+                              controller: _addressController,
+                              minLines: 1,
+                              maxLines: 4,
+                              decoration: InputDecoration(
+                                labelText: 'Dirección',
+                                hintText: _addressHint,
+                                helperText: _deliveryLocation == null
+                                    ? 'Usa el botón para seleccionar tu ubicación.'
+                                    : 'Ubicación lista para usar.',
+                              ),
+                              validator: _validateAddress,
+                              readOnly: true,
+                              showCursor: false,
+                              enabled: !_isSubmitting && !_isRequestingLocation,
                             ),
-                            validator: _validateAddress,
-                            readOnly: true,
-                            showCursor: false,
-                            enabled: !_isSubmitting && !_isRequestingLocation,
                           ),
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
@@ -1243,7 +1245,8 @@ class _CommerceCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '${commerce.category} • ~${commerce.deliveryMinutes} min',
+              '${commerce.category?.trim().isNotEmpty == true ? commerce.category!.trim() : 'General'} '
+              '• ~${commerce.deliveryMinutes} min',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
