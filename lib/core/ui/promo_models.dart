@@ -28,4 +28,14 @@ class PromoData {
   final PromoType type;
   final PromoAction action;
   final bool enabled;
+
+  /// Returns false for disabled or empty campaigns so their placement can
+  /// collapse without reserving an empty gap in a scroll view.
+  bool get hasContent {
+    if (!enabled) return false;
+    return (title?.trim().isNotEmpty ?? false) ||
+        (description?.trim().isNotEmpty ?? false) ||
+        (imageUrl?.trim().isNotEmpty ?? false) ||
+        action.type != PromoActionType.none;
+  }
 }

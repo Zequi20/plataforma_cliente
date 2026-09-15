@@ -54,6 +54,13 @@ class HomePage extends ConsumerWidget {
           context,
         ).push(MaterialPageRoute<void>(builder: (_) => const HomeSearchPage()));
       },
+      onOpenServices: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const HomeSearchPage(servicesOnly: true),
+          ),
+        );
+      },
     );
   }
 }
@@ -67,6 +74,7 @@ class _HomeScaffold extends StatelessWidget {
     required this.onOpenOrderHistory,
     required this.onOpenSearchPage,
     required this.onOpenCustomDelivery,
+    required this.onOpenServices,
   });
 
   final String userEmail;
@@ -76,6 +84,7 @@ class _HomeScaffold extends StatelessWidget {
   final VoidCallback onOpenOrderHistory;
   final VoidCallback onOpenSearchPage;
   final VoidCallback onOpenCustomDelivery;
+  final VoidCallback onOpenServices;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +100,7 @@ class _HomeScaffold extends StatelessWidget {
               email: userEmail,
               onOpenSearchPage: onOpenSearchPage,
               onOpenCustomDelivery: onOpenCustomDelivery,
+              onOpenServices: onOpenServices,
             ),
             Expanded(
               child: RefreshIndicator(
@@ -177,11 +187,13 @@ class _WelcomeBlock extends StatelessWidget {
     required this.email,
     required this.onOpenSearchPage,
     required this.onOpenCustomDelivery,
+    required this.onOpenServices,
   });
 
   final String email;
   final VoidCallback onOpenSearchPage;
   final VoidCallback onOpenCustomDelivery;
+  final VoidCallback onOpenServices;
 
   String capitalize(String text) {
     if (text.isEmpty) return text;
@@ -268,39 +280,43 @@ class _WelcomeBlock extends StatelessWidget {
               height: 86,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                children: const [
-                  _HomeCategoryShortcut(
+                children: [
+                  const _HomeCategoryShortcut(
                     icon: Icons.restaurant_rounded,
                     label: 'Comida',
                   ),
-                  _HomeCategoryShortcut(
+                  const _HomeCategoryShortcut(
                     icon: Icons.local_grocery_store_rounded,
                     label: 'Supermercado',
                   ),
-                  _HomeCategoryShortcut(
+                  const _HomeCategoryShortcut(
                     icon: Icons.spa_rounded,
                     label: 'Bienestar',
                   ),
                   _HomeCategoryShortcut(
                     icon: Icons.build_rounded,
                     label: 'Servicios',
+                    onTap: onOpenServices,
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.xl),
-            PromoHeroCard(
+            const SizedBox(height: AppSpacing.lg),
+            PromoBanner(
+              key: const ValueKey('home_primary_promo'),
               promo: const PromoData(
-                id: 'custom_delivery',
-                title: 'Pedir de cualquier lugar',
-                description: 'Nosotros lo buscamos por ti.',
+                id: 'home_primary_offer',
+                title: 'Beneficios para tu próximo pedido',
+                description: 'Descubre las opciones disponibles cerca de ti.',
+                ctaLabel: 'Explorar comercios',
+                type: PromoType.benefit,
                 action: PromoAction(
                   type: PromoActionType.screen,
-                  value: 'custom_delivery',
+                  value: 'search',
                 ),
               ),
-              icon: Icons.delivery_dining_rounded,
-              onTap: onOpenCustomDelivery,
+              variant: PromoBannerVariant.primary,
+              onTap: onOpenSearchPage,
             ),
           ],
         ],
@@ -320,9 +336,14 @@ class _WelcomeBlock extends StatelessWidget {
 }
 
 class _HomeCategoryShortcut extends StatelessWidget {
-  const _HomeCategoryShortcut({required this.icon, required this.label});
+  const _HomeCategoryShortcut({
+    required this.icon,
+    required this.label,
+    this.onTap,
+  });
   final IconData icon;
   final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -330,27 +351,36 @@ class _HomeCategoryShortcut extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.only(right: AppSpacing.md),
-      child: SizedBox(
-        width: 76,
-        child: Column(
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(AppRadii.large),
-              ),
-              child: Icon(icon, color: scheme.primary, size: 26),
+      child: Semantics(
+        button: onTap != null,
+        label: label,
+        child: InkWell(
+          key: ValueKey('home_category_${label.toLowerCase()}'),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.large),
+          child: SizedBox(
+            width: 76,
+            child: Column(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(AppRadii.large),
+                  ),
+                  child: Icon(icon, color: scheme.primary, size: 26),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelMedium,
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.labelMedium,
-            ),
-          ],
+          ),
         ),
       ),
     );

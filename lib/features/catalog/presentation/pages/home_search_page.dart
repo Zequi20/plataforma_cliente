@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
+import '../../../../core/ui/promo_models.dart';
 import '../../../../core/widgets/app_focus_scroll_field.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
+import '../../../../core/widgets/promo_widgets.dart';
 import '../../domain/entities/commerce.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/repositories/catalog_repository.dart';
@@ -51,9 +53,14 @@ enum _SearchRatingFilter {
 }
 
 class HomeSearchPage extends ConsumerStatefulWidget {
-  const HomeSearchPage({super.key, this.initialQuery = ''});
+  const HomeSearchPage({
+    super.key,
+    this.initialQuery = '',
+    this.servicesOnly = false,
+  });
 
   final String initialQuery;
+  final bool servicesOnly;
 
   @override
   ConsumerState<HomeSearchPage> createState() => _HomeSearchPageState();
@@ -75,10 +82,12 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
       ..addListener(_onSearchChanged);
     _searchFocusNode = FocusNode();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _searchFocusNode.requestFocus();
-    });
+    if (!widget.servicesOnly) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _searchFocusNode.requestFocus();
+      });
+    }
   }
 
   @override
@@ -141,17 +150,45 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
     required String trimmedQuery,
   }) {
     return searchResultsState.when(
-      loading: () => const <Widget>[
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Center(
-            child: SizedBox.square(
-              dimension: 24,
-              child: CircularProgressIndicator(strokeWidth: 2.4),
-            ),
-          ),
-        ),
-      ],
+      loading: () => widget.servicesOnly
+          ? const <Widget>[
+              SliverPadding(
+                padding: AppInsets.messageHorizontal,
+                sliver: SliverToBoxAdapter(
+                  child: AppShimmerPlaceholder(
+                    width: double.infinity,
+                    height: AppPromoSizes.servicesFiltersPlaceholder,
+                    borderRadius: BorderRadius.all(
+                      Radius.circular(AppRadii.medium),
+                    ),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+              SliverPadding(
+                padding: AppInsets.messageHorizontal,
+                sliver: SliverToBoxAdapter(
+                  child: AppShimmerPlaceholder(
+                    width: double.infinity,
+                    height: AppPromoSizes.heroPlaceholder,
+                    borderRadius: BorderRadius.all(
+                      Radius.circular(AppRadii.medium),
+                    ),
+                  ),
+                ),
+              ),
+            ]
+          : const <Widget>[
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: SizedBox.square(
+                    dimension: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
+                ),
+              ),
+            ],
       error: (error, _) => <Widget>[
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
@@ -166,13 +203,20 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
         ),
       ],
       data: (results) {
-        if (results.isEmpty) {
+        final contextualResults = widget.servicesOnly
+            ? results.where((result) => result.product.type.isService).toList()
+            : results;
+        if (contextualResults.isEmpty) {
           return <Widget>[
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               sliver: SliverToBoxAdapter(
                 child: _MessageCard(
-                  message: trimmedQuery.isEmpty
+                  message: widget.servicesOnly
+                      ? trimmedQuery.isEmpty
+                            ? 'No hay servicios disponibles para explorar.'
+                            : 'No encontramos servicios para "$trimmedQuery".'
+                      : trimmedQuery.isEmpty
                       ? 'No hay productos o servicios disponibles para explorar.'
                       : 'No encontramos productos o servicios para "$trimmedQuery".',
                 ),
@@ -181,17 +225,22 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
           ];
         }
 
-        final filterUniverse = searchIndexState.valueOrNull ?? results;
+        final rawFilterUniverse = searchIndexState.valueOrNull ?? results;
+        final filterUniverse = widget.servicesOnly
+            ? rawFilterUniverse
+                  .where((result) => result.product.type.isService)
+                  .toList()
+            : rawFilterUniverse;
         final categories = _searchCategoryFilters(
           filterUniverse,
-          commerces: availableCommerces,
+          commerces: widget.servicesOnly ? null : availableCommerces,
         );
         final selectedCategory = _resolveCategoryFilter(
           _selectedCategoryFilter,
           categories,
         );
         final filteredResults = _applySearchFilters(
-          results,
+          contextualResults,
           category: selectedCategory,
           deliveryFilter: _selectedDeliveryFilter,
           ratingFilter: _selectedRatingFilter,
@@ -218,6 +267,35 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+          if (widget.servicesOnly) ...[
+            const SliverPadding(
+              padding: AppInsets.messageHorizontal,
+              sliver: SliverToBoxAdapter(
+                child: PromoHeroCard(
+                  key: ValueKey('services_offer_of_the_day'),
+                  promo: PromoData(
+                    id: 'services_daily_offer',
+                    title: 'Oferta del día',
+                    description:
+                        'Revisa los servicios destacados disponibles hoy.',
+                    type: PromoType.discount,
+                  ),
+                  icon: Icons.local_offer_rounded,
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+            SliverPadding(
+              padding: AppInsets.messageHorizontal,
+              sliver: SliverToBoxAdapter(
+                child: Text(
+                  'Proveedores disponibles',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
+          ],
           if (filteredResults.isEmpty)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
@@ -227,6 +305,10 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
                       ? trimmedQuery.isEmpty
                             ? 'No hay resultados con los filtros seleccionados.'
                             : 'No hay resultados para "$trimmedQuery" con esos filtros.'
+                      : widget.servicesOnly
+                      ? trimmedQuery.isEmpty
+                            ? 'No hay servicios disponibles.'
+                            : 'No encontramos servicios para "$trimmedQuery".'
                       : trimmedQuery.isEmpty
                       ? 'No hay productos o servicios disponibles.'
                       : 'No encontramos productos o servicios para "$trimmedQuery".',
@@ -268,7 +350,7 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
         : ref.watch(homeProductSearchProvider(trimmedQuery));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Buscar')),
+      appBar: AppBar(title: Text(widget.servicesOnly ? 'Servicios' : 'Buscar')),
       body: AppGradientSurface(
         child: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -281,6 +363,7 @@ class _HomeSearchPageState extends ConsumerState<HomeSearchPage> {
                   focusNode: _searchFocusNode,
                   hasQuery: trimmedQuery.isNotEmpty,
                   onClear: _clearSearch,
+                  servicesOnly: widget.servicesOnly,
                 ),
               ),
             ),
@@ -305,12 +388,14 @@ class _SearchInput extends StatelessWidget {
     required this.focusNode,
     required this.hasQuery,
     required this.onClear,
+    required this.servicesOnly,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool hasQuery;
   final VoidCallback onClear;
+  final bool servicesOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -341,7 +426,9 @@ class _SearchInput extends StatelessWidget {
                   focusNode: focusNode,
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Buscar productos y servicios',
+                    hintText: servicesOnly
+                        ? 'Buscar servicios'
+                        : 'Buscar productos y servicios',
                     hintStyle: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -567,7 +654,10 @@ class _SearchResultItem extends StatelessWidget {
                 FocusScope.of(context).unfocus();
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => CommercePage(commerce: commerce),
+                    builder: (_) => CommercePage(
+                      commerce: commerce,
+                      openServicesOnly: product.type.isService,
+                    ),
                   ),
                 );
               }

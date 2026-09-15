@@ -25,11 +25,13 @@ class CommercePage extends ConsumerStatefulWidget {
     required this.commerce,
     this.orderIdToUpdate,
     this.orderVersionToUpdate,
+    this.openServicesOnly = false,
   });
 
   final Commerce commerce;
   final String? orderIdToUpdate;
   final int? orderVersionToUpdate;
+  final bool openServicesOnly;
 
   @override
   ConsumerState<CommercePage> createState() => _CommercePageState();
@@ -74,6 +76,9 @@ class _CommercePageState extends ConsumerState<CommercePage> {
   @override
   void initState() {
     super.initState();
+    if (widget.openServicesOnly) {
+      _selectedTypeFilter = _CatalogTypeFilter.services;
+    }
     _searchController = TextEditingController()..addListener(_onSearchChanged);
   }
 

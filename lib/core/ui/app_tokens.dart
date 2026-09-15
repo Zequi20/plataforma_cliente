@@ -132,6 +132,14 @@ abstract final class AppControlHeights {
   static const double large = 56;
 }
 
+/// Stable dimensions used by promotional loading placeholders. Keeping these
+/// in the design system prevents a campaign loading state from shifting the
+/// surrounding scroll layout when its final content arrives.
+abstract final class AppPromoSizes {
+  static const double servicesFiltersPlaceholder = 176;
+  static const double heroPlaceholder = 112;
+}
+
 abstract final class AppTypeScale {
   static const double display = 44;
   static const double displayMedium = 30;
