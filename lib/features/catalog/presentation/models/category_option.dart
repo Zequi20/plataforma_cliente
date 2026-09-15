@@ -10,6 +10,7 @@ class CategoryOption {
     required this.functionalId,
     required this.label,
     required this.icon,
+    required this.iconColor,
     required this.order,
     required this.isKnown,
     this.presentationKey,
@@ -19,6 +20,7 @@ class CategoryOption {
   final String functionalId;
   final String label;
   final IconData icon;
+  final Color iconColor;
   final String? iconAsset;
   final int order;
   final bool isKnown;
@@ -34,18 +36,19 @@ class CategoryOptionIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = color ?? option.iconColor;
     final asset = option.iconAsset;
     if (asset != null && asset.isNotEmpty) {
       return Image.asset(
         asset,
         width: size,
         height: size,
-        color: color,
+        color: resolvedColor,
         errorBuilder: (context, error, stackTrace) =>
-            Icon(option.icon, size: size, color: color),
+            Icon(option.icon, size: size, color: resolvedColor),
       );
     }
-    return Icon(option.icon, size: size, color: color);
+    return Icon(option.icon, size: size, color: resolvedColor);
   }
 }
 
@@ -62,34 +65,38 @@ List<CategoryOption> enrichWithPresentationConfig(
 /// Builds the category shortcuts shown by discovery surfaces.
 ///
 /// Available commerce metadata remains the source of functional categories.
-/// The presentation registry only contributes visual shortcuts for known
-/// categories that are not currently represented by a commerce. Those
-/// shortcuts intentionally keep a presentation-only identity, so selecting
-/// one produces an empty result instead of inventing a commerce match.
+/// The presentation registry defines the closed set of shortcuts shown by
+/// discovery surfaces. A configured category is reconciled with available
+/// commerce metadata when present; otherwise it keeps a presentation-only
+/// identity and intentionally produces an empty result when selected.
 List<CategoryOption> enrichWithConfiguredCategoryOptions(
   Iterable<CommerceCategory> availableCategories,
 ) {
-  final options = <CategoryOption>[
-    ...enrichWithPresentationConfig(availableCategories),
-  ];
-  final availablePresentationKeys = <String>{
-    for (final option in options)
-      if (option.presentationKey != null) option.presentationKey!,
-  };
+  final availableOptions = enrichWithPresentationConfig(availableCategories);
+  final options = <CategoryOption>[];
 
   for (final presentation in categoryPresentationConfig) {
-    if (!availablePresentationKeys.add(presentation.key)) continue;
+    CategoryOption? availableOption;
+    for (final option in availableOptions) {
+      if (option.presentationKey == presentation.key) {
+        availableOption = option;
+        break;
+      }
+    }
+
     options.add(
-      CategoryOption(
-        functionalId:
-            'presentation:${normalizeCategoryPresentationKey(presentation.key)}',
-        label: presentation.label ?? presentation.key,
-        icon: presentation.icon,
-        iconAsset: presentation.iconAsset,
-        order: presentation.order,
-        isKnown: true,
-        presentationKey: presentation.key,
-      ),
+      availableOption ??
+          CategoryOption(
+            functionalId:
+                'presentation:${normalizeCategoryPresentationKey(presentation.key)}',
+            label: presentation.label ?? presentation.key,
+            icon: presentation.icon,
+            iconColor: presentation.iconColor,
+            iconAsset: presentation.iconAsset,
+            order: presentation.order,
+            isKnown: true,
+            presentationKey: presentation.key,
+          ),
     );
   }
 
@@ -113,6 +120,7 @@ CategoryOption _categoryOptionFrom(CommerceCategory category) {
     functionalId: commerceCategoryIdentity(category),
     label: presentation?.label ?? fallbackLabel,
     icon: visual.icon,
+    iconColor: visual.iconColor,
     iconAsset: visual.iconAsset,
     order: visual.order,
     isKnown: presentation != null,

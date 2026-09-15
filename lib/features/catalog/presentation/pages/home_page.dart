@@ -344,10 +344,7 @@ class _HomeDiscoveryContent extends StatelessWidget {
                   for (final category in categories)
                     _HomeCategoryShortcut(
                       categoryKey: category.functionalId,
-                      icon: CategoryOptionIcon(
-                        category,
-                        color: theme.colorScheme.primary,
-                      ),
+                      icon: CategoryOptionIcon(category),
                       label: category.label,
                       onTap: () => onCategorySelected(category),
                     ),

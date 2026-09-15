@@ -5,6 +5,7 @@ class CategoryPresentation {
   const CategoryPresentation({
     required this.key,
     required this.icon,
+    required this.iconColor,
     required this.order,
     this.label,
     this.aliases = const <String>[],
@@ -15,6 +16,7 @@ class CategoryPresentation {
   final String key;
   final String? label;
   final IconData icon;
+  final Color iconColor;
   final String? iconAsset;
   final int order;
   final List<String> aliases;
@@ -27,51 +29,122 @@ class CategoryPresentation {
 /// `availableCategoriesProvider`.
 const List<CategoryPresentation> categoryPresentationConfig = [
   CategoryPresentation(
+    key: 'mercado',
+    label: 'Mercado',
+    icon: Icons.shopping_cart_rounded,
+    iconColor: Colors.teal,
+    order: 10,
+    aliases: ['supermercado', 'supermercados', 'abarrotes', 'market'],
+  ),
+  CategoryPresentation(
     key: 'comida',
     label: 'Comida',
-    icon: Icons.restaurant_rounded,
-    order: 10,
-  ),
-  CategoryPresentation(
-    key: 'pizzas',
-    label: 'Pizzas',
     icon: Icons.local_pizza_rounded,
-    order: 11,
-    aliases: ['pizza'],
-  ),
-  CategoryPresentation(
-    key: 'hamburguesas',
-    label: 'Hamburguesas',
-    icon: Icons.lunch_dining_rounded,
-    order: 12,
-    aliases: ['hamburguesa', 'burger', 'burgers'],
-  ),
-  CategoryPresentation(
-    key: 'supermercado',
-    label: 'Supermercado',
-    icon: Icons.local_grocery_store_rounded,
+    iconColor: Colors.deepOrange,
     order: 20,
-    aliases: ['supermercados', 'mercado', 'abarrotes'],
+    aliases: ['alimentos', 'restaurante', 'restaurant', 'pizza', 'pizzas'],
   ),
   CategoryPresentation(
-    key: 'bienestar',
-    label: 'Bienestar',
-    icon: Icons.spa_rounded,
+    key: 'helados',
+    label: 'Helados',
+    icon: Icons.icecream_rounded,
+    iconColor: Colors.pink,
     order: 30,
-    aliases: ['salud', 'belleza'],
+    aliases: ['helado', 'postres'],
+  ),
+  CategoryPresentation(
+    key: 'tiendas',
+    label: 'Tiendas',
+    icon: Icons.checkroom_rounded,
+    iconColor: Colors.redAccent,
+    order: 40,
+    aliases: ['tienda', 'ropa', 'moda'],
+  ),
+  CategoryPresentation(
+    key: 'bodegas',
+    label: 'Bodegas',
+    icon: Icons.liquor_rounded,
+    iconColor: Colors.indigo,
+    order: 50,
+    aliases: ['bodega', 'bebidas', 'licoreria', 'licorería'],
+  ),
+  CategoryPresentation(
+    key: 'floreria',
+    label: 'Florería',
+    icon: Icons.local_florist_rounded,
+    iconColor: Colors.pinkAccent,
+    order: 60,
+    aliases: ['floristeria', 'flores'],
+  ),
+  CategoryPresentation(
+    key: 'hogar',
+    label: 'Hogar',
+    icon: Icons.home_rounded,
+    iconColor: Colors.brown,
+    order: 70,
+    aliases: ['casa', 'limpieza'],
+  ),
+  CategoryPresentation(
+    key: 'farmacia',
+    label: 'Farmacia',
+    icon: Icons.medication_rounded,
+    iconColor: Colors.red,
+    order: 80,
+    aliases: ['salud', 'medicamentos'],
   ),
   CategoryPresentation(
     key: 'servicios',
     label: 'Servicios',
-    icon: Icons.build_rounded,
-    order: 40,
+    icon: Icons.miscellaneous_services_rounded,
+    iconColor: Colors.amber,
+    order: 90,
     aliases: ['servicio', 'mantenimiento'],
   ),
   CategoryPresentation(
-    key: 'general',
-    label: 'General',
-    icon: Icons.storefront_rounded,
+    key: 'ferreteria',
+    label: 'Ferretería',
+    icon: Icons.handyman_rounded,
+    iconColor: Colors.orange,
     order: 100,
+    aliases: ['ferretería', 'herramientas', 'hardware'],
+  ),
+  CategoryPresentation(
+    key: 'auxilio-mecanico',
+    label: 'Auxilio Mecánico',
+    icon: Icons.car_repair_rounded,
+    iconColor: Colors.green,
+    order: 110,
+    aliases: [
+      'auxilio mecanico',
+      'mecanica',
+      'mecánica',
+      'automotriz',
+      'taller',
+    ],
+  ),
+  CategoryPresentation(
+    key: 'gomeria',
+    label: 'Gomería',
+    icon: Icons.tire_repair_rounded,
+    iconColor: Colors.blueGrey,
+    order: 120,
+    aliases: ['gomería', 'neumaticos', 'neumáticos', 'llantas'],
+  ),
+  CategoryPresentation(
+    key: 'corte-de-cesped',
+    label: 'Corte de Césped',
+    icon: Icons.grass_rounded,
+    iconColor: Colors.lightGreen,
+    order: 130,
+    aliases: ['corte de cesped', 'corte de césped', 'jardineria', 'jardinería'],
+  ),
+  CategoryPresentation(
+    key: 'regalos',
+    label: 'Regalos',
+    icon: Icons.card_giftcard_rounded,
+    iconColor: Colors.deepPurple,
+    order: 140,
+    aliases: ['regalo', 'obsequios'],
   ),
 ];
 
@@ -79,6 +152,7 @@ const List<CategoryPresentation> categoryPresentationConfig = [
 const CategoryPresentation unknownCategoryPresentation = CategoryPresentation(
   key: 'unknown',
   icon: Icons.storefront_outlined,
+  iconColor: Colors.blueGrey,
   order: 1000,
 );
 
