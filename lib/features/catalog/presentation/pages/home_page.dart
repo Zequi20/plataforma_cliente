@@ -5,7 +5,6 @@ import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/ui/promo_models.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
-import '../../../../core/widgets/app_scrollable_state.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
 import '../../../../core/widgets/promo_widgets.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
@@ -89,26 +88,30 @@ class _HomeScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: _HomeAppBar(
-        onLogout: onLogout,
-        onOpenOrderHistory: onOpenOrderHistory,
-      ),
       body: AppGradientSurface(
-        child: Column(
-          children: [
-            _WelcomeBlock(
-              email: userEmail,
-              onOpenSearchPage: onOpenSearchPage,
-              onOpenCustomDelivery: onOpenCustomDelivery,
-              onOpenServices: onOpenServices,
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: onRefresh,
-                child: _CatalogBody(catalogState: catalogState),
+        useSafeArea: false,
+        child: RefreshIndicator(
+          onRefresh: onRefresh,
+          child: CustomScrollView(
+            key: const ValueKey('home_commerce_list'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              _HomeAppBar(
+                userEmail: userEmail,
+                onLogout: onLogout,
+                onOpenOrderHistory: onOpenOrderHistory,
+                onOpenSearchPage: onOpenSearchPage,
               ),
-            ),
-          ],
+              SliverToBoxAdapter(
+                child: _HomeDiscoveryContent(
+                  onOpenSearchPage: onOpenSearchPage,
+                  onOpenCustomDelivery: onOpenCustomDelivery,
+                  onOpenServices: onOpenServices,
+                ),
+              ),
+              _CatalogBody(catalogState: catalogState),
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: MediaQuery.sizeOf(context).height >= 700
@@ -146,20 +149,40 @@ class _HomeScaffold extends StatelessWidget {
   }
 }
 
-class _HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _HomeAppBar({required this.onLogout, required this.onOpenOrderHistory});
+class _HomeAppBar extends StatelessWidget {
+  const _HomeAppBar({
+    required this.userEmail,
+    required this.onLogout,
+    required this.onOpenOrderHistory,
+    required this.onOpenSearchPage,
+  });
 
+  final String userEmail;
   final VoidCallback onLogout;
   final VoidCallback onOpenOrderHistory;
+  final VoidCallback onOpenSearchPage;
 
   @override
   Widget build(BuildContext context) {
-    return AppBar(
+    return SliverAppBar(
+      pinned: true,
+      expandedHeight: 208,
       // The greeting below is the page heading on larger screens; retain the
       // compact title on small layouts where the bottom bar is intentionally hidden.
       title: MediaQuery.sizeOf(context).height < 700
           ? const Text('Inicio')
           : const SizedBox.shrink(),
+      flexibleSpace: FlexibleSpaceBar(
+        collapseMode: CollapseMode.pin,
+        background: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.only(top: kToolbarHeight, bottom: 72),
+            child: _WelcomeIntro(email: userEmail),
+          ),
+        ),
+      ),
+      bottom: _HomeSearchBar(onOpenSearchPage: onOpenSearchPage),
       actions: [
         const NotificationBellButton(),
         IconButton(
@@ -177,23 +200,12 @@ class _HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       ],
     );
   }
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }
 
-class _WelcomeBlock extends StatelessWidget {
-  const _WelcomeBlock({
-    required this.email,
-    required this.onOpenSearchPage,
-    required this.onOpenCustomDelivery,
-    required this.onOpenServices,
-  });
+class _WelcomeIntro extends StatelessWidget {
+  const _WelcomeIntro({required this.email});
 
   final String email;
-  final VoidCallback onOpenSearchPage;
-  final VoidCallback onOpenCustomDelivery;
-  final VoidCallback onOpenServices;
 
   String capitalize(String text) {
     if (text.isEmpty) return text;
@@ -207,7 +219,7 @@ class _WelcomeBlock extends StatelessWidget {
     final firstName = _firstNameFromEmail(email);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -223,48 +235,42 @@ class _WelcomeBlock extends StatelessWidget {
               color: scheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          Material(
-            color: scheme.surfaceContainerHighest,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadii.medium),
-              side: BorderSide(color: scheme.outlineVariant),
-            ),
-            child: InkWell(
-              key: const ValueKey('open_home_search_page_button'),
-              borderRadius: BorderRadius.circular(AppRadii.medium),
-              onTap: onOpenSearchPage,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.search_outlined,
-                      color: scheme.onSurfaceVariant,
-                      size: 20,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'Buscar productos y servicios',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      color: scheme.onSurfaceVariant,
-                      size: 18,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        ],
+      ),
+    );
+  }
+
+  String _firstNameFromEmail(String email) {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty) return '';
+    final prefix = trimmed.split('@').first;
+    if (prefix.isEmpty) return '';
+    final normalized = prefix.replaceAll(RegExp(r'[^a-zA-Z0-9]'), ' ').trim();
+    if (normalized.isEmpty) return '';
+    return normalized.split(' ').first;
+  }
+}
+
+class _HomeDiscoveryContent extends StatelessWidget {
+  const _HomeDiscoveryContent({
+    required this.onOpenSearchPage,
+    required this.onOpenCustomDelivery,
+    required this.onOpenServices,
+  });
+
+  final VoidCallback onOpenSearchPage;
+  final VoidCallback onOpenCustomDelivery;
+  final VoidCallback onOpenServices;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton.icon(
             key: const ValueKey('open_custom_delivery_button'),
@@ -323,16 +329,80 @@ class _WelcomeBlock extends StatelessWidget {
       ),
     );
   }
+}
 
-  String _firstNameFromEmail(String email) {
-    final trimmed = email.trim();
-    if (trimmed.isEmpty) return '';
-    final prefix = trimmed.split('@').first;
-    if (prefix.isEmpty) return '';
-    final normalized = prefix.replaceAll(RegExp(r'[^a-zA-Z0-9]'), ' ').trim();
-    if (normalized.isEmpty) return '';
-    return normalized.split(' ').first;
+class _HomeSearchButton extends StatelessWidget {
+  const _HomeSearchButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Material(
+      color: scheme.surfaceContainerHighest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.medium),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      child: InkWell(
+        key: const ValueKey('open_home_search_page_button'),
+        borderRadius: BorderRadius.circular(AppRadii.medium),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Icon(
+                Icons.search_outlined,
+                color: scheme.onSurfaceVariant,
+                size: 20,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Buscar productos y servicios',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_rounded,
+                color: scheme.onSurfaceVariant,
+                size: 18,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
+}
+
+class _HomeSearchBar extends StatelessWidget implements PreferredSizeWidget {
+  const _HomeSearchBar({required this.onOpenSearchPage});
+
+  final VoidCallback onOpenSearchPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      key: const ValueKey('home_pinned_search_header'),
+      color: scheme.surface,
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+        child: _HomeSearchButton(onTap: onOpenSearchPage),
+      ),
+    );
+  }
+
+  @override
+  Size get preferredSize => const Size.fromHeight(72);
 }
 
 class _HomeCategoryShortcut extends StatelessWidget {
@@ -471,7 +541,10 @@ class _LoadingList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const AppScrollableState(child: CircularProgressIndicator());
+    return const SliverFillRemaining(
+      hasScrollBody: false,
+      child: Center(child: CircularProgressIndicator()),
+    );
   }
 }
 
@@ -482,12 +555,17 @@ class _MessageList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppScrollableState(
-      horizontalPadding: AppInsets.messageHorizontal,
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyLarge,
+    return SliverFillRemaining(
+      hasScrollBody: false,
+      child: Center(
+        child: Padding(
+          padding: AppInsets.messageHorizontal,
+          child: Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+        ),
       ),
     );
   }
@@ -577,57 +655,73 @@ class _CommerceListState extends State<_CommerceList> {
         _selectedRatingFilter != _CommerceRatingFilter.any ||
         _selectedSortOption != _CommerceSortOption.recommended;
 
-    return ListView(
-      key: const ValueKey('home_commerce_list'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      children: [
-        _CommerceFiltersPanel(
-          categories: categories,
-          selectedCategory: selectedCategory,
-          selectedDeliveryFilter: _selectedDeliveryFilter,
-          selectedRatingFilter: _selectedRatingFilter,
-          selectedSortOption: _selectedSortOption,
-          isExpanded: _filtersExpanded,
-          hasActiveFilters: hasActiveFilters,
-          onCategorySelected: (nextCategory) {
-            setState(() {
-              _selectedCategoryFilter = nextCategory;
-            });
-          },
-          onDeliveryFilterSelected: (nextFilter) {
-            setState(() {
-              _selectedDeliveryFilter = nextFilter;
-            });
-          },
-          onRatingFilterSelected: (nextFilter) {
-            setState(() {
-              _selectedRatingFilter = nextFilter;
-            });
-          },
-          onSortOptionSelected: (nextSort) {
-            setState(() {
-              _selectedSortOption = nextSort;
-            });
-          },
-          onToggleExpanded: () {
-            setState(() {
-              _filtersExpanded = !_filtersExpanded;
-            });
-          },
-          onClearFilters: _resetFilters,
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          sliver: SliverToBoxAdapter(
+            child: _CommerceFiltersPanel(
+              categories: categories,
+              selectedCategory: selectedCategory,
+              selectedDeliveryFilter: _selectedDeliveryFilter,
+              selectedRatingFilter: _selectedRatingFilter,
+              selectedSortOption: _selectedSortOption,
+              isExpanded: _filtersExpanded,
+              hasActiveFilters: hasActiveFilters,
+              onCategorySelected: (nextCategory) {
+                setState(() {
+                  _selectedCategoryFilter = nextCategory;
+                });
+              },
+              onDeliveryFilterSelected: (nextFilter) {
+                setState(() {
+                  _selectedDeliveryFilter = nextFilter;
+                });
+              },
+              onRatingFilterSelected: (nextFilter) {
+                setState(() {
+                  _selectedRatingFilter = nextFilter;
+                });
+              },
+              onSortOptionSelected: (nextSort) {
+                setState(() {
+                  _selectedSortOption = nextSort;
+                });
+              },
+              onToggleExpanded: () {
+                setState(() {
+                  _filtersExpanded = !_filtersExpanded;
+                });
+              },
+              onClearFilters: _resetFilters,
+            ),
+          ),
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
         if (visibleCommerces.isEmpty)
-          _NoCommerceResultsCard(
-            showClearAction: hasActiveFilters,
-            onClear: hasActiveFilters ? _resetFilters : null,
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            sliver: SliverToBoxAdapter(
+              child: _NoCommerceResultsCard(
+                showClearAction: hasActiveFilters,
+                onClear: hasActiveFilters ? _resetFilters : null,
+              ),
+            ),
           )
         else
-          for (var index = 0; index < visibleCommerces.length; index++) ...[
-            _CommerceListItem(commerce: visibleCommerces[index]),
-            if (index < visibleCommerces.length - 1)
-              const SizedBox(height: AppSpacing.lg),
-          ],
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate((context, index) {
+                if (index.isOdd) {
+                  return const SizedBox(height: AppSpacing.lg);
+                }
+                return _CommerceListItem(
+                  commerce: visibleCommerces[index ~/ 2],
+                );
+              }, childCount: visibleCommerces.length * 2 - 1),
+            ),
+          ),
       ],
     );
   }
