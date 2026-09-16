@@ -213,9 +213,7 @@ class _HomeAppBar extends StatelessWidget {
       expandedHeight: 144,
       // The greeting lives in flexible space and progressively collapses above
       // the persistent search bar.
-      title: MediaQuery.sizeOf(context).height < 700
-          ? const Text('Inicio')
-          : const SizedBox.shrink(),
+      title: const Text('El Ponce'),
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.pin,
         background: SafeArea(
@@ -227,19 +225,19 @@ class _HomeAppBar extends StatelessWidget {
         ),
       ),
       actions: [
-        IconButton(
+        /*   IconButton(
           key: const ValueKey('open_home_search_action_button'),
           tooltip: 'Buscar',
           onPressed: onOpenSearchPage,
           icon: const Icon(Icons.search_outlined),
-        ),
+        ), */
         const NotificationBellButton(),
-        IconButton(
+        /*  IconButton(
           key: const ValueKey('open_order_history_button'),
           tooltip: 'Pedidos',
           onPressed: onOpenOrderHistory,
           icon: const Icon(Icons.receipt_long_outlined),
-        ),
+        ), */
         IconButton(
           tooltip: 'Cerrar sesión',
           onPressed: onLogout,

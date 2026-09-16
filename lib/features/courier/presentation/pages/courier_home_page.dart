@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/ui/app_theme.dart';
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
@@ -39,43 +40,46 @@ class _CourierHomePageState extends ConsumerState<CourierHomePage> {
       ),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          ['Inicio', 'Ofertas', 'Historial', 'Cuenta'][_selectedIndex],
+    return Theme(
+      data: AppTheme.elPonceLightTheme(Theme.of(context)),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            ['Inicio', 'Ofertas', 'Historial', 'Cuenta'][_selectedIndex],
+          ),
+          actions: const [
+            NotificationBellButton(),
+            SizedBox(width: AppSpacing.sm),
+          ],
         ),
-        actions: const [
-          NotificationBellButton(),
-          SizedBox(width: AppSpacing.sm),
-        ],
-      ),
-      body: AppGradientSurface(child: pages[_selectedIndex]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Inicio',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.local_shipping_outlined),
-            selectedIcon: Icon(Icons.local_shipping_rounded),
-            label: 'Ofertas',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history_outlined),
-            selectedIcon: Icon(Icons.history_rounded),
-            label: 'Historial',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Cuenta',
-          ),
-        ],
+        body: AppGradientSurface(child: pages[_selectedIndex]),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (index) =>
+              setState(() => _selectedIndex = index),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Inicio',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.local_shipping_outlined),
+              selectedIcon: Icon(Icons.local_shipping_rounded),
+              label: 'Ofertas',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.history_outlined),
+              selectedIcon: Icon(Icons.history_rounded),
+              label: 'Historial',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Cuenta',
+            ),
+          ],
+        ),
       ),
     );
   }

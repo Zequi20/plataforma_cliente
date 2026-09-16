@@ -7,6 +7,59 @@ import 'app_tokens.dart';
 /// Feature screens should consume these recipes through the Material theme
 /// instead of introducing one-off colours, radii or control heights.
 abstract final class AppTheme {
+  static ThemeData elPonceLightTheme(ThemeData baseTheme) {
+    if (baseTheme.brightness == Brightness.dark) return baseTheme;
+
+    final colorScheme = baseTheme.colorScheme.copyWith(
+      primary: AppColors.customDeliveryLightAccent,
+      onPrimary: Colors.white,
+      primaryContainer: AppColors.customDeliveryLightAccent,
+      onPrimaryContainer: Colors.white,
+      secondary: AppColors.customDeliveryLightAccent,
+      onSecondary: Colors.white,
+      secondaryContainer: AppColors.customDeliveryLightSurface,
+      onSecondaryContainer: Colors.white,
+      surface: AppColors.customDeliveryLightSurface,
+      onSurface: Colors.white,
+      surfaceContainerHighest: AppColors.customDeliveryLightField,
+      onSurfaceVariant: AppColors.customDeliveryLightTextSecondary,
+      outline: AppColors.customDeliveryLightBorder,
+      outlineVariant: AppColors.customDeliveryLightBorder,
+      surfaceTint: Colors.transparent,
+    );
+    final textTheme = baseTheme.textTheme.apply(
+      bodyColor: colorScheme.onSurface,
+      displayColor: colorScheme.onSurface,
+    );
+
+    return baseTheme.copyWith(
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: AppColors.customDeliveryLightBackground,
+      textTheme: textTheme,
+      appBarTheme: baseTheme.appBarTheme.copyWith(
+        backgroundColor: AppColors.customDeliveryLightBackground,
+        foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: baseTheme.appBarTheme.titleTextStyle?.copyWith(
+          color: Colors.white,
+        ),
+      ),
+      cardTheme: baseTheme.cardTheme.copyWith(
+        color: AppColors.customDeliveryLightSurface,
+        shadowColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        shape: cardShape(colorScheme),
+      ),
+      inputDecorationTheme: inputDecoration(
+        colorScheme,
+        textTheme,
+      ).copyWith(fillColor: AppColors.customDeliveryLightField),
+      dividerTheme: baseTheme.dividerTheme.copyWith(
+        color: AppColors.customDeliveryLightBorder,
+      ),
+    );
+  }
+
   static RoundedRectangleBorder cardShape(ColorScheme scheme) {
     return RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadii.card),

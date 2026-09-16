@@ -584,6 +584,9 @@ class _OrderProgressTrack extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final completedStep = _completedStep;
+    final completedColor = completedStep == 2
+        ? scheme.tertiary
+        : scheme.primary;
     const labels = <String>['Empaquetado', 'En camino', 'Entregado'];
     const icons = <IconData>[
       Icons.inventory_2_outlined,
@@ -609,7 +612,7 @@ class _OrderProgressTrack extends StatelessWidget {
                     icons[index],
                     size: 17,
                     color: index <= completedStep
-                        ? scheme.primary
+                        ? completedColor
                         : scheme.onSurfaceVariant,
                   ),
                   const SizedBox(height: 4),
@@ -620,7 +623,7 @@ class _OrderProgressTrack extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: index <= completedStep
-                          ? scheme.primary
+                          ? completedColor
                           : scheme.onSurfaceVariant,
                       fontWeight: index <= completedStep
                           ? FontWeight.w700
@@ -635,7 +638,7 @@ class _OrderProgressTrack extends StatelessWidget {
                 width: 22,
                 child: Divider(
                   color: index < completedStep
-                      ? scheme.primary
+                      ? completedColor
                       : scheme.outlineVariant,
                   thickness: 1.5,
                 ),

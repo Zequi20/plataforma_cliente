@@ -150,7 +150,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Iniciar sesión'), findsOneWidget);
-    expect(find.text('Bienvenido a Pedidos'), findsOneWidget);
+    expect(find.text('Bienvenido a El Ponce'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('login_email')),
