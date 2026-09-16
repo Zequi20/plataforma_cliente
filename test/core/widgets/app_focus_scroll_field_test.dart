@@ -3,6 +3,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:y4pido_app/core/widgets/app_focus_scroll_field.dart';
 
 void main() {
+  testWidgets('input surface omits its shadow inside a card', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Card(
+            child: AppInputSurface(child: SizedBox(width: 100, height: 40)),
+          ),
+        ),
+      ),
+    );
+
+    final decoratedBox = tester.widget<DecoratedBox>(
+      find.descendant(
+        of: find.byType(AppInputSurface),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+    final decoration = decoratedBox.decoration as BoxDecoration;
+
+    expect(decoration.boxShadow, isEmpty);
+  });
+
+  testWidgets('input surface keeps its shadow outside a card', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: AppInputSurface(child: SizedBox(width: 100, height: 40)),
+        ),
+      ),
+    );
+
+    final decoratedBox = tester.widget<DecoratedBox>(
+      find.descendant(
+        of: find.byType(AppInputSurface),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+    final decoration = decoratedBox.decoration as BoxDecoration;
+
+    expect(decoration.boxShadow, hasLength(1));
+  });
+
   testWidgets('moves a focused trailing field to the top', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(412, 915);

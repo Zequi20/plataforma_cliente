@@ -47,7 +47,7 @@ void main() {
 
     expect(find.text('Pedido realizado correctamente'), findsOneWidget);
     expect(find.text('Tu pedido fue registrado con éxito.'), findsOneWidget);
-    expect(find.text('COMPROBANTE DE PEDIDO'), findsOneWidget);
+    expect(find.text('RESUMEN DE PEDIDO'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('order_confirmation_ticket')),
       findsOneWidget,

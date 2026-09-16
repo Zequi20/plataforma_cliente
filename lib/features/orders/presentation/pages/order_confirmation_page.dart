@@ -35,19 +35,7 @@ class OrderConfirmationPage extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: AppBottomActionBar(
-        leading: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text('Pedido', style: Theme.of(context).textTheme.bodySmall),
-            Text(
-              '#${order.orderId}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ],
-        ),
+        leading: SizedBox.shrink(),
         trailing: FilledButton.icon(
           key: const ValueKey('order_confirmation_tracking_button'),
           onPressed: () => _openTracking(context),
@@ -115,7 +103,7 @@ class _SuccessHeader extends StatelessWidget {
       child: Column(
         children: <Widget>[
           Text(
-            'COMPROBANTE DE PEDIDO',
+            'RESUMEN DE PEDIDO',
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.primary,
               fontWeight: FontWeight.w700,
