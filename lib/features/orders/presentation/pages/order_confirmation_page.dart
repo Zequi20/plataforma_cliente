@@ -16,6 +16,11 @@ class OrderConfirmationPage extends StatelessWidget {
   final OrderConfirmationData order;
 
   Future<void> _openTracking(BuildContext context) {
+    if (OrderStatusPresenter.normalize(order.status) == 'DELIVERED' &&
+        Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+      return Future<void>.value();
+    }
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => OrderTrackingPage(orderId: order.orderId),
@@ -25,6 +30,8 @@ class OrderConfirmationPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDelivered =
+        OrderStatusPresenter.normalize(order.status) == 'DELIVERED';
     return Scaffold(
       appBar: AppBar(title: const Text('Confirmación')),
       body: AppGradientSurface(
@@ -40,7 +47,11 @@ class OrderConfirmationPage extends StatelessWidget {
           key: const ValueKey('order_confirmation_tracking_button'),
           onPressed: () => _openTracking(context),
           icon: const Icon(Icons.route_rounded),
-          label: const Text('Ver seguimiento del pedido'),
+          label: Text(
+            isDelivered
+                ? 'Volver al seguimiento'
+                : 'Ver seguimiento del pedido',
+          ),
         ),
       ),
     );
@@ -72,7 +83,11 @@ class _OrderTicket extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(24, 26, 24, 30),
             child: Column(
               children: <Widget>[
-                const _SuccessHeader(),
+                _SuccessHeader(
+                  isDelivered:
+                      OrderStatusPresenter.normalize(order.status) ==
+                      'DELIVERED',
+                ),
                 const _TicketDivider(),
                 _OrderHeadlineSection(order: order),
                 const _TicketDivider(),
@@ -91,7 +106,9 @@ class _OrderTicket extends StatelessWidget {
 }
 
 class _SuccessHeader extends StatelessWidget {
-  const _SuccessHeader();
+  const _SuccessHeader({required this.isDelivered});
+
+  final bool isDelivered;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +116,9 @@ class _SuccessHeader extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       header: true,
-      label: 'Pedido realizado correctamente',
+      label: isDelivered
+          ? 'Pedido entregado correctamente'
+          : 'Pedido realizado correctamente',
       child: Column(
         children: <Widget>[
           Text(
@@ -129,13 +148,17 @@ class _SuccessHeader extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            'Pedido realizado correctamente',
+            isDelivered
+                ? 'Pedido entregado correctamente'
+                : 'Pedido realizado correctamente',
             textAlign: TextAlign.center,
             style: theme.textTheme.headlineMedium,
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Tu pedido fue registrado con éxito.',
+            isDelivered
+                ? 'Gracias por confiar en nosotros. ¡Que lo disfrutes!'
+                : 'Tu pedido fue registrado con éxito.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,

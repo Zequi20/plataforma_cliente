@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
-import '../../../../core/ui/promo_models.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
-import '../../../../core/widgets/promo_widgets.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../notifications/presentation/widgets/notification_bell_button.dart';
 import '../../../notifications/presentation/pages/notifications_page.dart';
@@ -213,7 +211,7 @@ class _HomeAppBar extends StatelessWidget {
       expandedHeight: 144,
       // The greeting lives in flexible space and progressively collapses above
       // the persistent search bar.
-      title: const Text('El Ponce'),
+      title: const Text('Múltiple el Ponce'),
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.pin,
         background: SafeArea(
@@ -333,38 +331,36 @@ class _HomeDiscoveryContent extends StatelessWidget {
               categories.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.xl),
             Text('Explora por categoría', style: theme.textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              height: 86,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final category in categories)
-                    _HomeCategoryShortcut(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const itemWidth = 64.0;
+                const itemGap = AppSpacing.sm;
+                final columns =
+                    ((constraints.maxWidth + itemGap) / (itemWidth + itemGap))
+                        .floor()
+                        .clamp(1, 4);
+                return GridView.builder(
+                  key: const ValueKey('home_categories_grid'),
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisExtent: 86,
+                    crossAxisSpacing: itemGap,
+                    mainAxisSpacing: AppSpacing.sm,
+                  ),
+                  itemCount: categories.length,
+                  itemBuilder: (context, index) {
+                    final category = categories[index];
+                    return _HomeCategoryShortcut(
                       categoryKey: category.functionalId,
                       icon: CategoryOptionIcon(category),
                       label: category.label,
                       onTap: () => onCategorySelected(category),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            PromoBanner(
-              key: const ValueKey('home_primary_promo'),
-              promo: const PromoData(
-                id: 'home_primary_offer',
-                title: 'Beneficios para tu próximo pedido',
-                description: 'Descubre las opciones disponibles cerca de ti.',
-                ctaLabel: 'Explorar comercios',
-                type: PromoType.benefit,
-                action: PromoAction(
-                  type: PromoActionType.screen,
-                  value: 'explore',
-                ),
-              ),
-              variant: PromoBannerVariant.primary,
-              onTap: onOpenExplore,
+                    );
+                  },
+                );
+              },
             ),
           ],
         ],
@@ -516,37 +512,34 @@ class _HomeCategoryShortcut extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.md),
-      child: Semantics(
-        button: onTap != null,
-        label: label,
-        child: InkWell(
-          key: ValueKey('home_category_$categoryKey'),
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadii.large),
-          child: SizedBox(
-            width: 76,
-            child: Column(
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(AppRadii.large),
-                  ),
-                  child: icon,
+    return Semantics(
+      button: onTap != null,
+      label: label,
+      child: InkWell(
+        key: ValueKey('home_category_$categoryKey'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.large),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(AppRadii.large),
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.labelMedium,
-                ),
-              ],
-            ),
+                child: icon,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelMedium,
+              ),
+            ],
           ),
         ),
       ),
@@ -579,33 +572,6 @@ class _CatalogBody extends StatelessWidget {
   }
 }
 
-enum _CommerceDeliveryFilter {
-  any('Todos'),
-  upTo20('≤20 min', 20),
-  upTo30('≤30 min', 30),
-  upTo45('≤45 min', 45);
-
-  const _CommerceDeliveryFilter(this.label, [this.maxMinutes]);
-
-  final String label;
-  final int? maxMinutes;
-
-  bool matches(Commerce commerce) {
-    final limit = maxMinutes;
-    return limit == null || commerce.deliveryMinutes <= limit;
-  }
-}
-
-enum _CommerceSortOption {
-  recommended('Recomendados'),
-  deliveryAsc('Entrega más rápida'),
-  nameAsc('Nombre A-Z');
-
-  const _CommerceSortOption(this.label);
-
-  final String label;
-}
-
 String _resolveCatalogErrorMessage(
   Object error, {
   required String fallbackMessage,
@@ -615,6 +581,31 @@ String _resolveCatalogErrorMessage(
     if (message.isNotEmpty) return message;
   }
   return fallbackMessage;
+}
+
+// Kept as an internal compatibility surface for existing deep links/tests; it
+// is intentionally not mounted on the home screen while the catalog is being
+// simplified.
+enum _CommerceDeliveryFilter {
+  any('Todos'),
+  upTo20('≤20 min', 20),
+  upTo30('≤30 min', 30),
+  upTo45('≤45 min', 45);
+
+  const _CommerceDeliveryFilter(this.label, [this.maxMinutes]);
+  final String label;
+  final int? maxMinutes;
+  bool matches(Commerce commerce) =>
+      maxMinutes == null || commerce.deliveryMinutes <= maxMinutes!;
+}
+
+enum _CommerceSortOption {
+  recommended('Recomendados'),
+  deliveryAsc('Entrega más rápida'),
+  nameAsc('Nombre A-Z');
+
+  const _CommerceSortOption(this.label);
+  final String label;
 }
 
 class _LoadingList extends StatelessWidget {
@@ -652,126 +643,32 @@ class _MessageList extends StatelessWidget {
   }
 }
 
-class _CommerceList extends StatefulWidget {
+class _CommerceList extends StatelessWidget {
   const _CommerceList({required this.commerces});
 
   final List<Commerce> commerces;
 
   @override
-  State<_CommerceList> createState() => _CommerceListState();
-}
-
-class _CommerceListState extends State<_CommerceList> {
-  _CommerceDeliveryFilter _selectedDeliveryFilter = _CommerceDeliveryFilter.any;
-  _CommerceSortOption _selectedSortOption = _CommerceSortOption.recommended;
-  bool _filtersExpanded = false;
-
-  void _resetFilters() {
-    setState(() {
-      _selectedDeliveryFilter = _CommerceDeliveryFilter.any;
-      _selectedSortOption = _CommerceSortOption.recommended;
-    });
-  }
-
-  List<Commerce> _visibleCommerces(List<Commerce> commerces) {
-    final filtered = <Commerce>[
-      for (final commerce in commerces)
-        if (_matchesCommerceFilters(
-          commerce,
-          deliveryFilter: _selectedDeliveryFilter,
-        ))
-          commerce,
-    ];
-
-    if (_selectedSortOption == _CommerceSortOption.recommended) {
-      return filtered;
-    }
-
-    filtered.sort((a, b) {
-      switch (_selectedSortOption) {
-        case _CommerceSortOption.recommended:
-          return 0;
-        case _CommerceSortOption.deliveryAsc:
-          final byDelivery = a.deliveryMinutes.compareTo(b.deliveryMinutes);
-          if (byDelivery != 0) return byDelivery;
-          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        case _CommerceSortOption.nameAsc:
-          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      }
-    });
-
-    return filtered;
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final visibleCommerces = _visibleCommerces(widget.commerces);
-    final hasActiveFilters =
-        _selectedDeliveryFilter != _CommerceDeliveryFilter.any ||
-        _selectedSortOption != _CommerceSortOption.recommended;
-
     return SliverMainAxisGroup(
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          sliver: SliverToBoxAdapter(
-            child: _CommerceFiltersPanel(
-              selectedDeliveryFilter: _selectedDeliveryFilter,
-              selectedSortOption: _selectedSortOption,
-              isExpanded: _filtersExpanded,
-              hasActiveFilters: hasActiveFilters,
-              onDeliveryFilterSelected: (nextFilter) {
-                setState(() {
-                  _selectedDeliveryFilter = nextFilter;
-                });
-              },
-              onSortOptionSelected: (nextSort) {
-                setState(() {
-                  _selectedSortOption = nextSort;
-                });
-              },
-              onToggleExpanded: () {
-                setState(() {
-                  _filtersExpanded = !_filtersExpanded;
-                });
-              },
-              onClearFilters: _resetFilters,
-            ),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          sliver: SliverList(
+            delegate: SliverChildBuilderDelegate((context, index) {
+              if (index.isOdd) {
+                return const SizedBox(height: AppSpacing.lg);
+              }
+              return _CommerceListItem(commerce: commerces[index ~/ 2]);
+            }, childCount: commerces.length * 2 - 1),
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
-        if (visibleCommerces.isEmpty)
-          SliverPadding(
-            // Leave enough trailing room for the last card to clear the root
-            // navigation bar when it is brought into view by accessibility
-            // actions or automated scrolling.
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
-            sliver: SliverToBoxAdapter(
-              child: _NoCommerceResultsCard(
-                showClearAction: hasActiveFilters,
-                onClear: hasActiveFilters ? _resetFilters : null,
-              ),
-            ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate((context, index) {
-                if (index.isOdd) {
-                  return const SizedBox(height: AppSpacing.lg);
-                }
-                return _CommerceListItem(
-                  commerce: visibleCommerces[index ~/ 2],
-                );
-              }, childCount: visibleCommerces.length * 2 - 1),
-            ),
-          ),
       ],
     );
   }
 }
 
+// ignore: unused_element
 class _CommerceFiltersPanel extends StatelessWidget {
   const _CommerceFiltersPanel({
     required this.selectedDeliveryFilter,
@@ -979,6 +876,7 @@ class _CommerceFilterSectionLabel extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _NoCommerceResultsCard extends StatelessWidget {
   const _NoCommerceResultsCard({
     required this.showClearAction,
@@ -1023,6 +921,7 @@ class _NoCommerceResultsCard extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 bool _matchesCommerceFilters(
   Commerce commerce, {
   required _CommerceDeliveryFilter deliveryFilter,

@@ -88,7 +88,7 @@ class Y4PidoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'El Ponce',
+      title: 'Múltiple el Ponce',
       theme: _buildTheme(_lightColorScheme),
       darkTheme: _buildTheme(_darkColorScheme),
       themeMode: ThemeMode.system,

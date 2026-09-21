@@ -19,6 +19,8 @@ import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../realtime/orders_realtime_service.dart';
 import '../realtime/order_realtime_update.dart';
+import '../models/order_checkout_result.dart';
+import 'order_confirmation_page.dart';
 import '../utils/order_status_presenter.dart';
 import '../viewmodels/courier_location_viewmodel.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
@@ -44,6 +46,7 @@ class OrderTrackingPage extends ConsumerStatefulWidget {
 class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   late final OrdersRealtimeService _realtime;
   bool _isNavigatingToCommerce = false;
+  bool _hasShownDeliveredConfirmation = false;
 
   @override
   void initState() {
@@ -85,6 +88,7 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
     final currentOrder = loadedOrder == null
         ? null
         : orderDetailWithRealtimeUpdate(loadedOrder, realtimeUpdate);
+    _scheduleDeliveredConfirmation(currentOrder);
     final shouldTrackCourier =
         currentOrder != null &&
         OrderStatusPresenter.canTrackCourier(
@@ -159,6 +163,26 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
         ),
       ),
     );
+  }
+
+  void _scheduleDeliveredConfirmation(OrderDetail? order) {
+    if (order == null ||
+        _hasShownDeliveredConfirmation ||
+        OrderStatusPresenter.normalize(order.status) != 'DELIVERED') {
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _hasShownDeliveredConfirmation) return;
+      _hasShownDeliveredConfirmation = true;
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => OrderConfirmationPage(
+            order: OrderConfirmationData.fromOrderDetail(order),
+          ),
+        ),
+      );
+    });
   }
 
   Future<void> _openCommerce(OrderDetail order) async {

@@ -1,4 +1,5 @@
 import '../../domain/entities/order_fulfillment_type.dart';
+import '../../domain/entities/order_detail.dart';
 import '../../domain/repositories/orders_repository.dart';
 
 class OrderCheckoutResult {
@@ -22,6 +23,49 @@ class OrderConfirmationData {
     this.estimatedDeliveryAt,
     this.estimatedDeliveryMinutes,
   });
+
+  /// Builds the same receipt model used by checkout from the final order
+  /// snapshot. Keeping this conversion here lets the delivered confirmation
+  /// show the actual items and totals returned by the orders API.
+  factory OrderConfirmationData.fromOrderDetail(OrderDetail order) {
+    final items = <OrderConfirmationItem>[
+      for (final item in order.items)
+        OrderConfirmationItem(
+          name: item.productName,
+          quantity: item.quantity,
+          lineTotal: item.lineTotal ?? (item.unitPrice ?? 0) * item.quantity,
+        ),
+    ];
+    if (items.isEmpty && order.customRequest != null) {
+      items.add(
+        OrderConfirmationItem(
+          name: order.customRequest!.productDescription,
+          quantity: 1,
+          lineTotal: order.totalAmount ?? 0,
+        ),
+      );
+    }
+
+    final totalAmount =
+        order.totalAmount ??
+        items.fold<double>(0, (total, item) => total + item.lineTotal);
+    return OrderConfirmationData(
+      orderId: order.id,
+      status: order.status,
+      items: List<OrderConfirmationItem>.unmodifiable(items),
+      totalAmount: totalAmount,
+      currency: order.currency?.trim().isNotEmpty == true
+          ? order.currency!.trim()
+          : 'PYG',
+      fulfillmentType: order.fulfillmentType,
+      merchantName: order.merchantName?.trim().isNotEmpty == true
+          ? order.merchantName!.trim()
+          : 'Comercio',
+      address: order.address,
+      notes: order.notes,
+      estimatedDeliveryAt: order.estimatedDeliveryAt,
+    );
+  }
 
   final String orderId;
   final String status;

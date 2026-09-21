@@ -111,4 +111,49 @@ void main() {
     expect(find.text('Cancelado'), findsOneWidget);
     expect(find.text('Recibido'), findsNothing);
   });
+
+  testWidgets('abre el resumen de entrega cuando el pedido llega a entregado', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[
+          ordersRepositoryProvider.overrideWithValue(
+            FakeOrdersRepository(
+              artificialDelay: Duration.zero,
+              seededOrders: const <OrderDetail>[
+                OrderDetail(
+                  id: 'delivered-1',
+                  status: 'DELIVERED',
+                  items: <OrderDetailItem>[
+                    OrderDetailItem(
+                      productId: 'item-1',
+                      productName: 'Pedido entregado',
+                      quantity: 1,
+                      lineTotal: 25000,
+                    ),
+                  ],
+                  totalAmount: 25000,
+                  currency: 'PYG',
+                  merchantName: 'Comercio de prueba',
+                ),
+              ],
+            ),
+          ),
+        ],
+        child: const MaterialApp(
+          home: OrderTrackingPage(orderId: 'delivered-1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pedido entregado correctamente'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('order_confirmation_ticket')),
+      findsOneWidget,
+    );
+    expect(find.text('Pedido #delivered-1'), findsOneWidget);
+    expect(find.text('Entregado'), findsOneWidget);
+  });
 }

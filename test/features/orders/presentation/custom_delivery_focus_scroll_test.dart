@@ -1,10 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:y4pido_app/core/location/device_location_service.dart';
+import 'package:y4pido_app/core/location/location_geocoding_service.dart';
 import 'package:y4pido_app/features/orders/presentation/pages/custom_delivery_page.dart';
 
+class _TestLocationService implements DeviceLocationService {
+  const _TestLocationService();
+
+  @override
+  Future<DeviceLocationResult> getCurrentLocation() async {
+    return DeviceLocationResult(
+      latitude: -25.3,
+      longitude: -57.66,
+      capturedAt: DateTime(2026),
+    );
+  }
+}
+
+class _NoAddressGeocodingService implements LocationGeocodingService {
+  const _NoAddressGeocodingService();
+
+  @override
+  Future<String?> addressFromCoordinates({
+    required double latitude,
+    required double longitude,
+  }) async {
+    return null;
+  }
+
+  @override
+  Future<GeocodedCoordinates?> coordinatesFromAddress(String address) async {
+    return null;
+  }
+}
+
 void main() {
-  testWidgets('focused custom-order inputs scroll to the top', (tester) async {
+  testWidgets('custom-order flow reveals one section at a time', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(412, 915);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -38,33 +72,68 @@ void main() {
     expect(formList, findsOneWidget);
     expect(formScrollable, findsOneWidget);
 
-    final firstField = find.byKey(const ValueKey('custom_origin_name'));
-    await tester.tap(firstField);
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('custom_origin_name')), findsOneWidget);
+    expect(find.byKey(const ValueKey('custom_origin_address')), findsOneWidget);
     expect(
-      tester.getTopLeft(firstField).dy,
-      closeTo(tester.getTopLeft(formList).dy, 1),
+      find.byKey(const ValueKey('custom_origin_map_preview')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('custom_destination_address')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('custom_product_description')),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('custom_contact_phone')), findsNothing);
+    expect(find.byKey(const ValueKey('custom_notes')), findsNothing);
+    expect(find.text('Completa cada sección para continuar.'), findsOneWidget);
+  });
+
+  testWidgets('confirmed location is compact and keeps coordinate fallback', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deviceLocationServiceProvider.overrideWithValue(
+            const _TestLocationService(),
+          ),
+          locationGeocodingServiceProvider.overrideWithValue(
+            const _NoAddressGeocodingService(),
+          ),
+        ],
+        child: const MaterialApp(home: CustomDeliveryPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('custom_origin_current_location')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm_selected_location')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('confirmed_location_summary')),
+      findsOneWidget,
+    );
+    expect(find.text('Ubicación seleccionada en el mapa'), findsOneWidget);
+    expect(find.text('Coordenadas: -25.30000, -57.66000'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('custom_origin_map_preview')),
+      findsNothing,
     );
 
-    final lastField = find.byKey(const ValueKey('custom_notes'));
-    for (
-      var attempt = 0;
-      attempt < 20 && lastField.evaluate().isEmpty;
-      attempt++
-    ) {
-      await tester.dragFrom(
-        tester.getTopLeft(formList) + const Offset(5, 180),
-        const Offset(0, -240),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    expect(lastField, findsOneWidget);
-    await tester.tap(lastField);
+    await tester.tap(find.byKey(const ValueKey('confirmed_location_edit')));
     await tester.pumpAndSettle();
+
     expect(
-      tester.getTopLeft(lastField).dy,
-      closeTo(tester.getTopLeft(formList).dy, 1),
+      find.byKey(const ValueKey('confirmed_location_summary')),
+      findsNothing,
     );
+    expect(find.byKey(const ValueKey('custom_origin_address')), findsOneWidget);
   });
 }

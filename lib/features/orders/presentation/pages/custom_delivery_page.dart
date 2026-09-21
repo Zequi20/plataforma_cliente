@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -42,6 +41,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
   SelectedLocation? _destinationLocation;
   bool _isSubmitting = false;
   String? _locationOperation;
+  int _activeSection = 0;
 
   @override
   void dispose() {
@@ -73,115 +73,135 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 children: [
-                  _IntroCard(),
+                  const _IntroCard(),
                   const SizedBox(height: AppSpacing.md),
-                  _CustomLocationPicker(
-                    title: 'Retirar en',
-                    description: 'Indica dónde debemos retirar tu pedido.',
-                    nameController: _originNameController,
-                    nameFieldKey: const ValueKey('custom_origin_name'),
-                    addressController: _originAddressController,
-                    addressFieldKey: const ValueKey('custom_origin_address'),
-                    searchButtonKey: const ValueKey('custom_origin_search'),
-                    mapButtonKey: const ValueKey('custom_origin_select_map'),
-                    mapPreviewKey: const ValueKey('custom_origin_map_preview'),
-                    location: _originLocation,
-                    fallbackCenter: _asuncionCenter,
-                    isBusy: _isLocationBusy(origin: true),
-                    currentLocationButtonKey: const ValueKey(
-                      'custom_origin_current_location',
-                    ),
-                    onAddressChanged: (value) =>
-                        _clearLocationAfterAddressEdit(value, origin: true),
-                    onSearchAddress: () => _searchAddress(origin: true),
-                    onOpenMap: () => _openLocationMap(origin: true),
-                    onUseCurrentLocation: () =>
-                        _captureCurrentLocation(origin: true),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  _CustomLocationPicker(
-                    title: 'Entregar en',
-                    description: 'Indica dónde debemos entregar tu pedido.',
-                    addressController: _destinationAddressController,
-                    addressFieldKey: const ValueKey(
-                      'custom_destination_address',
-                    ),
-                    searchButtonKey: const ValueKey(
-                      'custom_destination_search',
-                    ),
-                    mapButtonKey: const ValueKey(
-                      'custom_destination_select_map',
-                    ),
-                    mapPreviewKey: const ValueKey(
-                      'custom_destination_map_preview',
-                    ),
-                    location: _destinationLocation,
-                    fallbackCenter:
-                        _latLngFromLocation(_originLocation) ?? _asuncionCenter,
-                    isBusy: _isLocationBusy(origin: false),
-                    currentLocationButtonKey: const ValueKey(
-                      'custom_destination_current_location',
-                    ),
-                    onAddressChanged: (value) =>
-                        _clearLocationAfterAddressEdit(value, origin: false),
-                    onSearchAddress: () => _searchAddress(origin: false),
-                    onOpenMap: () => _openLocationMap(origin: false),
-                    onUseCurrentLocation: () =>
-                        _captureCurrentLocation(origin: false),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  _OrderDetailsSection(
-                    controller: _productController,
-                    validator: _requiredField,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Card(
-                    child: Padding(
-                      padding: AppInsets.card,
-                      child: Column(
-                        children: [
-                          AppFocusScrollField(
-                            child: TextFormField(
-                              key: const ValueKey('custom_contact_phone'),
-                              controller: _phoneController,
-                              keyboardType: TextInputType.phone,
-                              decoration: const InputDecoration(
-                                labelText: 'Teléfono de contacto',
-                                hintText: '+595 981 123456',
-                              ),
-                              validator: (value) {
-                                final phone = value?.trim() ?? '';
-                                if (phone.length < 6) {
-                                  return 'Ingresa un teléfono válido.';
-                                }
-                                return null;
-                              },
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          AppFocusScrollField(
-                            child: TextFormField(
-                              key: const ValueKey('custom_notes'),
-                              controller: _notesController,
-                              minLines: 2,
-                              maxLines: 4,
-                              decoration: const InputDecoration(
-                                labelText: 'Observaciones (opcional)',
-                                hintText:
-                                    'Ej.: Si no hay esa marca, consultar antes',
-                              ),
-                            ),
-                          ),
-                        ],
+                  _GuidedSection(
+                    key: const ValueKey('custom_section_pickup'),
+                    step: 1,
+                    title: 'Retiro',
+                    description: 'Dónde debemos retirar o comprar.',
+                    status: _sectionStatus(0, _originLocation != null),
+                    summary: _originSummary(),
+                    onEdit: () => _activateSectionAndEditLocation(0),
+                    onContinue: () => _continueFromSection(0),
+                    child: _CustomLocationPicker(
+                      title: 'Retirar en',
+                      description: 'Indica dónde debemos retirar tu pedido.',
+                      nameController: _originNameController,
+                      nameFieldKey: const ValueKey('custom_origin_name'),
+                      addressController: _originAddressController,
+                      addressFieldKey: const ValueKey('custom_origin_address'),
+                      searchButtonKey: const ValueKey('custom_origin_search'),
+                      mapButtonKey: const ValueKey('custom_origin_select_map'),
+                      location: _originLocation,
+                      isBusy: _isLocationBusy(origin: true),
+                      currentLocationButtonKey: const ValueKey(
+                        'custom_origin_current_location',
                       ),
+                      onAddressChanged: (value) {
+                        _clearLocationAfterAddressEdit(value, origin: true);
+                        setState(() {});
+                      },
+                      onSearchAddress: () => _searchAddress(origin: true),
+                      onOpenMap: () => _openLocationMap(origin: true),
+                      onEditLocation: () => _editLocation(origin: true),
+                      onUseCurrentLocation: () =>
+                          _captureCurrentLocation(origin: true),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  _CustomDeliverySummary(
-                    origin: _originLocation?.displayAddress,
-                    destination: _destinationLocation?.displayAddress,
-                    detailsController: _productController,
-                    notesController: _notesController,
+                  _GuidedSection(
+                    key: const ValueKey('custom_section_delivery'),
+                    step: 2,
+                    title: 'Entrega',
+                    description: 'Dónde debemos entregar tu pedido.',
+                    status: _sectionStatus(1, _destinationLocation != null),
+                    summary: _destinationSummary(),
+                    onEdit: () => _activateSectionAndEditLocation(1),
+                    onContinue: () => _continueFromSection(1),
+                    child: _CustomLocationPicker(
+                      title: 'Entregar en',
+                      description: 'Indica dónde debemos entregar tu pedido.',
+                      addressController: _destinationAddressController,
+                      addressFieldKey: const ValueKey(
+                        'custom_destination_address',
+                      ),
+                      searchButtonKey: const ValueKey(
+                        'custom_destination_search',
+                      ),
+                      mapButtonKey: const ValueKey(
+                        'custom_destination_select_map',
+                      ),
+                      location: _destinationLocation,
+                      isBusy: _isLocationBusy(origin: false),
+                      currentLocationButtonKey: const ValueKey(
+                        'custom_destination_current_location',
+                      ),
+                      onAddressChanged: (value) {
+                        _clearLocationAfterAddressEdit(value, origin: false);
+                        setState(() {});
+                      },
+                      onSearchAddress: () => _searchAddress(origin: false),
+                      onOpenMap: () => _openLocationMap(origin: false),
+                      onEditLocation: () => _editLocation(origin: false),
+                      onUseCurrentLocation: () =>
+                          _captureCurrentLocation(origin: false),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _GuidedSection(
+                    key: const ValueKey('custom_section_request'),
+                    step: 3,
+                    title: 'Qué debemos retirar/comprar',
+                    description: 'Describe el producto, paquete o encargo.',
+                    status: _sectionStatus(
+                      2,
+                      _productController.text.trim().isNotEmpty,
+                    ),
+                    summary: _productSummary(),
+                    onEdit: () => _activateSection(2),
+                    onContinue: () => _continueFromSection(2),
+                    child: _OrderDetailsSection(
+                      controller: _productController,
+                      validator: _requiredField,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _GuidedSection(
+                    key: const ValueKey('custom_section_additional'),
+                    step: 4,
+                    title: 'Datos adicionales',
+                    description: 'Cómo contactarte y cualquier indicación.',
+                    status: _sectionStatus(
+                      3,
+                      _phoneController.text.trim().length >= 6,
+                    ),
+                    summary: _additionalSummary(),
+                    onEdit: () => _activateSection(3),
+                    onContinue: () => _continueFromSection(3),
+                    child: _AdditionalDetailsSection(
+                      phoneController: _phoneController,
+                      notesController: _notesController,
+                      onChanged: () => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _GuidedSection(
+                    key: const ValueKey('custom_section_review'),
+                    step: 5,
+                    title: 'Revisión y solicitud',
+                    description: 'Verifica todo antes de enviar el pedido.',
+                    status: _sectionStatus(4, _allRequiredSectionsComplete),
+                    summary: 'Revisa los datos y solicita el delivery.',
+                    onEdit: () => _activateSection(4),
+                    showContinue: false,
+                    child: _CustomDeliverySummary(
+                      origin: _originLocation?.displayAddress,
+                      destination: _destinationLocation?.displayAddress,
+                      detailsController: _productController,
+                      notesController: _notesController,
+                    ),
                   ),
                 ],
               ),
@@ -189,18 +209,29 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
           ),
         ),
         bottomNavigationBar: AppBottomActionBar(
-          leading: const Text(
-            'Revisa los datos antes de solicitar. El precio final se confirma después.',
+          leading: Text(
+            _allRequiredSectionsComplete
+                ? 'El precio final se confirma después de solicitar.'
+                : 'Completa cada sección para continuar.',
           ),
           trailing: FilledButton(
             key: const ValueKey('submit_custom_delivery'),
-            onPressed: _isSubmitting ? null : _submit,
+            onPressed:
+                _isSubmitting ||
+                    _activeSection != 4 ||
+                    !_allRequiredSectionsComplete
+                ? null
+                : _submit,
             child: _isSubmitting
                 ? const SizedBox.square(
                     dimension: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Solicitar delivery'),
+                : Text(
+                    _activeSection == 4
+                        ? 'Solicitar delivery'
+                        : 'Completa el flujo',
+                  ),
           ),
         ),
       ),
@@ -209,6 +240,75 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
 
   ThemeData _themeForCustomDelivery(BuildContext context) {
     return AppTheme.elPonceLightTheme(Theme.of(context));
+  }
+
+  bool get _allRequiredSectionsComplete =>
+      _originLocation != null &&
+      _destinationLocation != null &&
+      _productController.text.trim().isNotEmpty &&
+      _phoneController.text.trim().length >= 6;
+
+  _GuidedSectionStatus _sectionStatus(int index, bool isComplete) {
+    if (_activeSection == index) return _GuidedSectionStatus.active;
+    if (isComplete) return _GuidedSectionStatus.completed;
+    return _GuidedSectionStatus.pending;
+  }
+
+  void _activateSection(int index) {
+    if (!mounted) return;
+    setState(() => _activeSection = index);
+  }
+
+  void _activateSectionAndEditLocation(int index) {
+    setState(() {
+      _activeSection = index;
+      if (index == 0) {
+        _originLocation = null;
+      } else {
+        _destinationLocation = null;
+      }
+    });
+  }
+
+  void _continueFromSection(int index) {
+    final isValid = switch (index) {
+      0 => _originLocation != null,
+      1 => _destinationLocation != null,
+      2 => _productController.text.trim().isNotEmpty,
+      3 => _phoneController.text.trim().length >= 6,
+      _ => true,
+    };
+    if (!isValid) {
+      _showMessage(switch (index) {
+        0 => 'Confirma el lugar de retiro para continuar.',
+        1 => 'Confirma el lugar de entrega para continuar.',
+        2 => 'Describe qué debemos retirar o comprar.',
+        _ => 'Ingresa un teléfono válido para continuar.',
+      }, type: AppToastType.info);
+      return;
+    }
+    setState(() => _activeSection = (index + 1).clamp(0, 4));
+  }
+
+  String _originSummary() {
+    final name = _originNameController.text.trim();
+    final address = _originLocation?.displayAddress;
+    if (address == null || address.isEmpty) return 'Pendiente de confirmar';
+    return name.isEmpty ? address : '$name · $address';
+  }
+
+  String _destinationSummary() =>
+      _destinationLocation?.displayAddress ?? 'Pendiente de confirmar';
+
+  String _productSummary() => _productController.text.trim().isEmpty
+      ? 'Pendiente de completar'
+      : _productController.text.trim();
+
+  String _additionalSummary() {
+    final phone = _phoneController.text.trim();
+    final notes = _notesController.text.trim();
+    if (phone.isEmpty) return 'Pendiente de completar';
+    return notes.isEmpty ? phone : '$phone · Con indicaciones';
   }
 
   String? _requiredField(String? value) {
@@ -229,6 +329,16 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
   void _clearLocationAfterAddressEdit(String value, {required bool origin}) {
     final location = origin ? _originLocation : _destinationLocation;
     if (location == null || value.trim() == location.displayAddress) return;
+    setState(() {
+      if (origin) {
+        _originLocation = null;
+      } else {
+        _destinationLocation = null;
+      }
+    });
+  }
+
+  void _editLocation({required bool origin}) {
     setState(() {
       if (origin) {
         _originLocation = null;
@@ -419,14 +529,175 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
   }
 }
 
+enum _GuidedSectionStatus { pending, active, completed }
+
+class _GuidedSection extends StatelessWidget {
+  const _GuidedSection({
+    super.key,
+    required this.step,
+    required this.title,
+    required this.description,
+    required this.status,
+    required this.summary,
+    required this.child,
+    required this.onEdit,
+    this.onContinue,
+    this.showContinue = true,
+  });
+
+  final int step;
+  final String title;
+  final String description;
+  final _GuidedSectionStatus status;
+  final String summary;
+  final Widget child;
+  final VoidCallback onEdit;
+  final VoidCallback? onContinue;
+  final bool showContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isActive = status == _GuidedSectionStatus.active;
+    final isCompleted = status == _GuidedSectionStatus.completed;
+    final color = isCompleted
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant;
+
+    return Card(
+      child: Padding(
+        padding: isActive ? AppInsets.card : const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isCompleted
+                        ? theme.colorScheme.primaryContainer
+                        : theme.colorScheme.surfaceContainerHighest,
+                    shape: BoxShape.circle,
+                  ),
+                  child: isCompleted
+                      ? Icon(Icons.check_rounded, size: 18, color: color)
+                      : Text('$step', style: theme.textTheme.labelLarge),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 2),
+                      Text(
+                        isCompleted ? summary : description,
+                        maxLines: isCompleted ? 2 : null,
+                        overflow: isCompleted ? TextOverflow.ellipsis : null,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (isCompleted)
+                  TextButton(
+                    key: ValueKey('custom_section_edit_$step'),
+                    onPressed: onEdit,
+                    child: const Text('Editar'),
+                  ),
+              ],
+            ),
+            if (isActive) ...[
+              const SizedBox(height: AppSpacing.md),
+              child,
+              if (showContinue && onContinue != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    key: ValueKey('custom_section_continue_$step'),
+                    onPressed: onContinue,
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                    label: const Text('Continuar'),
+                  ),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AdditionalDetailsSection extends StatelessWidget {
+  const _AdditionalDetailsSection({
+    required this.phoneController,
+    required this.notesController,
+    required this.onChanged,
+  });
+
+  final TextEditingController phoneController;
+  final TextEditingController notesController;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        AppFocusScrollField(
+          child: TextFormField(
+            key: const ValueKey('custom_contact_phone'),
+            controller: phoneController,
+            keyboardType: TextInputType.phone,
+            onChanged: (_) => onChanged(),
+            decoration: const InputDecoration(
+              labelText: 'Teléfono de contacto',
+              hintText: '+595 981 123456',
+            ),
+            validator: (value) {
+              if ((value?.trim().length ?? 0) < 6) {
+                return 'Ingresa un teléfono válido.';
+              }
+              return null;
+            },
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppFocusScrollField(
+          child: TextFormField(
+            key: const ValueKey('custom_notes'),
+            controller: notesController,
+            minLines: 2,
+            maxLines: 4,
+            onChanged: (_) => onChanged(),
+            decoration: const InputDecoration(
+              labelText: 'Observaciones (opcional)',
+              hintText: 'Ej.: Si no hay esa marca, consultar antes',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _OrderDetailsSection extends StatelessWidget {
   const _OrderDetailsSection({
     required this.controller,
     required this.validator,
+    required this.onChanged,
   });
 
   final TextEditingController controller;
   final FormFieldValidator<String> validator;
+  final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -450,6 +721,7 @@ class _OrderDetailsSection extends StatelessWidget {
               child: TextFormField(
                 key: const ValueKey('custom_product_description'),
                 controller: controller,
+                onChanged: onChanged,
                 minLines: 3,
                 maxLines: 5,
                 decoration: const InputDecoration(
@@ -549,6 +821,8 @@ class _SummaryRow extends StatelessWidget {
 }
 
 class _IntroCard extends StatelessWidget {
+  const _IntroCard();
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -574,6 +848,84 @@ class _IntroCard extends StatelessWidget {
   }
 }
 
+class _ConfirmedLocationSummary extends StatelessWidget {
+  const _ConfirmedLocationSummary({
+    required this.name,
+    required this.location,
+    required this.onEdit,
+  });
+
+  final String? name;
+  final SelectedLocation location;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final placeName = name?.trim();
+    final hasPlaceName = placeName != null && placeName.isNotEmpty;
+    return Container(
+      key: const ValueKey('confirmed_location_summary'),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(AppRadii.medium),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.check_circle_rounded,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (hasPlaceName)
+                      Text(placeName, style: theme.textTheme.titleSmall),
+                    Text(
+                      location.displayAddress,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      _coordinateLabel(location),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const ValueKey('confirmed_location_edit'),
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: const Text('Editar'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _coordinateLabel(SelectedLocation value) {
+    final latitude = value.latitude.toStringAsFixed(5);
+    final longitude = value.longitude.toStringAsFixed(5);
+    return 'Coordenadas: $latitude, $longitude';
+  }
+}
+
 class _CustomLocationPicker extends StatelessWidget {
   const _CustomLocationPicker({
     required this.title,
@@ -582,14 +934,13 @@ class _CustomLocationPicker extends StatelessWidget {
     required this.addressFieldKey,
     required this.searchButtonKey,
     required this.mapButtonKey,
-    required this.mapPreviewKey,
     required this.location,
-    required this.fallbackCenter,
     required this.isBusy,
     required this.currentLocationButtonKey,
     required this.onAddressChanged,
     required this.onSearchAddress,
     required this.onOpenMap,
+    required this.onEditLocation,
     required this.onUseCurrentLocation,
     this.nameController,
     this.nameFieldKey,
@@ -603,22 +954,17 @@ class _CustomLocationPicker extends StatelessWidget {
   final Key addressFieldKey;
   final Key searchButtonKey;
   final Key mapButtonKey;
-  final Key mapPreviewKey;
   final SelectedLocation? location;
-  final LatLng fallbackCenter;
   final bool isBusy;
   final Key currentLocationButtonKey;
   final ValueChanged<String> onAddressChanged;
   final VoidCallback onSearchAddress;
   final VoidCallback onOpenMap;
+  final VoidCallback onEditLocation;
   final VoidCallback onUseCurrentLocation;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final center = location == null
-        ? fallbackCenter
-        : LatLng(location!.latitude, location!.longitude);
     return Card(
       child: Padding(
         padding: AppInsets.card,
@@ -629,142 +975,74 @@ class _CustomLocationPicker extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             Text(description, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: AppSpacing.md),
-            if (nameController != null) ...[
+            if (location == null) ...[
+              if (nameController != null) ...[
+                AppFocusScrollField(
+                  child: TextFormField(
+                    key: nameFieldKey,
+                    controller: nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre del lugar (opcional)',
+                      hintText: 'Ej.: Ferretería Central',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
               AppFocusScrollField(
                 child: TextFormField(
-                  key: nameFieldKey,
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre del lugar (opcional)',
-                    hintText: 'Ej.: Ferretería Central',
+                  key: addressFieldKey,
+                  controller: addressController,
+                  textInputAction: TextInputAction.search,
+                  onChanged: onAddressChanged,
+                  onFieldSubmitted: (_) => onSearchAddress(),
+                  decoration: InputDecoration(
+                    labelText: 'Dirección o lugar',
+                    hintText: 'Ej.: Av. España 1234, Asunción',
+                    suffixIcon: IconButton(
+                      key: searchButtonKey,
+                      onPressed: isBusy ? null : onSearchAddress,
+                      tooltip: 'Buscar dirección',
+                      icon: isBusy
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.search_rounded),
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
-            ],
-            AppFocusScrollField(
-              child: TextFormField(
-                key: addressFieldKey,
-                controller: addressController,
-                textInputAction: TextInputAction.search,
-                onChanged: onAddressChanged,
-                onFieldSubmitted: (_) => onSearchAddress(),
-                decoration: InputDecoration(
-                  labelText: 'Dirección o referencia',
-                  hintText: 'Ej.: Av. España 1234, Asunción',
-                  suffixIcon: IconButton(
-                    key: searchButtonKey,
-                    onPressed: isBusy ? null : onSearchAddress,
-                    tooltip: 'Buscar dirección',
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  OutlinedButton.icon(
+                    key: mapButtonKey,
+                    onPressed: isBusy ? null : onOpenMap,
+                    icon: const Icon(Icons.map_outlined),
+                    label: const Text('Seleccionar en el mapa'),
+                  ),
+                  TextButton.icon(
+                    key: currentLocationButtonKey,
+                    onPressed: isBusy ? null : onUseCurrentLocation,
                     icon: isBusy
                         ? const SizedBox.square(
-                            dimension: 18,
+                            dimension: 14,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.search_rounded),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadii.medium),
-              child: SizedBox(
-                height: 190,
-                child: FlutterMap(
-                  key: mapPreviewKey,
-                  options: MapOptions(
-                    initialCenter: center,
-                    initialZoom: 14,
-                    interactionOptions: const InteractionOptions(
-                      flags: InteractiveFlag.none,
-                    ),
-                  ),
-                  children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.y4pido.app',
-                    ),
-                    if (location != null)
-                      MarkerLayer(
-                        markers: [
-                          Marker(
-                            point: center,
-                            width: 44,
-                            height: 44,
-                            child: Icon(
-                              Icons.location_pin,
-                              size: 42,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: location == null
-                    ? theme.colorScheme.surfaceContainerHighest
-                    : theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(AppRadii.small),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    location == null
-                        ? Icons.location_searching_rounded
-                        : Icons.check_circle_rounded,
-                    color: location == null
-                        ? theme.colorScheme.onSurfaceVariant
-                        : theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      location?.displayAddress ??
-                          'Aún no confirmaste una ubicación.',
-                      style: theme.textTheme.bodySmall,
-                    ),
+                        : const Icon(Icons.my_location_outlined),
+                    label: const Text('Usar mi ubicación'),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                OutlinedButton.icon(
-                  key: mapButtonKey,
-                  onPressed: isBusy ? null : onOpenMap,
-                  icon: const Icon(Icons.map_outlined),
-                  label: Text(
-                    location == null
-                        ? 'Seleccionar en el mapa'
-                        : 'Ajustar en el mapa',
-                  ),
-                ),
-                TextButton.icon(
-                  key: currentLocationButtonKey,
-                  onPressed: isBusy ? null : onUseCurrentLocation,
-                  icon: isBusy
-                      ? const SizedBox.square(
-                          dimension: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.my_location_outlined),
-                  label: const Text('Usar mi ubicación'),
-                ),
-              ],
-            ),
+            ] else
+              _ConfirmedLocationSummary(
+                name: nameController?.text,
+                location: location!,
+                onEdit: onEditLocation,
+              ),
           ],
         ),
       ),

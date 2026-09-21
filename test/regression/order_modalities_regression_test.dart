@@ -330,12 +330,10 @@ void main() {
           find.byKey(const ValueKey('confirm_selected_location')),
         );
         await tester.pumpAndSettle();
-
-        final productDescription = find.byKey(
-          const ValueKey('custom_product_description'),
+        await tester.tap(
+          find.byKey(const ValueKey('custom_section_continue_1')),
         );
-        await _scrollCustomFormTo(tester, productDescription);
-        await tester.enterText(productDescription, 'Una estufa negra');
+        await tester.pumpAndSettle();
 
         final destinationAddress = find.byKey(
           const ValueKey('custom_destination_address'),
@@ -353,13 +351,28 @@ void main() {
           find.byKey(const ValueKey('confirm_selected_location')),
         );
         await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('custom_section_continue_2')),
+        );
+        await tester.pumpAndSettle();
+
+        final productDescription = find.byKey(
+          const ValueKey('custom_product_description'),
+        );
+        await tester.enterText(productDescription, 'Una estufa negra');
+        await tester.tap(
+          find.byKey(const ValueKey('custom_section_continue_3')),
+        );
+        await tester.pumpAndSettle();
 
         final phone = find.byKey(const ValueKey('custom_contact_phone'));
-        await _scrollCustomFormTo(tester, phone);
         await tester.enterText(phone, '+595981123456');
         final notes = find.byKey(const ValueKey('custom_notes'));
-        await _scrollCustomFormTo(tester, notes);
         await tester.enterText(notes, 'Llamar antes de comprar');
+        await tester.tap(
+          find.byKey(const ValueKey('custom_section_continue_4')),
+        );
+        await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const ValueKey('submit_custom_delivery')));
         await tester.pump();
