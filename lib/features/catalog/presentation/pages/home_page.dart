@@ -340,6 +340,7 @@ class _HomeDiscoveryContent extends StatelessWidget {
                         .floor()
                         .clamp(1, 4);
                 return GridView.builder(
+                  padding: EdgeInsetsGeometry.only(top: AppSpacing.xl),
                   key: const ValueKey('home_categories_grid'),
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),

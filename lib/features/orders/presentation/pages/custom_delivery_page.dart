@@ -89,6 +89,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                       description: 'Indica dónde debemos retirar tu pedido.',
                       nameController: _originNameController,
                       nameFieldKey: const ValueKey('custom_origin_name'),
+                      addressLabel: 'Dirección de retiro',
                       addressController: _originAddressController,
                       addressFieldKey: const ValueKey('custom_origin_address'),
                       searchButtonKey: const ValueKey('custom_origin_search'),
@@ -123,6 +124,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                       title: 'Entregar en',
                       description: 'Indica dónde debemos entregar tu pedido.',
                       addressController: _destinationAddressController,
+                      addressLabel: 'Dirección de entrega',
                       addressFieldKey: const ValueKey(
                         'custom_destination_address',
                       ),
@@ -193,13 +195,14 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                     title: 'Revisión y solicitud',
                     description: 'Verifica todo antes de enviar el pedido.',
                     status: _sectionStatus(4, _allRequiredSectionsComplete),
-                    summary: 'Revisa los datos y solicita el delivery.',
+                    summary: 'Revisa los datos y solicita el envío.',
                     onEdit: () => _activateSection(4),
                     showContinue: false,
                     child: _CustomDeliverySummary(
                       origin: _originLocation?.displayAddress,
                       destination: _destinationLocation?.displayAddress,
                       detailsController: _productController,
+                      phoneController: _phoneController,
                       notesController: _notesController,
                     ),
                   ),
@@ -209,29 +212,16 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
           ),
         ),
         bottomNavigationBar: AppBottomActionBar(
-          leading: Text(
-            _allRequiredSectionsComplete
-                ? 'El precio final se confirma después de solicitar.'
-                : 'Completa cada sección para continuar.',
-          ),
+          leading: Text(_priceExplanation),
           trailing: FilledButton(
             key: const ValueKey('submit_custom_delivery'),
-            onPressed:
-                _isSubmitting ||
-                    _activeSection != 4 ||
-                    !_allRequiredSectionsComplete
-                ? null
-                : _submit,
+            onPressed: _isSubmitting ? null : _handleBottomAction,
             child: _isSubmitting
                 ? const SizedBox.square(
                     dimension: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Text(
-                    _activeSection == 4
-                        ? 'Solicitar delivery'
-                        : 'Completa el flujo',
-                  ),
+                : Text(_bottomActionLabel),
           ),
         ),
       ),
@@ -247,6 +237,34 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
       _destinationLocation != null &&
       _productController.text.trim().isNotEmpty &&
       _phoneController.text.trim().length >= 6;
+
+  String get _bottomActionLabel {
+    if (_activeSection == 4) return 'Solicitar envío';
+    if (_allRequiredSectionsComplete) return 'Revisar pedido';
+    return 'Continuar';
+  }
+
+  String get _priceExplanation =>
+      'Productos: el comercio confirma precio y disponibilidad. Envío: mostramos un estimado al solicitar; el total se confirma después.';
+
+  void _handleBottomAction() {
+    if (_activeSection == 4) {
+      if (!_allRequiredSectionsComplete) {
+        _showMessage(
+          'Completa retiro, entrega, detalle del pedido y teléfono para solicitar el envío.',
+          type: AppToastType.info,
+        );
+        return;
+      }
+      _submit();
+      return;
+    }
+    if (_allRequiredSectionsComplete) {
+      setState(() => _activeSection = 4);
+      return;
+    }
+    _continueFromSection(_activeSection);
+  }
 
   _GuidedSectionStatus _sectionStatus(int index, bool isComplete) {
     if (_activeSection == index) return _GuidedSectionStatus.active;
@@ -564,73 +582,81 @@ class _GuidedSection extends StatelessWidget {
         ? theme.colorScheme.primary
         : theme.colorScheme.onSurfaceVariant;
 
-    return Card(
-      child: Padding(
-        padding: isActive ? AppInsets.card : const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: isCompleted
-                        ? theme.colorScheme.primaryContainer
-                        : theme.colorScheme.surfaceContainerHighest,
-                    shape: BoxShape.circle,
-                  ),
-                  child: isCompleted
-                      ? Icon(Icons.check_rounded, size: 18, color: color)
-                      : Text('$step', style: theme.textTheme.labelLarge),
+    return Container(
+      decoration: BoxDecoration(
+        color: isActive
+            ? theme.colorScheme.surface.withValues(alpha: 0.72)
+            : Colors.transparent,
+        border: Border(
+          bottom: BorderSide(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+        ),
+      ),
+      padding: isActive ? AppInsets.card : const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isCompleted
+                      ? theme.colorScheme.primaryContainer
+                      : theme.colorScheme.surfaceContainerHighest,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: theme.textTheme.titleMedium),
-                      const SizedBox(height: 2),
-                      Text(
-                        isCompleted ? summary : description,
-                        maxLines: isCompleted ? 2 : null,
-                        overflow: isCompleted ? TextOverflow.ellipsis : null,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                child: isCompleted
+                    ? Icon(Icons.check_rounded, size: 18, color: color)
+                    : Text('$step', style: theme.textTheme.labelLarge),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      isCompleted ? summary : description,
+                      maxLines: isCompleted ? 2 : null,
+                      overflow: isCompleted ? TextOverflow.ellipsis : null,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                if (isCompleted)
-                  TextButton(
-                    key: ValueKey('custom_section_edit_$step'),
-                    onPressed: onEdit,
-                    child: const Text('Editar'),
-                  ),
-              ],
-            ),
-            if (isActive) ...[
+              ),
+              if (isCompleted)
+                TextButton(
+                  key: ValueKey('custom_section_edit_$step'),
+                  onPressed: onEdit,
+                  child: const Text('Editar'),
+                ),
+            ],
+          ),
+          if (isActive) ...[
+            const SizedBox(height: AppSpacing.md),
+            child,
+            if (showContinue && onContinue != null) ...[
               const SizedBox(height: AppSpacing.md),
-              child,
-              if (showContinue && onContinue != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    key: ValueKey('custom_section_continue_$step'),
-                    onPressed: onContinue,
-                    icon: const Icon(Icons.arrow_forward_rounded),
-                    label: const Text('Continuar'),
-                  ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  key: ValueKey('custom_section_continue_$step'),
+                  onPressed: onContinue,
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  label: const Text('Continuar'),
                 ),
-              ],
+              ),
             ],
           ],
-        ),
+        ],
       ),
     );
   }
@@ -656,10 +682,12 @@ class _AdditionalDetailsSection extends StatelessWidget {
             key: const ValueKey('custom_contact_phone'),
             controller: phoneController,
             keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.next,
             onChanged: (_) => onChanged(),
             decoration: const InputDecoration(
               labelText: 'Teléfono de contacto',
               hintText: '+595 981 123456',
+              helperText: 'Lo usaremos si necesitamos confirmar algún detalle.',
             ),
             validator: (value) {
               if ((value?.trim().length ?? 0) < 6) {
@@ -676,10 +704,14 @@ class _AdditionalDetailsSection extends StatelessWidget {
             controller: notesController,
             minLines: 2,
             maxLines: 4,
+            textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => onChanged(),
             decoration: const InputDecoration(
-              labelText: 'Observaciones (opcional)',
-              hintText: 'Ej.: Si no hay esa marca, consultar antes',
+              labelText: 'Referencia para el repartidor (opcional)',
+              hintText:
+                  'Piso, portón, horario o indicación para encontrar el lugar',
+              helperText:
+                  'No reemplaza la dirección; agrega detalles para la entrega.',
             ),
           ),
         ),
@@ -701,39 +733,39 @@ class _OrderDetailsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: AppInsets.card,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '¿Qué debemos retirar?',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Cuéntale al repartidor qué debe transportar o comprar.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppFocusScrollField(
-              child: TextFormField(
-                key: const ValueKey('custom_product_description'),
-                controller: controller,
-                onChanged: onChanged,
-                minLines: 3,
-                maxLines: 5,
-                decoration: const InputDecoration(
-                  labelText: 'Detalle del pedido',
-                  hintText: 'Ej.: retirar un paquete a nombre de Juan Pérez',
-                ),
-                validator: validator,
-              ),
-            ),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '¿Qué debemos retirar?',
+          style: Theme.of(context).textTheme.titleMedium,
         ),
-      ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Cuéntale al repartidor qué debe transportar o comprar.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppFocusScrollField(
+          child: TextFormField(
+            key: const ValueKey('custom_product_description'),
+            controller: controller,
+            onChanged: onChanged,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.newline,
+            minLines: 3,
+            maxLines: 5,
+            decoration: const InputDecoration(
+              labelText: '¿Qué tenemos que retirar o comprar?',
+              hintText:
+                  'Ej.: 2 cajas de té, marca específica y retirar a nombre de Juan',
+              helperText:
+                  'Incluye productos, cantidades, marcas o instrucciones necesarias.',
+            ),
+            validator: validator,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -743,41 +775,79 @@ class _CustomDeliverySummary extends StatelessWidget {
     required this.origin,
     required this.destination,
     required this.detailsController,
+    required this.phoneController,
     required this.notesController,
   });
 
   final String? origin;
   final String? destination;
   final TextEditingController detailsController;
+  final TextEditingController phoneController;
   final TextEditingController notesController;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([detailsController, notesController]),
+      listenable: Listenable.merge([
+        detailsController,
+        phoneController,
+        notesController,
+      ]),
       builder: (context, _) {
         final theme = Theme.of(context);
-        return Card(
-          child: Padding(
-            padding: AppInsets.card,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Resumen', style: theme.textTheme.titleMedium),
-                const SizedBox(height: AppSpacing.md),
-                _SummaryRow(label: 'Retiro', value: origin),
-                _SummaryRow(label: 'Entrega', value: destination),
-                _SummaryRow(label: 'Pedido', value: detailsController.text),
-                if (notesController.text.trim().isNotEmpty)
-                  _SummaryRow(
-                    label: 'Indicaciones',
-                    value: notesController.text,
-                  ),
-              ],
-            ),
-          ),
+        final hasNotes = notesController.text.trim().isNotEmpty;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Resumen del pedido', style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.md),
+            _SummaryRow(label: 'Retiro', value: origin),
+            _SummaryRow(label: 'Entrega', value: destination),
+            _SummaryRow(label: 'Pedido', value: detailsController.text),
+            _SummaryRow(label: 'Contacto', value: phoneController.text),
+            if (hasNotes)
+              _SummaryRow(label: 'Referencia', value: notesController.text),
+            const SizedBox(height: AppSpacing.sm),
+            _PriceSummary(),
+          ],
         );
       },
+    );
+  }
+}
+
+class _PriceSummary extends StatelessWidget {
+  const _PriceSummary();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AppRadii.medium),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Información de precio', style: theme.textTheme.titleSmall),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Productos: el comercio confirmará disponibilidad y precio.',
+            style: theme.textTheme.bodySmall,
+          ),
+          Text(
+            'Envío: calcularemos un costo estimado al solicitarlo.',
+            style: theme.textTheme.bodySmall,
+          ),
+          Text(
+            'Total: se mostrará cuando esos importes estén confirmados.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -792,6 +862,9 @@ class _SummaryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final resolvedValue = value?.trim();
+    if (resolvedValue == null || resolvedValue.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Row(
@@ -807,12 +880,7 @@ class _SummaryRow extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Text(
-              resolvedValue == null || resolvedValue.isEmpty
-                  ? 'Pendiente'
-                  : resolvedValue,
-              style: theme.textTheme.bodyMedium,
-            ),
+            child: Text(resolvedValue, style: theme.textTheme.bodyMedium),
           ),
         ],
       ),
@@ -825,23 +893,32 @@ class _IntroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: AppInsets.card,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.delivery_dining_outlined,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: AppSpacing.md),
-            const Expanded(
-              child: Text(
-                'Pide algo de cualquier local o ubicación. Stock, precio y disponibilidad están sujetos a confirmación.',
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, AppSpacing.md),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.delivery_dining_outlined,
+                color: theme.colorScheme.primary,
               ),
-            ),
-          ],
+              const SizedBox(width: AppSpacing.md),
+              const Expanded(
+                child: Text(
+                  'Nos encargamos de retirar o comprar lo que necesitas y llevarlo al destino que indiques. El comercio confirma disponibilidad y precio antes de completar el pedido.',
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -931,6 +1008,7 @@ class _CustomLocationPicker extends StatelessWidget {
     required this.title,
     required this.description,
     required this.addressController,
+    required this.addressLabel,
     required this.addressFieldKey,
     required this.searchButtonKey,
     required this.mapButtonKey,
@@ -951,6 +1029,7 @@ class _CustomLocationPicker extends StatelessWidget {
   final TextEditingController? nameController;
   final Key? nameFieldKey;
   final TextEditingController addressController;
+  final String addressLabel;
   final Key addressFieldKey;
   final Key searchButtonKey;
   final Key mapButtonKey;
@@ -965,87 +1044,88 @@ class _CustomLocationPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: AppInsets.card,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.xs),
-            Text(description, style: Theme.of(context).textTheme.bodySmall),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: AppSpacing.xs),
+        Text(description, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: AppSpacing.md),
+        if (location == null) ...[
+          if (nameController != null) ...[
+            AppFocusScrollField(
+              child: TextFormField(
+                key: nameFieldKey,
+                controller: nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre del lugar (opcional)',
+                  hintText: 'Ej.: Ferretería Central',
+                  helperText:
+                      'Puedes indicar el nombre del comercio o de una persona.',
+                ),
+              ),
+            ),
             const SizedBox(height: AppSpacing.md),
-            if (location == null) ...[
-              if (nameController != null) ...[
-                AppFocusScrollField(
-                  child: TextFormField(
-                    key: nameFieldKey,
-                    controller: nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Nombre del lugar (opcional)',
-                      hintText: 'Ej.: Ferretería Central',
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-              ],
-              AppFocusScrollField(
-                child: TextFormField(
-                  key: addressFieldKey,
-                  controller: addressController,
-                  textInputAction: TextInputAction.search,
-                  onChanged: onAddressChanged,
-                  onFieldSubmitted: (_) => onSearchAddress(),
-                  decoration: InputDecoration(
-                    labelText: 'Dirección o lugar',
-                    hintText: 'Ej.: Av. España 1234, Asunción',
-                    suffixIcon: IconButton(
-                      key: searchButtonKey,
-                      onPressed: isBusy ? null : onSearchAddress,
-                      tooltip: 'Buscar dirección',
-                      icon: isBusy
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.search_rounded),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  OutlinedButton.icon(
-                    key: mapButtonKey,
-                    onPressed: isBusy ? null : onOpenMap,
-                    icon: const Icon(Icons.map_outlined),
-                    label: const Text('Seleccionar en el mapa'),
-                  ),
-                  TextButton.icon(
-                    key: currentLocationButtonKey,
-                    onPressed: isBusy ? null : onUseCurrentLocation,
-                    icon: isBusy
-                        ? const SizedBox.square(
-                            dimension: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.my_location_outlined),
-                    label: const Text('Usar mi ubicación'),
-                  ),
-                ],
-              ),
-            ] else
-              _ConfirmedLocationSummary(
-                name: nameController?.text,
-                location: location!,
-                onEdit: onEditLocation,
-              ),
           ],
-        ),
-      ),
+          AppFocusScrollField(
+            child: TextFormField(
+              key: addressFieldKey,
+              controller: addressController,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.search,
+              onChanged: onAddressChanged,
+              onFieldSubmitted: (_) => onSearchAddress(),
+              decoration: InputDecoration(
+                labelText: addressLabel,
+                hintText: 'Ej.: Av. España 1234, Asunción',
+                helperText:
+                    'Indica calle, número, barrio o un punto reconocible.',
+                suffixIcon: IconButton(
+                  key: searchButtonKey,
+                  onPressed: isBusy ? null : onSearchAddress,
+                  tooltip: 'Buscar dirección',
+                  icon: isBusy
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.search_rounded),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              OutlinedButton.icon(
+                key: mapButtonKey,
+                onPressed: isBusy ? null : onOpenMap,
+                icon: const Icon(Icons.map_outlined),
+                label: const Text('Seleccionar en el mapa'),
+              ),
+              TextButton.icon(
+                key: currentLocationButtonKey,
+                onPressed: isBusy ? null : onUseCurrentLocation,
+                icon: isBusy
+                    ? const SizedBox.square(
+                        dimension: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.my_location_outlined),
+                label: const Text('Usar mi ubicación'),
+              ),
+            ],
+          ),
+        ] else
+          _ConfirmedLocationSummary(
+            name: nameController?.text,
+            location: location!,
+            onEdit: onEditLocation,
+          ),
+      ],
     );
   }
 }

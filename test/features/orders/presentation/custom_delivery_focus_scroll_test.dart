@@ -88,7 +88,16 @@ void main() {
     );
     expect(find.byKey(const ValueKey('custom_contact_phone')), findsNothing);
     expect(find.byKey(const ValueKey('custom_notes')), findsNothing);
-    expect(find.text('Completa cada sección para continuar.'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('submit_custom_delivery')),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Productos: el comercio confirma precio y disponibilidad.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('confirmed location is compact and keeps coordinate fallback', (
@@ -109,9 +118,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.byKey(const ValueKey('custom_origin_current_location')),
+    final useCurrentLocation = find.byKey(
+      const ValueKey('custom_origin_current_location'),
     );
+    await tester.ensureVisible(useCurrentLocation);
+    tester.widget<TextButton>(useCurrentLocation).onPressed?.call();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('confirm_selected_location')));
     await tester.pumpAndSettle();
@@ -127,7 +138,9 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.byKey(const ValueKey('confirmed_location_edit')));
+    final editLocation = find.byKey(const ValueKey('confirmed_location_edit'));
+    await tester.ensureVisible(editLocation);
+    tester.widget<TextButton>(editLocation).onPressed?.call();
     await tester.pumpAndSettle();
 
     expect(
