@@ -123,7 +123,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Text(
-                                  'Bienvenido a Múltiple El Ponce',
+                                  'Bienvenido a El Ponce',
                                   style: Theme.of(
                                     context,
                                   ).textTheme.headlineSmall,
