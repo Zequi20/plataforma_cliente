@@ -33,7 +33,7 @@ class _FakeDeviceLocationService implements DeviceLocationService {
   }
 }
 
-class _CourierOnlyAuthRepository implements AuthRepository {
+class _CourierOnlyAuthRepository extends FakeAuthRepository {
   const _CourierOnlyAuthRepository();
 
   @override
@@ -311,7 +311,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('login_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Error'), findsOneWidget);
+    // Shown inline under the welcome text, not in a modal dialog.
+    expect(find.byKey(const ValueKey('login_error')), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
     expect(
       find.text(
         'Esta es la app para clientes. Tu cuenta es de repartidor; '

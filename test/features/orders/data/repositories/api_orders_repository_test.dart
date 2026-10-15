@@ -321,4 +321,111 @@ void main() {
       );
     },
   );
+
+  group('cancelOrder', () {
+    ApiOrdersRepository repositoryRespondingWith(
+      int statusCode,
+      Object? data, {
+      void Function(RequestOptions request)? onRequest,
+    }) {
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            onRequest?.call(options);
+            final response = Response<Object?>(
+              requestOptions: options,
+              statusCode: statusCode,
+              data: data,
+            );
+            if (statusCode >= 400) {
+              handler.reject(
+                DioException.badResponse(
+                  statusCode: statusCode,
+                  requestOptions: options,
+                  response: response,
+                ),
+              );
+              return;
+            }
+            handler.resolve(response);
+          },
+        ),
+      );
+      return ApiOrdersRepository(
+        dio: dio,
+        baseUrl: 'https://orders.test/api/v1',
+      );
+    }
+
+    test(
+      'sends the version on screen and returns the canceled order',
+      () async {
+        late RequestOptions captured;
+        final repository = repositoryRespondingWith(
+          200,
+          const <String, Object?>{'id': 55, 'status': 'CANCELED', 'version': 4},
+          onRequest: (request) => captured = request,
+        );
+
+        final order = await repository.cancelOrder(
+          orderId: '55',
+          expectedVersion: 3,
+        );
+
+        expect(captured.method, 'POST');
+        expect(captured.path, 'https://orders.test/api/v1/orders/55/cancel');
+        expect(captured.data, <String, Object?>{'expectedVersion': 3});
+        expect(order.status, 'CANCELED');
+        expect(order.version, 4);
+      },
+    );
+
+    test('maps each 409 title to its failure', () async {
+      Future<OrderCancellationFailure> failureFor(String title) async {
+        try {
+          await repositoryRespondingWith(409, <String, Object?>{
+            'title': title,
+            'status': 409,
+          }).cancelOrder(orderId: '55', expectedVersion: 3);
+        } on OrderCancellationException catch (error) {
+          expect(
+            error.message,
+            OrderCancellationException.notCancelableMessage,
+          );
+          return error.failure;
+        }
+        fail('Expected an OrderCancellationException');
+      }
+
+      expect(
+        await failureFor('Order cannot be canceled'),
+        OrderCancellationFailure.notCancelable,
+      );
+      expect(
+        await failureFor('Invalid transition'),
+        OrderCancellationFailure.notCancelable,
+      );
+      expect(
+        await failureFor('Version conflict'),
+        OrderCancellationFailure.versionConflict,
+      );
+    });
+
+    test('maps a missing order to notFound', () async {
+      await expectLater(
+        repositoryRespondingWith(404, const <String, Object?>{
+          'title': 'Order not found',
+          'status': 404,
+        }).cancelOrder(orderId: '55', expectedVersion: 3),
+        throwsA(
+          isA<OrderCancellationException>().having(
+            (error) => error.failure,
+            'failure',
+            OrderCancellationFailure.notFound,
+          ),
+        ),
+      );
+    });
+  });
 }

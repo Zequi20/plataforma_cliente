@@ -6,6 +6,7 @@ import '../core/ui/app_tokens.dart';
 import '../core/widgets/app_toast.dart';
 import '../features/auth/domain/entities/app_role.dart';
 import '../features/auth/presentation/pages/login_page.dart';
+import '../features/auth/presentation/pages/profile_form_page.dart';
 import '../features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../features/catalog/presentation/pages/home_page.dart';
 import '../features/catalog/presentation/realtime/catalog_realtime_service.dart';
@@ -372,6 +373,9 @@ class AuthGate extends ConsumerWidget {
 
     switch (user.role) {
       case AppRole.customer:
+        if (authState.needsProfileCompletion) {
+          return const ProfileFormPage.onboarding();
+        }
         return ExperienceFeedbackPromptHost(
           user: user,
           child: const HomePage(),

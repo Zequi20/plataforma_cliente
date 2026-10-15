@@ -5,9 +5,9 @@ import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_pill.dart';
 import '../../../../core/widgets/app_shimmer_placeholder.dart';
+import '../../../auth/presentation/pages/account_page.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../notifications/presentation/widgets/notification_bell_button.dart';
-import '../../../notifications/presentation/pages/notifications_page.dart';
 import '../../../orders/presentation/pages/order_history_page.dart';
 import '../../../orders/presentation/pages/custom_delivery_page.dart';
 import '../../domain/entities/commerce.dart';
@@ -26,8 +26,8 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final userEmail = ref.watch(
-      authViewModelProvider.select((state) => state.user?.email ?? ''),
+    final firstName = ref.watch(
+      authViewModelProvider.select((state) => state.user?.firstName),
     );
     final catalogState = ref.watch(catalogViewModelProvider);
     final categoryOptions = ref.watch(
@@ -40,10 +40,9 @@ class HomePage extends ConsumerWidget {
     }
 
     return _HomeScaffold(
-      userEmail: userEmail,
+      firstName: firstName,
       catalogState: catalogState,
       categoryOptions: categoryOptions ?? const [],
-      onLogout: () => ref.read(authViewModelProvider.notifier).logout(),
       onRefresh: refreshCatalog,
       onOpenSearchPage: () {
         Navigator.of(
@@ -61,19 +60,17 @@ class HomePage extends ConsumerWidget {
 
 class _HomeScaffold extends StatefulWidget {
   const _HomeScaffold({
-    required this.userEmail,
+    required this.firstName,
     required this.catalogState,
     required this.categoryOptions,
-    required this.onLogout,
     required this.onRefresh,
     required this.onOpenSearchPage,
     required this.onOpenCustomDelivery,
   });
 
-  final String userEmail;
+  final String? firstName;
   final AsyncValue<List<Commerce>> catalogState;
   final List<CategoryOption> categoryOptions;
-  final VoidCallback onLogout;
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenSearchPage;
   final VoidCallback onOpenCustomDelivery;
@@ -86,7 +83,7 @@ class _HomeScaffoldState extends State<_HomeScaffold> {
   int _selectedSection = 0;
   Widget? _exploreSection;
   Widget? _ordersSection;
-  Widget? _notificationsSection;
+  Widget? _accountSection;
 
   void _selectSection(int index, {String? categoryId}) {
     if (index == _selectedSection && categoryId == null) return;
@@ -105,7 +102,7 @@ class _HomeScaffoldState extends State<_HomeScaffold> {
         _ordersSection ??= const OrderHistoryPage();
         break;
       case 3:
-        _notificationsSection ??= const NotificationsPage();
+        _accountSection ??= const AccountPage();
         break;
     }
     setState(() {
@@ -124,8 +121,7 @@ class _HomeScaffoldState extends State<_HomeScaffold> {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               _HomeAppBar(
-                userEmail: widget.userEmail,
-                onLogout: widget.onLogout,
+                firstName: widget.firstName,
                 onOpenOrderHistory: () => _selectSection(2),
                 onOpenSearchPage: widget.onOpenSearchPage,
               ),
@@ -156,51 +152,50 @@ class _HomeScaffoldState extends State<_HomeScaffold> {
           _buildHomeBody(context),
           _exploreSection ?? const SizedBox.shrink(),
           _ordersSection ?? const SizedBox.shrink(),
-          _notificationsSection ?? const SizedBox.shrink(),
+          _accountSection ?? const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: MediaQuery.sizeOf(context).height >= 700
-          ? NavigationBar(
-              selectedIndex: _selectedSection,
-              onDestinationSelected: _selectSection,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: 'Inicio',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.explore_outlined),
-                  selectedIcon: Icon(Icons.explore_rounded),
-                  label: 'Explorar',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.receipt_long_outlined),
-                  selectedIcon: Icon(Icons.receipt_long_rounded),
-                  label: 'Pedidos',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.notifications_none_rounded),
-                  selectedIcon: Icon(Icons.notifications_rounded),
-                  label: 'Notificaciones',
-                ),
-              ],
-            )
-          : null,
+      // Always visible: on short screens it is the only way to reach Pedidos
+      // and Cuenta. Notifications stay in the app bar bell.
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedSection,
+        onDestinationSelected: _selectSection,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Inicio',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.explore_outlined),
+            selectedIcon: Icon(Icons.explore_rounded),
+            label: 'Explorar',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long_rounded),
+            label: 'Pedidos',
+          ),
+          NavigationDestination(
+            key: ValueKey('account_tab'),
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Cuenta',
+          ),
+        ],
+      ),
     );
   }
 }
 
 class _HomeAppBar extends StatelessWidget {
   const _HomeAppBar({
-    required this.userEmail,
-    required this.onLogout,
+    required this.firstName,
     required this.onOpenOrderHistory,
     required this.onOpenSearchPage,
   });
 
-  final String userEmail;
-  final VoidCallback onLogout;
+  final String? firstName;
   final VoidCallback onOpenOrderHistory;
   final VoidCallback onOpenSearchPage;
 
@@ -218,7 +213,7 @@ class _HomeAppBar extends StatelessWidget {
           bottom: false,
           child: Padding(
             padding: const EdgeInsets.only(top: kToolbarHeight),
-            child: _WelcomeIntro(email: userEmail),
+            child: _WelcomeIntro(firstName: firstName),
           ),
         ),
       ),
@@ -236,11 +231,6 @@ class _HomeAppBar extends StatelessWidget {
           onPressed: onOpenOrderHistory,
           icon: const Icon(Icons.receipt_long_outlined),
         ), */
-        IconButton(
-          tooltip: 'Cerrar sesión',
-          onPressed: onLogout,
-          icon: const Icon(Icons.logout_outlined),
-        ),
         const SizedBox(width: 8),
       ],
     );
@@ -248,32 +238,30 @@ class _HomeAppBar extends StatelessWidget {
 }
 
 class _WelcomeIntro extends StatelessWidget {
-  const _WelcomeIntro({required this.email});
+  const _WelcomeIntro({required this.firstName});
 
-  final String email;
-
-  String capitalize(String text) {
-    if (text.isEmpty) return text;
-    return text[0].toUpperCase() + text.substring(1).toLowerCase();
-  }
+  final String? firstName;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final firstName = _firstNameFromEmail(email);
+    final name = firstName;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (email.isNotEmpty)
-            Text(
-              'Hola ${firstName.isEmpty ? 'de nuevo' : capitalize(firstName)}',
-              style: theme.textTheme.headlineMedium,
-            ),
-          if (email.isNotEmpty) const SizedBox(height: AppSpacing.sm),
+          // Use the profile name; without one, a neutral greeting (deriving it
+          // from the email produced things like "Hola Ventas").
+          Text(
+            name == null ? '¡Hola!' : '¡Hola, $name!',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.headlineMedium,
+          ),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             '¿Qué vas a pedir hoy?',
             style: theme.textTheme.bodyLarge?.copyWith(
@@ -283,16 +271,6 @@ class _WelcomeIntro extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  String _firstNameFromEmail(String email) {
-    final trimmed = email.trim();
-    if (trimmed.isEmpty) return '';
-    final prefix = trimmed.split('@').first;
-    if (prefix.isEmpty) return '';
-    final normalized = prefix.replaceAll(RegExp(r'[^a-zA-Z0-9]'), ' ').trim();
-    if (normalized.isEmpty) return '';
-    return normalized.split(' ').first;
   }
 }
 

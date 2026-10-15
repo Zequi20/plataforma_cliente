@@ -24,6 +24,7 @@ import 'order_confirmation_page.dart';
 import '../utils/order_status_presenter.dart';
 import '../viewmodels/courier_location_viewmodel.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
+import '../viewmodels/orders_viewmodel.dart';
 import '../viewmodels/operational_messages_viewmodel.dart';
 import '../widgets/courier_location_map.dart';
 import '../widgets/operational_message_history_card.dart';
@@ -46,6 +47,7 @@ class OrderTrackingPage extends ConsumerStatefulWidget {
 class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   late final OrdersRealtimeService _realtime;
   bool _isNavigatingToCommerce = false;
+  bool _isCanceling = false;
   bool _hasShownDeliveredConfirmation = false;
 
   @override
@@ -145,10 +147,12 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
                     ? userLocationState.error
                     : null,
                 isOpeningCommerce: _isNavigatingToCommerce,
+                isCanceling: _isCanceling,
                 addItemsUnavailableReason: _addItemsUnavailableReason(
                   presentedOrder,
                 ),
                 onOpenCommerce: () => _openCommerce(presentedOrder),
+                onCancelOrder: () => _cancelOrder(presentedOrder),
                 onRetryCourierLocation: () {
                   ref.invalidate(courierLocationProvider(widget.orderId));
                 },
@@ -251,6 +255,108 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
         });
       }
     }
+  }
+
+  Future<void> _cancelOrder(OrderDetail order) async {
+    if (_isCanceling) return;
+    final version = order.version;
+    if (version == null) {
+      _showMessage('Actualiza el pedido para ver la información más reciente.');
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Cancelar el pedido?'),
+        content: const Text('El comercio todavía no lo aceptó.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Volver'),
+          ),
+          TextButton(
+            key: const ValueKey('confirm_cancel_order_button'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Sí, cancelar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isCanceling = true);
+    try {
+      final canceled = await _requestCancellation(order.id, version);
+      ref
+          .read(orderRealtimeUpdatesProvider.notifier)
+          .apply(
+            OrderRealtimeUpdate(
+              orderId: widget.orderId.trim(),
+              status: canceled.status,
+              version: canceled.version,
+              updatedAt: canceled.updatedAt,
+            ),
+          );
+      ref.invalidate(orderDetailProvider(widget.orderId));
+      ref.invalidate(ordersHistoryViewModelProvider);
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        message: 'Cancelaste el pedido.',
+        type: AppToastType.success,
+      );
+    } on OrderCancellationException catch (error) {
+      if (!mounted) return;
+      switch (error.failure) {
+        case OrderCancellationFailure.notCancelable:
+        case OrderCancellationFailure.versionConflict:
+          // Reload so the screen shows the state that blocked the request.
+          ref.invalidate(orderDetailProvider(widget.orderId));
+          _showMessage(OrderCancellationException.notCancelableMessage);
+        case OrderCancellationFailure.notFound:
+          ref.invalidate(ordersHistoryViewModelProvider);
+          _showMessage(error.message);
+          Navigator.of(context).maybePop();
+        default:
+          _showMessage(error.message);
+      }
+    } catch (_) {
+      _showMessage('No pudimos cancelar el pedido. Intenta nuevamente.');
+    } finally {
+      if (mounted) setState(() => _isCanceling = false);
+    }
+  }
+
+  /// On a version conflict, reloads the order and retries once if it is still
+  /// waiting for the merchant.
+  Future<OrderDetail> _requestCancellation(String orderId, int version) async {
+    final repository = ref.read(ordersRepositoryProvider);
+    try {
+      return await repository.cancelOrder(
+        orderId: orderId,
+        expectedVersion: version,
+      );
+    } on OrderCancellationException catch (error) {
+      if (error.failure != OrderCancellationFailure.versionConflict) rethrow;
+    }
+
+    final latest = await repository.getOrderDetail(orderId: orderId);
+    final latestVersion = latest.version;
+    if (latestVersion == null ||
+        !OrderStatusPresenter.canCancel(latest.status)) {
+      throw const OrderCancellationException(
+        OrderCancellationException.notCancelableMessage,
+        failure: OrderCancellationFailure.notCancelable,
+      );
+    }
+    return repository.cancelOrder(
+      orderId: orderId,
+      expectedVersion: latestVersion,
+    );
   }
 
   Future<void> _refreshTracking() async {
@@ -454,8 +560,10 @@ class _OrderTrackingContent extends StatelessWidget {
     required this.isUserLocationLoading,
     required this.userLocationError,
     required this.isOpeningCommerce,
+    required this.isCanceling,
     required this.addItemsUnavailableReason,
     required this.onOpenCommerce,
+    required this.onCancelOrder,
     required this.onRetryCourierLocation,
     required this.onRetryUserLocation,
   });
@@ -469,8 +577,10 @@ class _OrderTrackingContent extends StatelessWidget {
   final bool isUserLocationLoading;
   final Object? userLocationError;
   final bool isOpeningCommerce;
+  final bool isCanceling;
   final String? addItemsUnavailableReason;
   final VoidCallback onOpenCommerce;
+  final VoidCallback onCancelOrder;
   final VoidCallback onRetryCourierLocation;
   final VoidCallback onRetryUserLocation;
 
@@ -719,6 +829,13 @@ class _OrderTrackingContent extends StatelessWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
+        if (OrderStatusPresenter.canCancel(order.status)) ...[
+          const SizedBox(height: 12),
+          _CancelOrderButton(
+            isCanceling: isCanceling,
+            onPressed: onCancelOrder,
+          ),
+        ],
       ],
     );
   }
@@ -738,6 +855,40 @@ class _OrderTrackingContent extends StatelessWidget {
       return 'Ubicación indicada en el mapa';
     }
     return address;
+  }
+}
+
+class _CancelOrderButton extends StatelessWidget {
+  const _CancelOrderButton({
+    required this.isCanceling,
+    required this.onPressed,
+  });
+
+  final bool isCanceling;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final errorColor = Theme.of(context).colorScheme.error;
+    return OutlinedButton.icon(
+      key: const ValueKey('tracking_cancel_order_button'),
+      onPressed: isCanceling ? null : onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: errorColor,
+        side: BorderSide(color: errorColor),
+        minimumSize: const Size.fromHeight(48),
+      ),
+      icon: isCanceling
+          ? SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: errorColor,
+              ),
+            )
+          : const Icon(Icons.close_rounded),
+      label: const Text('Cancelar pedido'),
+    );
   }
 }
 

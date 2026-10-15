@@ -173,6 +173,11 @@ class OrderStatusPresenter {
     return normalized == 'DELIVERED' || normalized == 'CANCELLED';
   }
 
+  /// The customer can cancel only before the merchant confirms the order.
+  static bool canCancel(String rawStatus) {
+    return normalizeCanonicalOrderStatus(rawStatus) == 'PLACED';
+  }
+
   static bool canAddItems(String rawStatus) {
     final normalized = normalize(rawStatus);
     return normalized == 'PENDING' ||

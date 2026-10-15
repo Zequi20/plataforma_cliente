@@ -34,6 +34,13 @@ abstract class OrdersRepository {
 
   Future<OrderDetail> getOrderDetail({required String orderId});
 
+  /// Customer cancellation, allowed only while the order is `PLACED`.
+  /// Canceling an already canceled order succeeds without changes.
+  Future<OrderDetail> cancelOrder({
+    required String orderId,
+    required int expectedVersion,
+  });
+
   Future<OperationalMessagePage> listOperationalMessages({
     required String orderId,
     int limit = 20,
@@ -87,6 +94,35 @@ class OrderHistoryException implements Exception {
   const OrderHistoryException(this.message);
 
   final String message;
+}
+
+enum OrderCancellationFailure {
+  /// The merchant already confirmed it, or it is on its way or delivered.
+  notCancelable,
+
+  /// The order changed since the version the app sent.
+  versionConflict,
+  notFound,
+  forbidden,
+  rateLimited,
+  network,
+  unknown,
+}
+
+class OrderCancellationException implements Exception {
+  const OrderCancellationException(
+    this.message, {
+    this.failure = OrderCancellationFailure.unknown,
+  });
+
+  static const String notCancelableMessage =
+      'El comercio ya aceptó tu pedido, ya no se puede cancelar.';
+
+  final String message;
+  final OrderCancellationFailure failure;
+
+  @override
+  String toString() => message;
 }
 
 class CourierLocationException implements Exception {

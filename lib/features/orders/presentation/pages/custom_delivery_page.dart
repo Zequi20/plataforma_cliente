@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -7,10 +9,13 @@ import '../../../../core/location/location_geocoding_service.dart';
 import '../../../../core/ui/app_theme.dart';
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/phone_number.dart';
 import '../../../../core/widgets/app_bottom_action_bar.dart';
 import '../../../../core/widgets/app_focus_scroll_field.dart';
 import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../auth/domain/entities/profile_update.dart';
+import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../domain/entities/custom_delivery_request.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../models/selected_location.dart';
@@ -42,6 +47,34 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
   bool _isSubmitting = false;
   String? _locationOperation;
   int _activeSection = 0;
+  String _profilePhone = '';
+  bool _savePhoneToProfile = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _profilePhone = normalizePhoneNumber(
+      ref.read(authViewModelProvider).user?.phone ?? '',
+    );
+    _phoneController.text = _profilePhone;
+  }
+
+  /// A valid phone that differs from the profile one can be saved there.
+  bool get _offersSavingPhone {
+    final typedPhone = _phoneController.text;
+    return isValidProfilePhone(typedPhone) &&
+        normalizePhoneNumber(typedPhone) != _profilePhone;
+  }
+
+  Future<void> _savePhoneInProfile(String phone) async {
+    try {
+      await ref
+          .read(authViewModelProvider.notifier)
+          .updateProfile(ProfileUpdate.phone(phone));
+    } on AuthActionException {
+      // The order is already placed; the phone can be saved later in Cuenta.
+    }
+  }
 
   @override
   void dispose() {
@@ -185,6 +218,10 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                     child: _AdditionalDetailsSection(
                       phoneController: _phoneController,
                       notesController: _notesController,
+                      offersSavingPhone: _offersSavingPhone,
+                      savePhoneToProfile: _savePhoneToProfile,
+                      onSavePhoneChanged: (value) =>
+                          setState(() => _savePhoneToProfile = value),
                       onChanged: () => setState(() {}),
                     ),
                   ),
@@ -498,6 +535,11 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
             notes: _nullableText(_notesController.text),
           );
       ref.invalidate(ordersHistoryViewModelProvider);
+      if (_offersSavingPhone && _savePhoneToProfile) {
+        unawaited(
+          _savePhoneInProfile(normalizePhoneNumber(_phoneController.text)),
+        );
+      }
       if (!mounted) return;
       await _showCreatedDialog(result);
     } on OrderCreationException catch (error) {
@@ -666,11 +708,17 @@ class _AdditionalDetailsSection extends StatelessWidget {
   const _AdditionalDetailsSection({
     required this.phoneController,
     required this.notesController,
+    required this.offersSavingPhone,
+    required this.savePhoneToProfile,
+    required this.onSavePhoneChanged,
     required this.onChanged,
   });
 
   final TextEditingController phoneController;
   final TextEditingController notesController;
+  final bool offersSavingPhone;
+  final bool savePhoneToProfile;
+  final ValueChanged<bool> onSavePhoneChanged;
   final VoidCallback onChanged;
 
   @override
@@ -697,6 +745,15 @@ class _AdditionalDetailsSection extends StatelessWidget {
             },
           ),
         ),
+        if (offersSavingPhone)
+          CheckboxListTile(
+            key: const ValueKey('custom_save_phone_checkbox'),
+            value: savePhoneToProfile,
+            onChanged: (value) => onSavePhoneChanged(value ?? false),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Guardar este teléfono en mi perfil'),
+          ),
         const SizedBox(height: AppSpacing.md),
         AppFocusScrollField(
           child: TextFormField(

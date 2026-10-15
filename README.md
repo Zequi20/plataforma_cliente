@@ -30,6 +30,23 @@ SOCKET_PATH=/ws
 NOTIFY_SOCKET_PATH=/ws
 ```
 
+Optional variables (each feature stays hidden while its value is empty):
+
+```env
+# OAuth client ID of type "Web" (the backend's GOOGLE_CLIENT_IDS audience).
+GOOGLE_SERVER_CLIENT_ID=
+# OAuth client ID of type "iOS". Also add its reversed ID as a URL scheme
+# (CFBundleURLTypes) in ios/Runner/Info.plist before enabling it.
+GOOGLE_IOS_CLIENT_ID=
+# Public URL of the privacy policy, linked from Cuenta and Crear cuenta.
+PRIVACY_POLICY_URL=
+```
+
+"Continuar con Google" on Android needs an Android OAuth client for the
+final `applicationId` with the SHA-1 of every signing key: debug, upload and
+Play App Signing. Without the Play App Signing SHA-1, sign-in works in
+development and fails only in the build downloaded from Play.
+
 Run the app loading those variables:
 
 ```bash

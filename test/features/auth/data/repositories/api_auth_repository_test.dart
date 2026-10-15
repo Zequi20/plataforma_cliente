@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:y4pido_app/features/auth/data/repositories/api_auth_repository.dart';
 import 'package:y4pido_app/features/auth/data/storage/auth_session_storage.dart';
 import 'package:y4pido_app/features/auth/domain/entities/app_role.dart';
+import 'package:y4pido_app/features/auth/domain/entities/profile_update.dart';
 import 'package:y4pido_app/features/auth/domain/repositories/auth_repository.dart';
 
 void main() {
@@ -451,6 +452,226 @@ void main() {
     expect(storage.value.hasTokens, isFalse);
     expect(logoutRequests, 2);
   });
+
+  test('Google login opens a session and reports new accounts', () async {
+    final storage = _MemoryAuthSessionStorage();
+    final dio = Dio();
+    Object? sentBody;
+    dio.httpClientAdapter = _CallbackAdapter((request) {
+      expect(request.path, '$baseUrl/auth/google');
+      sentBody = request.data;
+      return _jsonResponse(
+        request,
+        statusCode: 201,
+        data: _customerAuthPayload(
+          refreshToken: 'refresh-google',
+          nickname: 'Ana Benítez',
+          isNewUser: true,
+        ),
+      );
+    });
+    final repository = ApiAuthRepository(
+      dio: dio,
+      storage: storage,
+      baseUrl: baseUrl,
+    );
+    addTearDown(repository.dispose);
+
+    final session = await repository.loginWithGoogle(idToken: 'google-id');
+
+    expect(sentBody, <String, Object?>{'idToken': 'google-id'});
+    expect(session?.isNewUser, isTrue);
+    expect(session?.user.nickname, 'Ana Benítez');
+    expect(session?.user.phone, isNull);
+    expect(storage.value.refreshToken, 'refresh-google');
+  });
+
+  test('Google login retries once after a concurrent sign-up', () async {
+    final dio = Dio();
+    var attempts = 0;
+    dio.httpClientAdapter = _CallbackAdapter((request) {
+      attempts += 1;
+      if (attempts == 1) {
+        return _jsonResponse(
+          request,
+          statusCode: 409,
+          data: const <String, Object?>{
+            'title': 'Account already exists',
+            'status': 409,
+          },
+        );
+      }
+      return _jsonResponse(
+        request,
+        statusCode: 200,
+        data: _customerAuthPayload(refreshToken: 'refresh-retry'),
+      );
+    });
+    final repository = ApiAuthRepository(
+      dio: dio,
+      storage: _MemoryAuthSessionStorage(),
+      baseUrl: baseUrl,
+    );
+    addTearDown(repository.dispose);
+
+    final session = await repository.loginWithGoogle(idToken: 'google-id');
+
+    expect(attempts, 2);
+    expect(session?.isNewUser, isFalse);
+    expect(session?.refreshToken, 'refresh-retry');
+  });
+
+  test('register only sends customer fields', () async {
+    final dio = Dio();
+    Object? sentBody;
+    dio.httpClientAdapter = _CallbackAdapter((request) {
+      expect(request.path, '$baseUrl/auth/register');
+      sentBody = request.data;
+      return _jsonResponse(
+        request,
+        statusCode: 201,
+        data: _customerAuthPayload(refreshToken: 'refresh-register'),
+      );
+    });
+    final repository = ApiAuthRepository(
+      dio: dio,
+      storage: _MemoryAuthSessionStorage(),
+      baseUrl: baseUrl,
+    );
+    addTearDown(repository.dispose);
+
+    await repository.register(
+      email: ' ana@example.com ',
+      password: 'Sup3rS3cret!',
+      nickname: ' Ana ',
+    );
+
+    expect(sentBody, <String, Object?>{
+      'email': 'ana@example.com',
+      'password': 'Sup3rS3cret!',
+      'nickname': 'Ana',
+    });
+  });
+
+  test(
+    'profile update sends only the included fields and emits the user',
+    () async {
+      final storage = _MemoryAuthSessionStorage();
+      final dio = Dio();
+      Object? patchBody;
+      dio.httpClientAdapter = _CallbackAdapter((request) {
+        if (request.path.endsWith('/auth/login')) {
+          return _jsonResponse(
+            request,
+            statusCode: 200,
+            data: _customerAuthPayload(refreshToken: 'refresh-profile'),
+          );
+        }
+        if (request.method == 'PATCH' && request.path.endsWith('/auth/me')) {
+          patchBody = request.data;
+          return _jsonResponse(
+            request,
+            statusCode: 200,
+            data: const <String, Object?>{
+              'id': 31,
+              'email': 'customer@example.com',
+              'nickname': 'Ana',
+              'phone': '0981123456',
+              'roles': <String>['CUSTOMER'],
+            },
+          );
+        }
+        throw StateError('Unexpected request: ${request.path}');
+      });
+      final repository = ApiAuthRepository(
+        dio: dio,
+        storage: storage,
+        baseUrl: baseUrl,
+      );
+      addTearDown(repository.dispose);
+      await repository.login(email: 'customer@example.com', password: 'short');
+      final emitted = repository.sessionChanges.first;
+
+      final user = await repository.updateProfile(
+        const ProfileUpdate.phone('0981123456'),
+      );
+
+      expect(patchBody, <String, Object?>{'phone': '0981123456'});
+      expect(user.phone, '0981123456');
+      expect(user.nickname, 'Ana');
+      expect(user.customerId, '42');
+      expect((await emitted)?.user.phone, '0981123456');
+      expect(storage.value.refreshToken, 'refresh-profile');
+    },
+  );
+
+  test('account deletion drops the local session without logout', () async {
+    final storage = _MemoryAuthSessionStorage();
+    final dio = Dio();
+    var logoutRequests = 0;
+    var deleteRequests = 0;
+    dio.httpClientAdapter = _CallbackAdapter((request) {
+      if (request.path.endsWith('/auth/login')) {
+        return _jsonResponse(
+          request,
+          statusCode: 200,
+          data: _customerAuthPayload(refreshToken: 'refresh-delete'),
+        );
+      }
+      if (request.method == 'DELETE' && request.path.endsWith('/auth/me')) {
+        deleteRequests += 1;
+        return _jsonResponse(request, statusCode: 204);
+      }
+      if (request.path.endsWith('/auth/logout')) {
+        logoutRequests += 1;
+        return _jsonResponse(request, statusCode: 204);
+      }
+      throw StateError('Unexpected request: ${request.path}');
+    });
+    final repository = ApiAuthRepository(
+      dio: dio,
+      storage: storage,
+      baseUrl: baseUrl,
+    );
+    addTearDown(repository.dispose);
+    await repository.login(
+      email: 'customer@example.com',
+      password: 'Password123!',
+    );
+
+    await repository.deleteAccount();
+
+    expect(deleteRequests, 1);
+    expect(logoutRequests, 0);
+    expect(repository.accessToken, isNull);
+    expect(storage.value.hasTokens, isFalse);
+    expect(dio.options.headers['Authorization'], isNull);
+  });
+}
+
+Map<String, Object?> _customerAuthPayload({
+  required String refreshToken,
+  String? nickname,
+  bool isNewUser = false,
+}) {
+  return <String, Object?>{
+    'user': <String, Object?>{
+      'id': 31,
+      'email': 'customer@example.com',
+      'nickname': nickname,
+      'phone': null,
+      'roles': <String>['CUSTOMER'],
+    },
+    'tokens': <String, Object?>{
+      'accessToken': _jwt(<String, Object?>{
+        'email': 'customer@example.com',
+        'roles': <String>['CUSTOMER'],
+        'customerId': 42,
+      }),
+      'refreshToken': refreshToken,
+    },
+    'isNewUser': isNewUser,
+  };
 }
 
 class _MemoryAuthSessionStorage implements AuthSessionStorage {

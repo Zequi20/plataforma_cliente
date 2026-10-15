@@ -41,6 +41,22 @@ class AppEnv {
     defaultValue: '/ws',
   );
 
+  /// OAuth client ID of type "Web". It is the audience the backend validates,
+  /// so the Google button stays hidden while it is not configured.
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
+
+  /// OAuth client ID of type "iOS". Required (together with its reversed URL
+  /// scheme in Info.plist) before Google sign-in can be offered on iOS.
+  static const String googleIosClientId = String.fromEnvironment(
+    'GOOGLE_IOS_CLIENT_ID',
+  );
+
+  static const String privacyPolicyUrl = String.fromEnvironment(
+    'PRIVACY_POLICY_URL',
+  );
+
   static String get ordersSocketBaseUrl {
     final uri = Uri.tryParse(ordersBaseUrl);
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {

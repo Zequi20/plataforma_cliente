@@ -4,6 +4,15 @@ import 'package:y4pido_app/features/orders/presentation/utils/order_status_prese
 
 void main() {
   group('OrderStatusPresenter', () {
+    test('allows customer cancellation only before confirmation', () {
+      expect(OrderStatusPresenter.canCancel('PLACED'), isTrue);
+      expect(OrderStatusPresenter.canCancel('pending'), isTrue);
+      expect(OrderStatusPresenter.canCancel('CONFIRMED'), isFalse);
+      expect(OrderStatusPresenter.canCancel('ASSIGNED'), isFalse);
+      expect(OrderStatusPresenter.canCancel('DELIVERED'), isFalse);
+      expect(OrderStatusPresenter.canCancel('CANCELED'), isFalse);
+    });
+
     test('maps PICKED_UP to IN_TRANSIT for tracking timeline', () {
       expect(OrderStatusPresenter.normalize('PICKED_UP'), equals('IN_TRANSIT'));
       expect(OrderStatusPresenter.label('PICKED_UP'), equals('En camino'));

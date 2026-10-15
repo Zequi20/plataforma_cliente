@@ -291,8 +291,13 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                               ],
                             ),
                             const SizedBox(height: 12),
-                            _OrderProgressTrack(status: order.status),
-                            const SizedBox(height: 12),
+                            // A canceled order keeps only the red status chip;
+                            // the progress track would show it as packed.
+                            if (OrderStatusPresenter.normalize(order.status) !=
+                                'CANCELLED') ...[
+                              _OrderProgressTrack(status: order.status),
+                              const SizedBox(height: 12),
+                            ],
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,

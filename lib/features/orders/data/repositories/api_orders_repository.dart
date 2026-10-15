@@ -217,6 +217,75 @@ class ApiOrdersRepository implements OrdersRepository {
   }
 
   @override
+  Future<OrderDetail> cancelOrder({
+    required String orderId,
+    required int expectedVersion,
+  }) async {
+    try {
+      final response = await _dio.post<Object?>(
+        '$baseUrl/orders/$orderId/cancel',
+        data: <String, Object?>{'expectedVersion': expectedVersion},
+        options: Options(
+          headers: const <String, String>{
+            'Accept': apiAcceptHeader,
+            'Content-Type': apiJsonMediaType,
+          },
+        ),
+      );
+      final detail = _mapOrderDetail(_extractObject(response.data));
+      if (detail == null) {
+        throw const OrderCancellationException(
+          'No pudimos confirmar la cancelación. Actualiza el pedido.',
+        );
+      }
+      return detail;
+    } on DioException catch (error) {
+      throw _orderCancellationException(error);
+    }
+  }
+
+  OrderCancellationException _orderCancellationException(DioException error) {
+    final problem = error.problemDetails;
+    final statusCode = resolveErrorStatusCode(error, details: problem);
+    if (statusCode == null) {
+      return const OrderCancellationException(
+        'No pudimos conectarnos. Revisa tu conexión e intenta nuevamente.',
+        failure: OrderCancellationFailure.network,
+      );
+    }
+    if (statusCode == 409) {
+      final reason =
+          '${problem?.title ?? ''} ${problem?.extensions['code'] ?? ''}'
+              .toLowerCase();
+      // "Order cannot be canceled" and "Invalid transition" mean the order
+      // moved past PLACED; "Version conflict" only means it changed.
+      return OrderCancellationException(
+        OrderCancellationException.notCancelableMessage,
+        failure: reason.contains('version')
+            ? OrderCancellationFailure.versionConflict
+            : OrderCancellationFailure.notCancelable,
+      );
+    }
+    return switch (statusCode) {
+      403 => const OrderCancellationException(
+        'Este pedido no se puede cancelar desde tu cuenta.',
+        failure: OrderCancellationFailure.forbidden,
+      ),
+      404 => const OrderCancellationException(
+        'No encontramos este pedido.',
+        failure: OrderCancellationFailure.notFound,
+      ),
+      429 => const OrderCancellationException(
+        'Demasiados intentos. Espera un momento y vuelve a intentar.',
+        failure: OrderCancellationFailure.rateLimited,
+      ),
+      _ => const OrderCancellationException(
+        'No pudimos cancelar el pedido. Intenta nuevamente.',
+      ),
+    };
+  }
+
+  @override
   Future<OperationalMessagePage> listOperationalMessages({
     required String orderId,
     int limit = 20,

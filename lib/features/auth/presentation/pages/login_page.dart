@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_focus_scroll_field.dart';
-import '../../../../core/widgets/generic_error_dialog.dart';
 import '../viewmodels/auth_viewmodel.dart';
+import '../widgets/auth_message_banner.dart';
+import '../widgets/google_sign_in_button.dart';
+import 'register_page.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -17,17 +19,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  bool _isShowingErrorDialog = false;
-
-  @override
-  void initState() {
-    super.initState();
-    ref.listenManual<AuthState>(
-      authViewModelProvider,
-      _onAuthStateChanged,
-      fireImmediately: true,
-    );
-  }
+  bool _isEmailFormExpanded = false;
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -43,10 +36,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     return null;
   }
 
+  // The 8-character rule belongs to registration. Existing accounts may have
+  // shorter passwords, so login only asks for a non-empty value.
   String? _validatePassword(String? value) {
-    final v = value ?? '';
-    if (v.isEmpty) return 'Ingresa tu contraseña.';
-    if (v.length < 8) return 'Mínimo 8 caracteres.';
+    if ((value ?? '').isEmpty) return 'Ingresa tu contraseña.';
     return null;
   }
 
@@ -63,34 +56,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         );
   }
 
-  void _onAuthStateChanged(AuthState? previous, AuthState next) {
-    final nextError = next.errorMessage;
-    if (nextError == null) return;
-    if (nextError == previous?.errorMessage) return;
-    if (_isShowingErrorDialog) return;
-
-    _isShowingErrorDialog = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        if (!mounted) return;
-        await showGenericErrorDialog(
-          context,
-          title: 'Error',
-          details: nextError,
-        );
-      } finally {
-        _isShowingErrorDialog = false;
-      }
-
-      if (!mounted) return;
-      ref.read(authViewModelProvider.notifier).clearError();
-    });
+  void _openRegister() {
+    ref.read(authViewModelProvider.notifier).clearError();
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const RegisterPage()));
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authViewModelProvider);
     final isSubmitting = authState.isSubmitting;
+    final isGoogleAvailable = ref.watch(googleSignInAvailableProvider);
+    final showEmailForm = _isEmailFormExpanded || !isGoogleAvailable;
+    final errorMessage = authState.errorMessage;
+    final noticeMessage = authState.noticeMessage;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Iniciar sesión')),
@@ -139,57 +119,77 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       ),
                                 ),
                                 const SizedBox(height: AppSpacing.xl),
-                                AppFocusScrollField(
-                                  child: TextFormField(
-                                    key: const ValueKey('login_email'),
-                                    controller: _emailController,
-                                    keyboardType: TextInputType.emailAddress,
-                                    autofillHints: const [AutofillHints.email],
-                                    decoration: const InputDecoration(
-                                      labelText: 'Correo electrónico',
-                                      hintText: 'tu@email.com',
-                                    ),
-                                    validator: _validateEmail,
-                                    enabled: !isSubmitting,
+                                if (noticeMessage != null) ...[
+                                  AuthMessageBanner(
+                                    key: const ValueKey('login_notice'),
+                                    message: noticeMessage,
+                                    tone: AuthMessageTone.info,
                                   ),
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-                                AppFocusScrollField(
-                                  child: TextFormField(
-                                    key: const ValueKey('login_password'),
-                                    controller: _passwordController,
-                                    obscureText: true,
-                                    autofillHints: const [
-                                      AutofillHints.password,
-                                    ],
-                                    decoration: const InputDecoration(
-                                      labelText: 'Contraseña',
-                                      hintText: '••••••••',
-                                    ),
-                                    validator: _validatePassword,
-                                    enabled: !isSubmitting,
-                                    onFieldSubmitted: (_) => _submit(),
+                                  const SizedBox(height: AppSpacing.lg),
+                                ],
+                                if (errorMessage != null) ...[
+                                  AuthMessageBanner(
+                                    key: const ValueKey('login_error'),
+                                    message: errorMessage,
                                   ),
-                                ),
-                                const SizedBox(height: AppSpacing.lg),
-                                FilledButton(
-                                  key: const ValueKey('login_button'),
-                                  onPressed: isSubmitting ? null : _submit,
-                                  child: isSubmitting
-                                      ? SizedBox(
-                                          height: 18,
-                                          width: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                                  Theme.of(
-                                                    context,
-                                                  ).colorScheme.onPrimary,
-                                                ),
-                                          ),
-                                        )
-                                      : const Text('Entrar'),
+                                  const SizedBox(height: AppSpacing.lg),
+                                ],
+                                if (isGoogleAvailable) ...[
+                                  GoogleSignInButton(
+                                    isLoading:
+                                        authState.pendingMethod ==
+                                        AuthMethod.google,
+                                    onPressed: isSubmitting
+                                        ? null
+                                        : () => ref
+                                              .read(
+                                                authViewModelProvider.notifier,
+                                              )
+                                              .loginWithGoogle(),
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                ],
+                                if (showEmailForm)
+                                  _EmailLoginFields(
+                                    emailController: _emailController,
+                                    passwordController: _passwordController,
+                                    obscurePassword: _obscurePassword,
+                                    isEnabled: !isSubmitting,
+                                    isLoading:
+                                        authState.pendingMethod ==
+                                        AuthMethod.password,
+                                    validateEmail: _validateEmail,
+                                    validatePassword: _validatePassword,
+                                    onTogglePassword: () => setState(() {
+                                      _obscurePassword = !_obscurePassword;
+                                    }),
+                                    onSubmit: _submit,
+                                  )
+                                else
+                                  OutlinedButton.icon(
+                                    key: const ValueKey(
+                                      'login_with_email_button',
+                                    ),
+                                    onPressed: isSubmitting
+                                        ? null
+                                        : () => setState(() {
+                                            _isEmailFormExpanded = true;
+                                          }),
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(
+                                        AppControlHeights.standard,
+                                      ),
+                                    ),
+                                    icon: const Icon(Icons.mail_outline),
+                                    label: const Text('Entrar con email'),
+                                  ),
+                                const SizedBox(height: AppSpacing.sm),
+                                TextButton(
+                                  key: const ValueKey('open_register_button'),
+                                  onPressed: isSubmitting
+                                      ? null
+                                      : _openRegister,
+                                  child: const Text('Crear cuenta'),
                                 ),
                               ],
                             ),
@@ -203,6 +203,100 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _EmailLoginFields extends StatelessWidget {
+  const _EmailLoginFields({
+    required this.emailController,
+    required this.passwordController,
+    required this.obscurePassword,
+    required this.isEnabled,
+    required this.isLoading,
+    required this.validateEmail,
+    required this.validatePassword,
+    required this.onTogglePassword,
+    required this.onSubmit,
+  });
+
+  final TextEditingController emailController;
+  final TextEditingController passwordController;
+  final bool obscurePassword;
+  final bool isEnabled;
+  final bool isLoading;
+  final FormFieldValidator<String> validateEmail;
+  final FormFieldValidator<String> validatePassword;
+  final VoidCallback onTogglePassword;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return AutofillGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppFocusScrollField(
+            child: TextFormField(
+              key: const ValueKey('login_email'),
+              controller: emailController,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              decoration: const InputDecoration(
+                labelText: 'Correo electrónico',
+                hintText: 'tu@email.com',
+              ),
+              validator: validateEmail,
+              enabled: isEnabled,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppFocusScrollField(
+            child: TextFormField(
+              key: const ValueKey('login_password'),
+              controller: passwordController,
+              obscureText: obscurePassword,
+              autofillHints: const [AutofillHints.password],
+              decoration: InputDecoration(
+                labelText: 'Contraseña',
+                hintText: '••••••••',
+                suffixIcon: IconButton(
+                  tooltip: obscurePassword
+                      ? 'Mostrar contraseña'
+                      : 'Ocultar contraseña',
+                  onPressed: onTogglePassword,
+                  icon: Icon(
+                    obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                ),
+              ),
+              validator: validatePassword,
+              enabled: isEnabled,
+              onFieldSubmitted: (_) => onSubmit(),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(
+            key: const ValueKey('login_button'),
+            onPressed: isEnabled ? onSubmit : null,
+            child: isLoading
+                ? SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        Theme.of(context).colorScheme.onPrimary,
+                      ),
+                    ),
+                  )
+                : const Text('Entrar'),
+          ),
+        ],
       ),
     );
   }

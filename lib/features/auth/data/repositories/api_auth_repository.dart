@@ -9,6 +9,7 @@ import '../../../../core/network/problem_details.dart';
 import '../../domain/entities/app_role.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/auth_session.dart';
+import '../../domain/entities/profile_update.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../storage/auth_session_storage.dart';
 
@@ -50,6 +51,56 @@ class ApiAuthRepository implements AuthRepository {
   Future<AuthSession?> login({
     required String email,
     required String password,
+  }) {
+    return _establishSession(
+      path: '/auth/login',
+      body: <String, Object?>{'email': email.trim(), 'password': password},
+      fallbackEmail: email.trim(),
+    );
+  }
+
+  @override
+  Future<AuthSession?> register({
+    required String email,
+    required String password,
+    String? nickname,
+  }) {
+    final normalizedNickname = nickname?.trim();
+    return _establishSession(
+      path: '/auth/register',
+      body: <String, Object?>{
+        'email': email.trim(),
+        'password': password,
+        if (normalizedNickname != null && normalizedNickname.isNotEmpty)
+          'nickname': normalizedNickname,
+      },
+      fallbackEmail: email.trim(),
+    );
+  }
+
+  @override
+  Future<AuthSession?> loginWithGoogle({required String idToken}) async {
+    final body = <String, Object?>{'idToken': idToken};
+    try {
+      return await _establishSession(path: '/auth/google', body: body);
+    } on DioException catch (error) {
+      // A double tap can race the account creation. The losing request gets
+      // 409 "Account already exists" and a second attempt signs in.
+      if (!_isConcurrentGoogleSignUp(error)) rethrow;
+      return _establishSession(path: '/auth/google', body: body);
+    }
+  }
+
+  bool _isConcurrentGoogleSignUp(DioException error) {
+    final problem = error.problemDetails;
+    return resolveErrorStatusCode(error, details: problem) == 409 &&
+        problem?.title?.trim().toLowerCase() == 'account already exists';
+  }
+
+  Future<AuthSession?> _establishSession({
+    required String path,
+    required Map<String, Object?> body,
+    String? fallbackEmail,
   }) async {
     if (_accessToken != null || _refreshToken != null) {
       await _invalidateSession(notify: false);
@@ -57,8 +108,8 @@ class ApiAuthRepository implements AuthRepository {
     final sessionVersion = _sessionVersion;
 
     final response = await _dio.post<Object?>(
-      '$baseUrl/auth/login',
-      data: <String, Object?>{'email': email.trim(), 'password': password},
+      '$baseUrl$path',
+      data: body,
       options: Options(
         headers: const <String, String>{
           'Accept': apiAcceptHeader,
@@ -83,7 +134,8 @@ class ApiAuthRepository implements AuthRepository {
         data: data,
         accessToken: accessToken,
         refreshToken: refreshToken,
-        fallbackEmail: email.trim(),
+        fallbackEmail: fallbackEmail,
+        isNewUser: data['isNewUser'] == true,
       );
       final committed = await _commitSession(
         session,
@@ -318,9 +370,84 @@ class ApiAuthRepository implements AuthRepository {
     final path = uri.path.toLowerCase();
     return path.endsWith('/auth/login') ||
         path.endsWith('/auth/register') ||
+        path.endsWith('/auth/google') ||
         path.endsWith('/auth/refresh') ||
         path.endsWith('/auth/logout') ||
         path.contains('/auth/password/reset/');
+  }
+
+  @override
+  Future<AppUser> updateProfile(ProfileUpdate update) async {
+    final previousSession = _currentSession;
+    if (previousSession == null || _accessToken == null) {
+      throw const AuthSessionExpiredException();
+    }
+    final sessionVersion = _sessionVersion;
+
+    final response = await _dio.patch<Object?>(
+      '$baseUrl/auth/me',
+      data: update.toJson(),
+      options: Options(
+        headers: const <String, String>{
+          'Accept': apiAcceptHeader,
+          'Content-Type': apiJsonMediaType,
+        },
+      ),
+    );
+    final data = _asMap(response.data);
+    if (data == null) {
+      throw const AuthInvalidResponseException();
+    }
+
+    // The request may have gone through a token refresh, so read the tokens
+    // again instead of reusing the ones captured before the call.
+    final accessToken = _accessToken;
+    if (accessToken == null || _sessionVersion != sessionVersion) {
+      throw const AuthSessionExpiredException();
+    }
+
+    final rebuilt = _buildSession(
+      data: data,
+      accessToken: accessToken,
+      refreshToken: _refreshToken,
+      fallbackEmail: previousSession.user.email,
+    );
+    final previousUser = previousSession.user;
+    final session = AuthSession(
+      // `PATCH /auth/me` does not expand merchant or courier data.
+      user: rebuilt.user.copyWith(
+        customerId: rebuilt.user.customerId ?? previousUser.customerId,
+        merchantId: rebuilt.user.merchantId ?? previousUser.merchantId,
+        courierId: rebuilt.user.courierId ?? previousUser.courierId,
+      ),
+      accessToken: rebuilt.accessToken,
+      refreshToken: rebuilt.refreshToken,
+    );
+    final committed = await _commitSession(
+      session,
+      expectedVersion: sessionVersion,
+    );
+    if (!committed) {
+      throw const AuthSessionExpiredException();
+    }
+    return session.user;
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    if (_accessToken == null) {
+      throw const AuthSessionExpiredException();
+    }
+
+    await _dio.delete<Object?>(
+      '$baseUrl/auth/me',
+      options: Options(
+        headers: const <String, String>{'Accept': apiAcceptHeader},
+      ),
+    );
+    // The backend already revoked every token of the account, so there is
+    // nothing to send to /auth/logout.
+    await _invalidateSession(notify: false);
   }
 
   @override
@@ -445,6 +572,7 @@ class ApiAuthRepository implements AuthRepository {
     required String accessToken,
     required String? refreshToken,
     String? fallbackEmail,
+    bool isNewUser = false,
   }) {
     final nestedUser = _asMap(data['user']);
     final userData = nestedUser ?? data;
@@ -473,9 +601,13 @@ class ApiAuthRepository implements AuthRepository {
     }
 
     return AuthSession(
+      isNewUser: isNewUser,
       user: AppUser(
         email: email.trim(),
         role: _appRole,
+        id: _readString(userData, const <String>['id', 'userId']),
+        nickname: _readString(userData, const <String>['nickname']),
+        phone: _readString(userData, const <String>['phone']),
         availableRoles: availableRoles,
         permissions: _resolvePermissions(
           data: data,

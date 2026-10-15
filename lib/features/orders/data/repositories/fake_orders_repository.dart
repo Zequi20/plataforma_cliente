@@ -4,6 +4,7 @@ import '../../domain/entities/custom_delivery_request.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/operational_message.dart';
+import '../../domain/entities/order_status_contract.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/entities/order_item_input.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -289,6 +290,45 @@ class FakeOrdersRepository implements OrdersRepository {
     }
 
     throw const OrderHistoryException('No se encontró el pedido solicitado.');
+  }
+
+  @override
+  Future<OrderDetail> cancelOrder({
+    required String orderId,
+    required int expectedVersion,
+  }) async {
+    await Future<void>.delayed(artificialDelay);
+
+    final index = _orders.indexWhere((order) => order.id == orderId);
+    if (index < 0) {
+      throw const OrderCancellationException(
+        'No encontramos este pedido.',
+        failure: OrderCancellationFailure.notFound,
+      );
+    }
+    final order = _orders[index];
+    final status = normalizeCanonicalOrderStatus(order.status);
+    if (status == 'CANCELED') return order;
+    if (status != 'PLACED') {
+      throw const OrderCancellationException(
+        OrderCancellationException.notCancelableMessage,
+        failure: OrderCancellationFailure.notCancelable,
+      );
+    }
+    if (order.version != expectedVersion) {
+      throw const OrderCancellationException(
+        OrderCancellationException.notCancelableMessage,
+        failure: OrderCancellationFailure.versionConflict,
+      );
+    }
+
+    final canceled = order.copyWith(
+      status: 'CANCELED',
+      version: (order.version ?? 0) + 1,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    _orders[index] = canceled;
+    return canceled;
   }
 
   @override
