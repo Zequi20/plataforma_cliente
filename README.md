@@ -53,11 +53,30 @@ Run the app loading those variables:
 flutter run --dart-define-from-file=.env
 ```
 
-Build the release APK with the same environment:
+Build the release APK with the same environment (local testing only):
 
 ```bash
 flutter build apk --release --dart-define-from-file=.env
 ```
+
+## Publishing to Google Play
+
+Play only accepts App Bundles signed with the upload key. Create the keystore
+once, keep it and its passwords backed up outside the repository (updates must
+be signed with the same key), and point `android/key.properties` at it:
+
+```bash
+cp android/key.properties.example android/key.properties   # then fill it in
+flutter build appbundle --release --dart-define-from-file=.env
+```
+
+Without `android/key.properties`, `flutter build appbundle` stops with an error
+instead of producing a bundle signed with the debug key. Raise `version` in
+`pubspec.yaml` (the number after `+` is the `versionCode`) before every upload.
+
+`PRIVACY_POLICY_URL` must point to the policy served by auth-svc
+(`<auth host>/legal/privacidad`); the same URL goes in Play Console, together
+with `<auth host>/legal/eliminar-cuenta` as the account deletion URL.
 
 ## Mensajería operativa compartida
 

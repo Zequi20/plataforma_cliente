@@ -6,13 +6,12 @@ import '../core/ui/app_tokens.dart';
 import '../core/widgets/app_toast.dart';
 import '../features/auth/domain/entities/app_role.dart';
 import '../features/auth/presentation/pages/login_page.dart';
+import '../features/auth/presentation/pages/other_role_notice_page.dart';
 import '../features/auth/presentation/pages/profile_form_page.dart';
 import '../features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../features/catalog/presentation/pages/home_page.dart';
 import '../features/catalog/presentation/realtime/catalog_realtime_service.dart';
-import '../features/courier/presentation/pages/courier_home_page.dart';
 import '../features/experience_feedback/presentation/widgets/experience_feedback_prompt_host.dart';
-import '../features/merchant/presentation/pages/merchant_home_page.dart';
 import '../features/notifications/data/notification_device_service.dart';
 import '../features/notifications/data/notifications_realtime_service.dart';
 import '../features/notifications/data/remote_notification_interaction_source.dart';
@@ -381,12 +380,8 @@ class AuthGate extends ConsumerWidget {
           child: const HomePage(),
         );
       case AppRole.merchant:
-        return const MerchantHomePage();
       case AppRole.courier:
-        return ExperienceFeedbackPromptHost(
-          user: user,
-          child: const CourierHomePage(),
-        );
+        return OtherRoleNoticePage(role: user.role);
     }
   }
 }

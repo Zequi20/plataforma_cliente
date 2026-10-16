@@ -68,7 +68,7 @@ abstract final class NotificationPresentationService {
       }
 
       const initializationSettings = InitializationSettings(
-        android: AndroidInitializationSettings('ic_launcher'),
+        android: AndroidInitializationSettings('ic_stat_notification'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -128,7 +128,7 @@ abstract final class NotificationPresentationService {
               channelDescription: _channelDescription,
               importance: Importance.high,
               priority: Priority.high,
-              icon: 'ic_launcher',
+              icon: 'ic_stat_notification',
             )
           : null,
       iOS: defaultTargetPlatform == TargetPlatform.iOS
