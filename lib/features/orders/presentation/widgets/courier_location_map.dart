@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../../../core/widgets/osm_map_layers.dart';
 import '../../domain/entities/courier_location.dart';
 import '../../domain/entities/delivery_location.dart';
 
@@ -111,10 +112,7 @@ class _CourierLocationMapState extends State<CourierLocationMap> {
               },
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.example.y4pido_app',
-              ),
+              osmTileLayer(),
               MarkerLayer(
                 markers: [
                   Marker(
@@ -176,30 +174,7 @@ class _CourierLocationMapState extends State<CourierLocationMap> {
                     ),
                 ],
               ),
-              Align(
-                alignment: Alignment.bottomRight,
-                child: SafeArea(
-                  minimum: const EdgeInsets.all(4),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colorScheme.surface.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      child: Text(
-                        '© OpenStreetMap contributors',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              const OsmAttribution(),
             ],
           ),
         ),

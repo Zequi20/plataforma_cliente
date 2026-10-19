@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../../core/location/location_geocoding_service.dart';
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_bottom_action_bar.dart';
+import '../../../../core/widgets/osm_map_layers.dart';
 import '../models/selected_location.dart';
 
 class LocationSelectionPage extends ConsumerStatefulWidget {
@@ -84,12 +85,7 @@ class _LocationSelectionPageState extends ConsumerState<LocationSelectionPage> {
                 _updateCandidate(camera.center);
               },
             ),
-            children: <Widget>[
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.y4pido.app',
-              ),
-            ],
+            children: <Widget>[osmTileLayer(), const OsmAttribution()],
           ),
           Center(
             child: IgnorePointer(
