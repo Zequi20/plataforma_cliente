@@ -50,6 +50,12 @@ void main() {
             find.byKey(const ValueKey('login_password')),
             password,
           );
+          // Focusing a field scrolls the form; let it settle before tapping.
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('login_button')),
+          );
+          await tester.pumpAndSettle();
           await tester.tap(find.byKey(const ValueKey('login_button')));
           await tester.pumpAndSettle();
         });

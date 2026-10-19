@@ -6,6 +6,7 @@ import '../../../../core/widgets/app_focus_scroll_field.dart';
 import '../viewmodels/auth_viewmodel.dart';
 import '../widgets/auth_message_banner.dart';
 import '../widgets/google_sign_in_button.dart';
+import 'password_reset_page.dart';
 import 'register_page.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -61,6 +62,22 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const RegisterPage()));
+  }
+
+  Future<void> _openPasswordReset() async {
+    ref.read(authViewModelProvider.notifier).clearError();
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => PasswordResetPage(initialEmail: _emailController.text),
+      ),
+    );
+    if (changed != true || !mounted) return;
+    _passwordController.clear();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Contraseña actualizada. Ya puedes iniciar sesión.'),
+      ),
+    );
   }
 
   @override
@@ -164,6 +181,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       _obscurePassword = !_obscurePassword;
                                     }),
                                     onSubmit: _submit,
+                                    onForgotPassword: _openPasswordReset,
                                   )
                                 else
                                   OutlinedButton.icon(
@@ -219,6 +237,7 @@ class _EmailLoginFields extends StatelessWidget {
     required this.validatePassword,
     required this.onTogglePassword,
     required this.onSubmit,
+    required this.onForgotPassword,
   });
 
   final TextEditingController emailController;
@@ -230,6 +249,7 @@ class _EmailLoginFields extends StatelessWidget {
   final FormFieldValidator<String> validatePassword;
   final VoidCallback onTogglePassword;
   final VoidCallback onSubmit;
+  final VoidCallback onForgotPassword;
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +315,11 @@ class _EmailLoginFields extends StatelessWidget {
                     ),
                   )
                 : const Text('Entrar'),
+          ),
+          TextButton(
+            key: const ValueKey('forgot_password_button'),
+            onPressed: isEnabled ? onForgotPassword : null,
+            child: const Text('¿Olvidaste tu contraseña?'),
           ),
         ],
       ),
