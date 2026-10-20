@@ -145,7 +145,8 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
               context,
               _resolveOrderHistoryErrorMessage(error),
             ),
-            data: (orders) {
+            data: (historyState) {
+              final orders = historyState.orders;
               if (orders.isEmpty) {
                 return _buildMessageList(context, 'Aún no hay pedidos.');
               }
@@ -168,9 +169,19 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                 ),
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                itemCount: showNoResults ? 2 : filteredOrders.length + 1,
+                // The footer loads older finished orders; active ones are
+                // always loaded in full (H11).
+                itemCount: showNoResults ? 2 : filteredOrders.length + 2,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
+                  if (!showNoResults && index == filteredOrders.length + 1) {
+                    return _HistoryFooter(
+                      state: historyState,
+                      onLoadMore: () => ref
+                          .read(ordersHistoryViewModelProvider.notifier)
+                          .loadMoreHistory(),
+                    );
+                  }
                   if (index == 0) {
                     return Card(
                       child: Padding(
@@ -340,8 +351,9 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                                       ? (order.isCustom
                                             ? 'Pendiente de confirmación'
                                             : '-')
-                                      : CurrencyFormatter.formatGuarani(
+                                      : CurrencyFormatter.format(
                                           order.totalAmount!,
+                                          order.currency,
                                         ),
                                   style: Theme.of(context).textTheme.titleSmall,
                                 ),
@@ -517,7 +529,7 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
 
     final totalAmount = order.totalAmount;
     if (totalAmount != null) {
-      values.add(CurrencyFormatter.formatGuarani(totalAmount));
+      values.add(CurrencyFormatter.format(totalAmount, order.currency));
     }
 
     final createdAt = order.createdAt;
@@ -552,6 +564,50 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
       OrderFulfillmentType.delivery => Icons.delivery_dining_outlined,
       OrderFulfillmentType.pickup => Icons.storefront_outlined,
     };
+  }
+}
+
+class _HistoryFooter extends StatelessWidget {
+  const _HistoryFooter({required this.state, required this.onLoadMore});
+
+  final OrdersHistoryState state;
+  final VoidCallback onLoadMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = state.loadMoreError;
+    if (!state.hasMoreHistory && error == null) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      children: [
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              error,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ),
+        if (state.hasMoreHistory)
+          OutlinedButton(
+            key: const ValueKey('order_history_load_more'),
+            onPressed: state.isLoadingMore ? null : onLoadMore,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+            child: state.isLoadingMore
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Cargar pedidos anteriores'),
+          ),
+      ],
+    );
   }
 }
 

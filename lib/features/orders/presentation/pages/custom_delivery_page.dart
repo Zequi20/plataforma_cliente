@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -16,11 +17,17 @@ import '../../../../core/widgets/app_gradient_surface.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../auth/domain/entities/profile_update.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import '../../application/order_submission_service.dart';
+import '../../data/order_payloads.dart';
 import '../../domain/entities/custom_delivery_request.dart';
+import '../../domain/entities/order_amounts.dart';
+import '../../domain/entities/order_creation_attempt.dart';
+import '../../domain/entities/order_drafts.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../models/selected_location.dart';
 import '../viewmodels/orders_history_viewmodel.dart';
 import '../viewmodels/orders_viewmodel.dart';
+import '../widgets/pending_order_attempt.dart';
 import 'location_selection_page.dart';
 import 'order_tracking_page.dart';
 
@@ -49,6 +56,18 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
   int _activeSection = 0;
   String _profilePhone = '';
   bool _savePhoneToProfile = true;
+  final _cashController = TextEditingController();
+  OrderPaymentMethod? _paymentMethod;
+
+  /// Delivery estimate shown before the order is created (F04).
+  CustomDeliveryQuote? _estimate;
+  bool _isEstimating = false;
+  String? _estimateError;
+  int _estimateSequence = 0;
+
+  /// Unresolved creation attempt of this account (H03).
+  OrderCreationAttempt? _pendingAttempt;
+  bool _isResolvingAttempt = false;
 
   @override
   void initState() {
@@ -57,6 +76,86 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
       ref.read(authViewModelProvider).user?.phone ?? '',
     );
     _phoneController.text = _profilePhone;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadPendingAttempt());
+  }
+
+  Future<void> _loadPendingAttempt() async {
+    final accountId = ref.read(currentOrderAccountIdProvider);
+    if (accountId == null) return;
+    final attempt = await ref
+        .read(orderSubmissionServiceProvider)
+        .pendingAttempt(accountId);
+    if (mounted) setState(() => _pendingAttempt = attempt);
+  }
+
+  Future<void> _verifyPendingAttempt() async {
+    if (_isResolvingAttempt) return;
+    setState(() => _isResolvingAttempt = true);
+    try {
+      final remaining = await verifyPendingOrderAttempt(context, ref);
+      if (mounted) setState(() => _pendingAttempt = remaining);
+    } finally {
+      if (mounted) setState(() => _isResolvingAttempt = false);
+    }
+  }
+
+  Future<void> _reviewPendingAttempt() async {
+    final attempt = _pendingAttempt;
+    if (attempt == null || _isResolvingAttempt) return;
+    setState(() => _isResolvingAttempt = true);
+    try {
+      final discarded = await reviewPendingOrderAttempt(context, ref, attempt);
+      if (discarded && mounted) setState(() => _pendingAttempt = null);
+    } finally {
+      if (mounted) setState(() => _isResolvingAttempt = false);
+    }
+  }
+
+  CustomDeliveryLocation? _customLocation(
+    SelectedLocation? location, {
+    String? label,
+  }) {
+    if (location == null) return null;
+    return CustomDeliveryLocation(
+      label: label,
+      address: location.displayAddress,
+      latitude: location.latitude,
+      longitude: location.longitude,
+    );
+  }
+
+  /// Asks the API for the delivery estimate once both points are known.
+  Future<void> _refreshEstimate() async {
+    final origin = _customLocation(_originLocation);
+    final destination = _customLocation(_destinationLocation);
+    if (origin == null || destination == null) {
+      if (mounted) setState(() => _estimate = null);
+      return;
+    }
+    final sequence = ++_estimateSequence;
+    setState(() {
+      _isEstimating = true;
+      _estimateError = null;
+    });
+    try {
+      final estimate = await ref
+          .read(ordersRepositoryProvider)
+          .quoteCustomOrder(origin: origin, destination: destination);
+      if (!mounted || sequence != _estimateSequence) return;
+      setState(() {
+        _estimate = estimate;
+        _isEstimating = false;
+      });
+    } catch (error) {
+      if (!mounted || sequence != _estimateSequence) return;
+      setState(() {
+        _estimate = null;
+        _isEstimating = false;
+        _estimateError = error is OrderCreationException
+            ? error.message
+            : 'No pudimos estimar el envío ahora.';
+      });
+    }
   }
 
   /// A valid phone that differs from the profile one can be saved there.
@@ -84,6 +183,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
     _destinationAddressController.dispose();
     _notesController.dispose();
     _phoneController.dispose();
+    _cashController.dispose();
     super.dispose();
   }
 
@@ -106,6 +206,15 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 children: [
+                  if (_pendingAttempt != null) ...[
+                    PendingOrderAttemptCard(
+                      attempt: _pendingAttempt!,
+                      isBusy: _isResolvingAttempt,
+                      onVerify: _verifyPendingAttempt,
+                      onReview: _reviewPendingAttempt,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                   const _IntroCard(),
                   const SizedBox(height: AppSpacing.md),
                   _GuidedSection(
@@ -235,12 +344,29 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
                     summary: 'Revisa los datos y solicita el envío.',
                     onEdit: () => _activateSection(4),
                     showContinue: false,
-                    child: _CustomDeliverySummary(
-                      origin: _originLocation?.displayAddress,
-                      destination: _destinationLocation?.displayAddress,
-                      detailsController: _productController,
-                      phoneController: _phoneController,
-                      notesController: _notesController,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _CustomDeliverySummary(
+                          origin: _originLocation?.displayAddress,
+                          destination: _destinationLocation?.displayAddress,
+                          detailsController: _productController,
+                          phoneController: _phoneController,
+                          notesController: _notesController,
+                          estimate: _estimate,
+                          isEstimating: _isEstimating,
+                          estimateError: _estimateError,
+                          onRetryEstimate: _refreshEstimate,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        _CustomPaymentSection(
+                          method: _paymentMethod,
+                          cashController: _cashController,
+                          enabled: !_isSubmitting,
+                          onMethodChanged: (method) =>
+                              setState(() => _paymentMethod = method),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -252,7 +378,9 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
           leading: Text(_priceExplanation),
           trailing: FilledButton(
             key: const ValueKey('submit_custom_delivery'),
-            onPressed: _isSubmitting ? null : _handleBottomAction,
+            onPressed: _isSubmitting || _pendingAttempt != null
+                ? null
+                : _handleBottomAction,
             child: _isSubmitting
                 ? const SizedBox.square(
                     dimension: 18,
@@ -281,8 +409,15 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
     return 'Continuar';
   }
 
-  String get _priceExplanation =>
-      'Productos: el comercio confirma precio y disponibilidad. Envío: mostramos un estimado al solicitar; el total se confirma después.';
+  String get _priceExplanation {
+    final estimate = _estimate;
+    if (estimate == null) {
+      return 'Envío: te mostramos un estimado antes de solicitar. El precio final se confirma después.';
+    }
+    return 'Envío estimado: '
+        '${CurrencyFormatter.format(estimate.estimatedDeliveryCost, estimate.currency)}. '
+        'La compra y el precio final se confirman después.';
+  }
 
   void _handleBottomAction() {
     if (_activeSection == 4) {
@@ -298,6 +433,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
     }
     if (_allRequiredSectionsComplete) {
       setState(() => _activeSection = 4);
+      if (_estimate == null && !_isEstimating) unawaited(_refreshEstimate());
       return;
     }
     _continueFromSection(_activeSection);
@@ -500,6 +636,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
         _destinationLocation = selected;
       }
     });
+    unawaited(_refreshEstimate());
   }
 
   Future<void> _submit() async {
@@ -510,38 +647,82 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
       _showMessage('Confirma dónde retiramos y dónde entregamos tu pedido.');
       return;
     }
+    final paymentMethod = _paymentMethod;
+    if (paymentMethod == null) {
+      _showMessage('Elige cómo vas a pagar para solicitar el envío.');
+      return;
+    }
+    final accountId = ref.read(currentOrderAccountIdProvider);
+    if (accountId == null) {
+      _showMessage('Necesitas una sesión activa para solicitar el envío.');
+      return;
+    }
+    num? cashAmount;
+    final rawCash = _cashController.text.trim();
+    if (paymentMethod == OrderPaymentMethod.cash && rawCash.isNotEmpty) {
+      cashAmount = num.tryParse(rawCash);
+      if (cashAmount == null || cashAmount <= 0) {
+        _showMessage('Ingresa un monto de efectivo válido.');
+        return;
+      }
+    }
 
     setState(() => _isSubmitting = true);
     try {
-      final request = CustomDeliveryRequest(
-        origin: CustomDeliveryLocation(
-          label: _originNameController.text.trim(),
-          address: originLocation.displayAddress,
-          latitude: originLocation.latitude,
-          longitude: originLocation.longitude,
+      final originLabel = _originNameController.text.trim();
+      final payload = buildCustomOrderPayload(
+        CustomOrderDraft(
+          request: CustomDeliveryRequest(
+            origin: CustomDeliveryLocation(
+              label: originLabel,
+              address: originLocation.displayAddress,
+              latitude: originLocation.latitude,
+              longitude: originLocation.longitude,
+            ),
+            productDescription: _productController.text.trim(),
+            destination: CustomDeliveryLocation(
+              address: destinationLocation.displayAddress,
+              latitude: destinationLocation.latitude,
+              longitude: destinationLocation.longitude,
+            ),
+            contactPhone: _phoneController.text.trim(),
+          ),
+          payment: OrderPaymentSelection(
+            method: paymentMethod,
+            cashAmount: cashAmount,
+          ),
+          notes: _nullableText(_notesController.text),
         ),
-        productDescription: _productController.text.trim(),
-        destination: CustomDeliveryLocation(
-          address: destinationLocation.displayAddress,
-          latitude: destinationLocation.latitude,
-          longitude: destinationLocation.longitude,
-        ),
-        contactPhone: _phoneController.text.trim(),
       );
-      final result = await ref
-          .read(ordersRepositoryProvider)
-          .createCustomOrder(
-            request: request,
-            notes: _nullableText(_notesController.text),
+      final outcome = await ref
+          .read(orderSubmissionServiceProvider)
+          .submit(
+            accountId: accountId,
+            kind: OrderCreationKind.custom,
+            payload: payload,
+            summary: OrderAttemptSummary(
+              title: originLabel.isEmpty
+                  ? 'Pedido libre'
+                  : 'Pedido libre · $originLabel',
+            ),
           );
-      ref.invalidate(ordersHistoryViewModelProvider);
-      if (_offersSavingPhone && _savePhoneToProfile) {
-        unawaited(
-          _savePhoneInProfile(normalizePhoneNumber(_phoneController.text)),
-        );
-      }
       if (!mounted) return;
-      await _showCreatedDialog(result);
+      switch (outcome) {
+        case OrderSubmissionCreated(:final result):
+          setState(() => _pendingAttempt = null);
+          ref.invalidate(ordersHistoryViewModelProvider);
+          if (_offersSavingPhone && _savePhoneToProfile) {
+            unawaited(
+              _savePhoneInProfile(normalizePhoneNumber(_phoneController.text)),
+            );
+          }
+          await _showCreatedDialog(result);
+        case OrderSubmissionRejected(:final error):
+          _showMessage(error.message);
+        default:
+          final pending = await showSubmissionOutcomeDialog(context, outcome);
+          if (mounted) setState(() => _pendingAttempt = pending);
+      }
     } on OrderCreationException catch (error) {
       _showMessage(error.message);
     } finally {
@@ -558,7 +739,7 @@ class _CustomDeliveryPageState extends ConsumerState<CustomDeliveryPage> {
         content: Text(
           estimate == null
               ? 'Buscaremos un repartidor. El precio final queda pendiente de confirmación.'
-              : 'Costo estimado de entrega: ${CurrencyFormatter.formatGuarani(estimate)}. '
+              : 'Costo estimado de entrega: ${CurrencyFormatter.format(estimate, result.currency)}. '
                     'El precio final queda pendiente de confirmación.',
         ),
         actions: [
@@ -834,6 +1015,10 @@ class _CustomDeliverySummary extends StatelessWidget {
     required this.detailsController,
     required this.phoneController,
     required this.notesController,
+    required this.estimate,
+    required this.isEstimating,
+    required this.estimateError,
+    required this.onRetryEstimate,
   });
 
   final String? origin;
@@ -841,6 +1026,10 @@ class _CustomDeliverySummary extends StatelessWidget {
   final TextEditingController detailsController;
   final TextEditingController phoneController;
   final TextEditingController notesController;
+  final CustomDeliveryQuote? estimate;
+  final bool isEstimating;
+  final String? estimateError;
+  final VoidCallback onRetryEstimate;
 
   @override
   Widget build(BuildContext context) {
@@ -865,7 +1054,12 @@ class _CustomDeliverySummary extends StatelessWidget {
             if (hasNotes)
               _SummaryRow(label: 'Referencia', value: notesController.text),
             const SizedBox(height: AppSpacing.sm),
-            _PriceSummary(),
+            _PriceSummary(
+              estimate: estimate,
+              isEstimating: isEstimating,
+              estimateError: estimateError,
+              onRetry: onRetryEstimate,
+            ),
           ],
         );
       },
@@ -874,12 +1068,25 @@ class _CustomDeliverySummary extends StatelessWidget {
 }
 
 class _PriceSummary extends StatelessWidget {
-  const _PriceSummary();
+  const _PriceSummary({
+    required this.estimate,
+    required this.isEstimating,
+    required this.estimateError,
+    required this.onRetry,
+  });
+
+  final CustomDeliveryQuote? estimate;
+  final bool isEstimating;
+  final String? estimateError;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final estimate = this.estimate;
+    final distance = estimate?.distanceKm;
     return Container(
+      key: const ValueKey('custom_price_summary'),
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -891,20 +1098,100 @@ class _PriceSummary extends StatelessWidget {
         children: [
           Text('Información de precio', style: theme.textTheme.titleSmall),
           const SizedBox(height: AppSpacing.xs),
+          if (estimate != null)
+            Text(
+              'Envío estimado: '
+              '${CurrencyFormatter.format(estimate.estimatedDeliveryCost, estimate.currency)}'
+              '${distance == null ? '' : ' (${distance.toString().replaceAll('.', ',')} km)'}.',
+              key: const ValueKey('custom_delivery_estimate'),
+              style: theme.textTheme.bodyMedium,
+            )
+          else if (isEstimating)
+            Text(
+              'Calculando el envío estimado…',
+              style: theme.textTheme.bodySmall,
+            )
+          else if (estimateError != null) ...[
+            Text(estimateError!, style: theme.textTheme.bodySmall),
+            TextButton(
+              onPressed: onRetry,
+              child: const Text('Volver a estimar'),
+            ),
+          ],
           Text(
-            'Productos: el comercio confirmará disponibilidad y precio.',
+            'Compra: el costo de lo que pidas se confirma al retirarlo.',
             style: theme.textTheme.bodySmall,
           ),
           Text(
-            'Envío: calcularemos un costo estimado al solicitarlo.',
-            style: theme.textTheme.bodySmall,
-          ),
-          Text(
-            'Total: se mostrará cuando esos importes estén confirmados.',
+            'Total: el repartidor confirma el precio final antes de retirar; '
+            'lo verás en el seguimiento.',
             style: theme.textTheme.bodySmall,
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CustomPaymentSection extends StatelessWidget {
+  const _CustomPaymentSection({
+    required this.method,
+    required this.cashController,
+    required this.enabled,
+    required this.onMethodChanged,
+  });
+
+  final OrderPaymentMethod? method;
+  final TextEditingController cashController;
+  final bool enabled;
+  final ValueChanged<OrderPaymentMethod> onMethodChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      key: const ValueKey('custom_payment_section'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('¿Cómo vas a pagar?', style: theme.textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.sm,
+          children: [
+            for (final option in OrderPaymentMethod.values)
+              ChoiceChip(
+                key: ValueKey('custom_payment_${option.name}'),
+                label: Text(option.label),
+                selected: method == option,
+                onSelected: enabled ? (_) => onMethodChanged(option) : null,
+              ),
+          ],
+        ),
+        if (method == OrderPaymentMethod.transfer)
+          Text(
+            'Elegir transferencia no confirma el pago; se coordina al confirmar el precio.',
+            style: theme.textTheme.bodySmall,
+          ),
+        if (method == OrderPaymentMethod.cash) ...[
+          const SizedBox(height: AppSpacing.sm),
+          AppFocusScrollField(
+            child: TextFormField(
+              key: const ValueKey('custom_cash_amount'),
+              controller: cashController,
+              keyboardType: TextInputType.number,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              decoration: const InputDecoration(
+                labelText: '¿Con cuánto pagás? (opcional)',
+                helperText:
+                    'El vuelto se calcula cuando se confirme el precio final.',
+              ),
+              enabled: enabled,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

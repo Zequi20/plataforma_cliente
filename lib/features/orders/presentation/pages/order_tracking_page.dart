@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_tokens.dart';
@@ -29,6 +30,8 @@ import '../viewmodels/operational_messages_viewmodel.dart';
 import '../widgets/courier_location_map.dart';
 import '../widgets/operational_message_history_card.dart';
 import '../widgets/order_status_chip.dart';
+import '../utils/order_payment_presenter.dart';
+import '../../domain/entities/order_amounts.dart';
 
 class OrderTrackingPage extends ConsumerStatefulWidget {
   const OrderTrackingPage({
@@ -48,6 +51,7 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
   late final OrdersRealtimeService _realtime;
   bool _isNavigatingToCommerce = false;
   bool _isCanceling = false;
+  bool _isUpdatingPayment = false;
   bool _hasShownDeliveredConfirmation = false;
 
   @override
@@ -161,6 +165,8 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
                     orderTrackingUserLocationProvider(widget.orderId),
                   );
                 },
+                isUpdatingPayment: _isUpdatingPayment,
+                onUpdatePayment: () => _updatePayment(presentedOrder),
               );
             },
           ),
@@ -328,6 +334,50 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
       _showMessage('No pudimos cancelar el pedido. Intenta nuevamente.');
     } finally {
       if (mounted) setState(() => _isCanceling = false);
+    }
+  }
+
+  /// Lets the customer settle CASH_AMOUNT_PENDING with a new cash amount or
+  /// by switching to transfer. The app never raises the cash on its own.
+  Future<void> _updatePayment(OrderDetail order) async {
+    if (_isUpdatingPayment) return;
+    final version = order.version;
+    final total = order.totalAmount;
+    if (version == null) {
+      _showMessage('Actualiza el pedido para ver la información más reciente.');
+      return;
+    }
+    final selection = await showDialog<OrderPaymentSelection>(
+      context: context,
+      builder: (_) =>
+          _UpdatePaymentDialog(total: total, currency: order.currency),
+    );
+    if (selection == null || !mounted) return;
+
+    setState(() => _isUpdatingPayment = true);
+    try {
+      await ref
+          .read(ordersRepositoryProvider)
+          .updateOrderPayment(
+            orderId: order.id,
+            expectedVersion: version,
+            payment: selection,
+          );
+      ref.invalidate(orderDetailProvider(widget.orderId));
+      ref.invalidate(ordersHistoryViewModelProvider);
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        message: 'Actualizaste el pago.',
+        type: AppToastType.success,
+      );
+    } on OrderCreationException catch (error) {
+      if (error.failure == OrderCreationFailure.versionConflict) {
+        ref.invalidate(orderDetailProvider(widget.orderId));
+      }
+      _showMessage(error.message);
+    } finally {
+      if (mounted) setState(() => _isUpdatingPayment = false);
     }
   }
 
@@ -566,6 +616,8 @@ class _OrderTrackingContent extends StatelessWidget {
     required this.onCancelOrder,
     required this.onRetryCourierLocation,
     required this.onRetryUserLocation,
+    required this.isUpdatingPayment,
+    required this.onUpdatePayment,
   });
 
   final OrderDetail order;
@@ -583,9 +635,21 @@ class _OrderTrackingContent extends StatelessWidget {
   final VoidCallback onCancelOrder;
   final VoidCallback onRetryCourierLocation;
   final VoidCallback onRetryUserLocation;
+  final bool isUpdatingPayment;
+  final VoidCallback onUpdatePayment;
+
+  String _money(double amount) =>
+      CurrencyFormatter.format(amount, order.currency);
 
   @override
   Widget build(BuildContext context) {
+    final payment = OrderPaymentPresenter.summary(
+      method: order.paymentMethod,
+      cashAmount: order.cashAmount,
+      changeDue: order.changeDue,
+      status: order.paymentStatus,
+      currency: order.currency,
+    );
     final timelineStatuses = OrderStatusPresenter.timelineStatusesFor(
       order.fulfillmentType,
     );
@@ -662,16 +726,23 @@ class _OrderTrackingContent extends StatelessWidget {
                       order.estimatedDeliveryAt!,
                     ),
                   ),
+                if (order.fulfillmentType.requiresAddress &&
+                    (order.addressReference?.trim().isNotEmpty ?? false))
+                  _InfoLine(
+                    label: 'Referencia',
+                    value: order.addressReference!.trim(),
+                  ),
+                if (order.contactPhone?.trim().isNotEmpty ?? false)
+                  _InfoLine(
+                    label: 'Contacto',
+                    value: order.contactPhone!.trim(),
+                  ),
                 if (order.notes != null && order.notes!.isNotEmpty)
                   _InfoLine(label: 'Notas', value: order.notes!),
                 if (order.isCustom && order.customRequest != null) ...[
                   _InfoLine(
                     label: 'Producto solicitado',
                     value: order.customRequest!.productDescription,
-                  ),
-                  _InfoLine(
-                    label: 'Contacto',
-                    value: order.customRequest!.contactPhone,
                   ),
                   _InfoLine(
                     label: 'Precio',
@@ -723,36 +794,55 @@ class _OrderTrackingContent extends StatelessWidget {
                 if (order.isCustom && order.customRequest != null)
                   Text(order.customRequest!.productDescription)
                 else
-                  for (final item in order.items)
+                  // One row per stored line: the same product can appear
+                  // twice at different historical prices (H07).
+                  for (final (index, item) in order.items.indexed)
                     Padding(
+                      key: ValueKey(
+                        'tracking_line_${item.lineId ?? '${index + 1}'}',
+                      ),
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: Text(
-                              '${item.quantity} x ${item.productName}',
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${item.quantity} x ${item.productName}'),
+                                if (item.unitPrice != null)
+                                  Text(
+                                    '${_money(item.unitPrice!)} c/u',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 8),
                           if (item.lineTotal != null)
                             Flexible(
                               child: Text(
-                                CurrencyFormatter.formatGuarani(
-                                  item.lineTotal!,
-                                ),
+                                _money(item.lineTotal!),
                                 textAlign: TextAlign.end,
                               ),
                             ),
                         ],
                       ),
                     ),
+                if (!order.isCustom &&
+                    order.subtotal != null &&
+                    order.deliveryFee != null) ...[
+                  const Divider(height: 20),
+                  _InfoLine(label: 'Subtotal', value: _money(order.subtotal!)),
+                  _InfoLine(label: 'Envío', value: _money(order.deliveryFee!)),
+                ],
                 if (order.isCustom && order.estimatedDeliveryCost != null) ...[
                   const SizedBox(height: 8),
                   _InfoLine(
                     label: 'Costo estimado de entrega',
-                    value: CurrencyFormatter.formatGuarani(
-                      order.estimatedDeliveryCost!,
-                    ),
+                    value: _money(order.estimatedDeliveryCost!),
                   ),
                 ],
                 const Divider(height: 20),
@@ -763,14 +853,27 @@ class _OrderTrackingContent extends StatelessWidget {
                         ? (order.isCustom
                               ? 'Total: pendiente de confirmación'
                               : 'Total: -')
-                        : 'Total: ${CurrencyFormatter.formatGuarani(order.totalAmount!)}',
+                        : 'Total: ${_money(order.totalAmount!)}',
+                    key: const ValueKey('tracking_total'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
+                if (payment != null) ...[
+                  const SizedBox(height: 8),
+                  _InfoLine(label: 'Pago', value: payment),
+                ],
               ],
             ),
           ),
         ),
+        if (order.paymentStatus?.requiresCustomerAction ?? false) ...[
+          const SizedBox(height: 12),
+          _PaymentPendingCard(
+            order: order,
+            isUpdating: isUpdatingPayment,
+            onUpdate: onUpdatePayment,
+          ),
+        ],
         const SizedBox(height: 12),
         OperationalMessageHistoryCard(orderId: order.id),
         const SizedBox(height: 12),
@@ -855,6 +958,172 @@ class _OrderTrackingContent extends StatelessWidget {
       return 'Ubicación indicada en el mapa';
     }
     return address;
+  }
+}
+
+class _UpdatePaymentDialog extends StatefulWidget {
+  const _UpdatePaymentDialog({required this.total, required this.currency});
+
+  final double? total;
+  final String? currency;
+
+  @override
+  State<_UpdatePaymentDialog> createState() => _UpdatePaymentDialogState();
+}
+
+class _UpdatePaymentDialogState extends State<_UpdatePaymentDialog> {
+  final TextEditingController _cashController = TextEditingController();
+  OrderPaymentMethod _method = OrderPaymentMethod.cash;
+  String? _error;
+
+  @override
+  void dispose() {
+    _cashController.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    if (_method == OrderPaymentMethod.transfer) {
+      Navigator.of(
+        context,
+      ).pop(const OrderPaymentSelection(method: OrderPaymentMethod.transfer));
+      return;
+    }
+    final amount = num.tryParse(_cashController.text.trim());
+    final total = widget.total;
+    if (amount == null || amount <= 0) {
+      setState(() => _error = 'Ingresa un monto válido.');
+      return;
+    }
+    if (total != null && amount < total) {
+      setState(
+        () => _error =
+            'El monto tiene que cubrir el total de '
+            '${CurrencyFormatter.format(total, widget.currency)}.',
+      );
+      return;
+    }
+    Navigator.of(context).pop(
+      OrderPaymentSelection(
+        method: OrderPaymentMethod.cash,
+        cashAmount: amount,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      key: const ValueKey('tracking_update_payment_dialog'),
+      title: const Text('Actualizar pago'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final option in OrderPaymentMethod.values)
+                ChoiceChip(
+                  key: ValueKey('tracking_payment_${option.name}'),
+                  label: Text(option.label),
+                  selected: _method == option,
+                  onSelected: (_) => setState(() {
+                    _method = option;
+                    _error = null;
+                  }),
+                ),
+            ],
+          ),
+          if (_method == OrderPaymentMethod.cash)
+            TextField(
+              key: const ValueKey('tracking_cash_amount'),
+              controller: _cashController,
+              keyboardType: TextInputType.number,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              decoration: InputDecoration(
+                labelText: '¿Con cuánto pagás?',
+                errorText: _error,
+              ),
+            )
+          else
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Elegir transferencia no confirma el pago: el comercio te '
+                'indicará cómo realizarla.',
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        TextButton(
+          key: const ValueKey('tracking_confirm_payment_button'),
+          onPressed: _confirm,
+          child: const Text('Confirmar'),
+        ),
+      ],
+    );
+  }
+}
+
+/// The total grew above the declared cash: the courier cannot pick up (or
+/// hand over, for pickup) until the customer updates the payment (H08).
+class _PaymentPendingCard extends StatelessWidget {
+  const _PaymentPendingCard({
+    required this.order,
+    required this.isUpdating,
+    required this.onUpdate,
+  });
+
+  final OrderDetail order;
+  final bool isUpdating;
+  final VoidCallback onUpdate;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final total = order.totalAmount;
+    return Card(
+      key: const ValueKey('tracking_payment_pending'),
+      color: theme.colorScheme.errorContainer,
+      child: Padding(
+        padding: AppInsets.card,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Actualiza tu efectivo', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+              total == null
+                  ? 'El total cambió y el efectivo que indicaste ya no alcanza.'
+                  : 'El total ahora es '
+                        '${CurrencyFormatter.format(total, order.currency)} y '
+                        'el efectivo que indicaste no alcanza. El pedido no '
+                        'avanza hasta que lo actualices.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              key: const ValueKey('tracking_update_payment_button'),
+              onPressed: isUpdating ? null : onUpdate,
+              child: isUpdating
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Actualizar pago'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

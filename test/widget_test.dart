@@ -18,6 +18,7 @@ import 'package:y4pido_app/features/orders/data/repositories/fake_orders_reposit
 import 'package:y4pido_app/features/orders/domain/entities/courier_location.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_detail.dart';
 import 'package:y4pido_app/features/orders/presentation/viewmodels/orders_viewmodel.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class _FakeDeviceLocationService implements DeviceLocationService {
   const _FakeDeviceLocationService();
@@ -128,7 +129,33 @@ class _CatalogRepositoryWithClosedCommerce implements CatalogRepository {
   }
 }
 
+/// The history moved from the app bar to the "Pedidos" navigation tab.
+Future<void> _openOrdersTab(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('Pedidos'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _chooseCashPayment(WidgetTester tester) async {
+  final cash = find.byKey(const ValueKey('checkout_payment_cash'));
+  await tester.scrollUntilVisible(
+    cash,
+    160,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(cash);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  // Pending order attempts live in secure storage; tests use its in-memory mock.
+  setUp(() => FlutterSecureStorage.setMockInitialValues(<String, String>{}));
+
   testWidgets('Login -> Commerce -> Checkout -> Tracking flow', (
     WidgetTester tester,
   ) async {
@@ -193,7 +220,7 @@ void main() {
 
     expect(find.text('1 ítem seleccionado'), findsOneWidget);
     expect(
-      find.text('Total: ${CurrencyFormatter.formatGuarani(24.9)}'),
+      find.text('Productos: ${CurrencyFormatter.formatGuarani(24.9)}'),
       findsOneWidget,
     );
 
@@ -222,6 +249,7 @@ void main() {
     );
     locationButtonWidget.onPressed?.call();
     await tester.pumpAndSettle();
+    await _chooseCashPayment(tester);
     await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
     await tester.pumpAndSettle();
 
@@ -400,6 +428,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
+    await _chooseCashPayment(tester);
     await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
     await tester.pumpAndSettle();
 
@@ -452,6 +481,30 @@ void main() {
           ),
           ordersRepositoryProvider.overrideWithValue(
             FakeOrdersRepository(
+              // An order in delivery: a delivered one opens its receipt instead
+              // of the courier map.
+              seededOrders: <OrderDetail>[
+                OrderDetail(
+                  id: 'o_1001',
+                  status: 'ASSIGNED',
+                  version: 3,
+                  merchantName: 'La Pizzería',
+                  merchantId: 'c_pizza',
+                  address: 'Av. Mariscal Lopez 123',
+                  createdAt: DateTime.utc(2026, 2, 10, 20, 30),
+                  totalAmount: 49.8,
+                  currency: 'PYG',
+                  items: const <OrderDetailItem>[
+                    OrderDetailItem(
+                      productId: 'p_marg',
+                      productName: 'Pizza Margarita',
+                      quantity: 2,
+                      unitPrice: 24.9,
+                      lineTotal: 49.8,
+                    ),
+                  ],
+                ),
+              ],
               seededCourierLocations: <String, CourierLocation>{
                 'o_1001': courierLocation,
               },
@@ -481,10 +534,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('login_button')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('open_order_history_button')));
-    await tester.pumpAndSettle();
+    await _openOrdersTab(tester);
 
-    expect(find.text('Pedidos'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Pedidos')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey('order_history_item_o_1001')),
       findsOneWidget,
@@ -501,7 +556,11 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('order_history_item_o_1001')));
+    final historyItem = find.byKey(const ValueKey('order_history_item_o_1001'));
+    // Keep the card clear of the navigation bar before tapping it.
+    await tester.ensureVisible(historyItem);
+    await tester.pumpAndSettle();
+    await tester.tap(historyItem);
     await tester.pumpAndSettle();
 
     expect(find.text('Pedido #o_1001'), findsOneWidget);
@@ -772,10 +831,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('login_button')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('open_order_history_button')));
-      await tester.pumpAndSettle();
+      await _openOrdersTab(tester);
 
-      await tester.tap(find.byKey(const ValueKey('order_history_item_o_5000')));
+      final historyItem = find.byKey(
+        const ValueKey('order_history_item_o_5000'),
+      );
+      await tester.ensureVisible(historyItem);
+      await tester.pumpAndSettle();
+      await tester.tap(historyItem);
       await tester.pumpAndSettle();
 
       expect(find.text('Pedido #o_5000'), findsOneWidget);

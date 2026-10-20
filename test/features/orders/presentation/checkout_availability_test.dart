@@ -8,9 +8,8 @@ import 'package:y4pido_app/features/catalog/domain/entities/product.dart';
 import 'package:y4pido_app/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:y4pido_app/features/catalog/presentation/viewmodels/catalog_viewmodel.dart';
 import 'package:y4pido_app/features/orders/data/repositories/fake_orders_repository.dart';
-import 'package:y4pido_app/features/orders/domain/entities/delivery_location.dart';
-import 'package:y4pido_app/features/orders/domain/entities/order_fulfillment_type.dart';
-import 'package:y4pido_app/features/orders/domain/entities/order_item_input.dart';
+import 'package:y4pido_app/features/orders/data/storage/order_attempt_store.dart';
+import 'package:y4pido_app/features/orders/domain/entities/order_creation_attempt.dart';
 import 'package:y4pido_app/features/orders/domain/repositories/orders_repository.dart';
 import 'package:y4pido_app/features/orders/presentation/pages/checkout_page.dart';
 import 'package:y4pido_app/features/orders/presentation/viewmodels/orders_viewmodel.dart';
@@ -111,22 +110,18 @@ class _CheckoutCatalogRepository implements CatalogRepository {
 }
 
 class _RecordingOrdersRepository extends FakeOrdersRepository {
+  _RecordingOrdersRepository() : super(artificialDelay: Duration.zero);
+
   int createCalls = 0;
-  List<OrderItemInput> submittedItems = const <OrderItemInput>[];
+  Map<String, Object?>? submittedPayload;
   OrderCreationException? createError;
 
   @override
-  Future<OrderCreationResult> createOrder({
-    required String merchantId,
-    required OrderFulfillmentType fulfillmentType,
-    required String currency,
-    required List<OrderItemInput> items,
-    String? address,
-    DeliveryLocation? deliveryLocation,
-    String? notes,
-  }) async {
+  Future<OrderCreationResult> submitOrderCreation(
+    OrderCreationAttempt attempt,
+  ) async {
     createCalls += 1;
-    submittedItems = List<OrderItemInput>.of(items);
+    submittedPayload = attempt.payload;
     final error = createError;
     if (error != null) throw error;
     return const OrderCreationResult(orderId: 'order-qa', status: 'CREATED');
@@ -162,6 +157,10 @@ Future<void> _pumpCheckout(
         deviceLocationServiceProvider.overrideWithValue(
           const _CheckoutLocationService(),
         ),
+        currentOrderAccountIdProvider.overrideWithValue('user:qa'),
+        orderAttemptStoreProvider.overrideWithValue(
+          InMemoryOrderAttemptStore(),
+        ),
       ],
       child: MaterialApp(
         home: CheckoutPage(
@@ -172,6 +171,23 @@ Future<void> _pumpCheckout(
       ),
     ),
   );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _choosePayment(WidgetTester tester) async {
+  final cash = find.byKey(const ValueKey('checkout_payment_cash'));
+  await tester.scrollUntilVisible(
+    cash,
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const ValueKey('checkout_form')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(cash);
   await tester.pumpAndSettle();
 }
 
@@ -346,6 +362,7 @@ void main() {
         ],
       );
 
+      await _choosePayment(tester);
       await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

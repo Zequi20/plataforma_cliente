@@ -294,9 +294,12 @@ class _CommercePageState extends ConsumerState<CommercePage> {
       return '$selectedProducts $productsLabel + $selectedServices $servicesLabel';
     }
     if (selectedServices > 0) {
-      final reservationWord = selectedServices == 1 ? 'reserva' : 'reservas';
-      final selectedWord = selectedServices == 1 ? 'activa' : 'activas';
-      return '$selectedServices $reservationWord $selectedWord';
+      // No appointment or capacity is reserved (F01/F05): say "servicio".
+      final servicesWord = selectedServices == 1 ? 'servicio' : 'servicios';
+      final selectedWord = selectedServices == 1
+          ? 'seleccionado'
+          : 'seleccionados';
+      return '$selectedServices $servicesWord $selectedWord';
     }
     return _selectedItemsLabel(selectedProducts);
   }
@@ -457,6 +460,9 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     final products = productsState.valueOrNull;
     final selectedUnits = _selectedUnitsCount;
     final selectedTotal = products == null ? 0.0 : _selectedTotal(products);
+    final selectedCurrency = products == null || products.isEmpty
+        ? 'PYG'
+        : products.first.currency;
     final unavailableSelectionCount = products == null
         ? 0
         : _unavailableSelectionCount(products);
@@ -487,7 +493,9 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                   Text(selectedLabel, style: theme.textTheme.titleSmall),
 
                   Text(
-                    'Total: ${CurrencyFormatter.formatGuarani(selectedTotal)}',
+                    // Catalog prices only: the order total (envío incluido) is
+                    // quoted by the API in checkout.
+                    'Productos: ${CurrencyFormatter.format(selectedTotal, selectedCurrency)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -846,7 +854,10 @@ class _CommercePageState extends ConsumerState<CommercePage> {
                   _CatalogItemFooter(
                     product: product,
                     quantity: quantity,
-                    priceText: CurrencyFormatter.formatGuarani(product.price),
+                    priceText: CurrencyFormatter.format(
+                      product.price,
+                      product.currency,
+                    ),
                     onAdd: () => _addProduct(product),
                     onRemove: () => _removeProduct(product),
                   ),
@@ -1046,7 +1057,10 @@ class _ProductDetailsDialog extends StatelessWidget {
                   Expanded(
                     child: _ProductDetailField(
                       label: 'Precio',
-                      value: CurrencyFormatter.formatGuarani(product.price),
+                      value: CurrencyFormatter.format(
+                        product.price,
+                        product.currency,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.lg),
@@ -1188,6 +1202,7 @@ class _ServiceModePill extends StatelessWidget {
         ServiceMode.delivery => Icons.delivery_dining_rounded,
         ServiceMode.local => Icons.storefront_rounded,
         ServiceMode.both => Icons.compare_arrows_rounded,
+        ServiceMode.invalid => Icons.block_rounded,
       },
       label: mode.label,
     );
@@ -1300,7 +1315,7 @@ class _ItemSelector extends StatelessWidget {
           onPressed: onAdd,
           style: primaryActionStyle,
           icon: const Icon(Icons.calendar_month_outlined, size: 22),
-          label: const Text('Reservar servicio'),
+          label: const Text('Agregar servicio'),
         );
       }
 
@@ -1309,7 +1324,7 @@ class _ItemSelector extends StatelessWidget {
         onPressed: onRemove,
         style: primaryActionStyle,
         icon: const Icon(Icons.check_circle_outline_rounded, size: 22),
-        label: const Text('Reserva agregada'),
+        label: const Text('Servicio agregado'),
       );
     }
 

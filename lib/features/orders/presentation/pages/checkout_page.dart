@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/location/device_location_service.dart';
+import '../../../../core/utils/phone_number.dart';
 import '../../../../core/ui/app_tokens.dart';
 import '../../../../core/widgets/app_bottom_action_bar.dart';
 import '../../../../core/widgets/app_focus_scroll_field.dart';
@@ -12,13 +15,22 @@ import '../../../../core/widgets/generic_error_dialog.dart';
 import '../../../catalog/domain/entities/commerce.dart';
 import '../../../catalog/domain/entities/product.dart';
 import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../catalog/presentation/viewmodels/catalog_viewmodel.dart';
+import '../../application/order_submission_service.dart';
+import '../../data/order_payloads.dart';
 import '../../domain/entities/delivery_location.dart';
+import '../../domain/entities/order_amounts.dart';
+import '../../domain/entities/order_creation_attempt.dart';
+import '../../domain/entities/order_detail.dart';
+import '../../domain/entities/order_drafts.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_item_input.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../models/order_checkout_result.dart';
+import '../viewmodels/orders_history_viewmodel.dart';
 import '../viewmodels/orders_viewmodel.dart';
+import '../widgets/pending_order_attempt.dart';
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
@@ -50,11 +62,12 @@ enum _CheckoutItemProfile {
 }
 
 class _CheckoutPageState extends ConsumerState<CheckoutPage> {
-  static const double _deliveryFee = 7000;
-
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _addressController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _referenceController = TextEditingController();
+  final TextEditingController _cashController = TextEditingController();
 
   late List<CheckoutLine> _lines;
   bool _isSubmitting = false;
@@ -66,8 +79,30 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   String? _availabilityError;
   DeliveryLocation? _deliveryLocation;
   OrderFulfillmentType _fulfillmentType = OrderFulfillmentType.delivery;
+
+  /// Server amounts shown to the customer. Confirming accepts exactly these.
+  CatalogQuote? _quote;
+  bool _isQuoting = false;
+  OrderCreationException? _quoteError;
+  int _quoteSequence = 0;
+
+  OrderPaymentMethod? _paymentMethod;
+  String? _cashError;
+
+  /// Unresolved creation attempt of this account (H03).
+  OrderCreationAttempt? _pendingAttempt;
+  bool _isResolvingAttempt = false;
+
+  /// Current order when adding items to it.
+  OrderDetail? _orderToUpdate;
+  String? _orderToUpdateError;
+
+  /// New total returned by the API in an items conflict, to accept again.
+  num? _acceptedAdditionTotal;
+
   bool get _isUpdatingOrder =>
       (widget.orderIdToUpdate?.trim().isNotEmpty ?? false);
+
   _CheckoutItemProfile get _itemProfile {
     final hasProducts = _lines.any((line) => line.product.type.isProduct);
     final hasServices = _lines.any((line) => line.product.type.isService);
@@ -75,21 +110,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     if (hasServices) return _CheckoutItemProfile.services;
     return _CheckoutItemProfile.products;
   }
-
-  double get _subtotal {
-    return _lines
-        .where((line) => !_availabilityIssues.containsKey(line.product.id))
-        .fold<double>(
-          0,
-          (sum, line) => sum + (line.product.price * line.quantity),
-        );
-  }
-
-  bool get _shouldChargeDeliveryFee =>
-      !_isUpdatingOrder && _fulfillmentType == OrderFulfillmentType.delivery;
-
-  double get _total =>
-      _subtotal + (_shouldChargeDeliveryFee ? _deliveryFee : 0);
 
   bool get _supportsDeliveryFulfillment =>
       _supportsFulfillmentType(OrderFulfillmentType.delivery);
@@ -101,12 +121,42 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       _supportsDeliveryFulfillment || _supportsPickupFulfillment;
 
   String get _orderCurrency {
+    final quoteCurrency = _quote?.currency;
+    if (quoteCurrency != null) return quoteCurrency;
     if (_lines.isEmpty) return 'PYG';
-    final normalizedCurrency = _lines.first.product.currency
-        .trim()
-        .toUpperCase();
-    if (normalizedCurrency.isNotEmpty) return normalizedCurrency;
-    return 'PYG';
+    final normalized = _lines.first.product.currency.trim().toUpperCase();
+    return normalized.isEmpty ? 'PYG' : normalized;
+  }
+
+  /// Fulfillment the quote is requested for. An addition keeps the order's.
+  OrderFulfillmentType get _effectiveFulfillmentType => _isUpdatingOrder
+      ? (_orderToUpdate?.fulfillmentType ?? _fulfillmentType)
+      : _fulfillmentType;
+
+  /// Total the customer accepts with the confirm button. Null while unknown.
+  num? get _displayedTotal {
+    final quote = _quote;
+    if (quote == null) return null;
+    if (!_isUpdatingOrder) return quote.total;
+    return _acceptedAdditionTotal ?? _computedAdditionTotal;
+  }
+
+  num? get _computedAdditionTotal {
+    final quote = _quote;
+    final current = _orderToUpdate?.totalAmount;
+    if (quote == null || current == null) return null;
+    return current + quote.subtotal;
+  }
+
+  /// Declared cash of the order being updated no longer covers the new total.
+  bool get _additionNeedsNewCash {
+    final order = _orderToUpdate;
+    final total = _displayedTotal;
+    if (order == null || total == null) return false;
+    final cash = order.cashAmount;
+    return order.paymentMethod == OrderPaymentMethod.cash &&
+        cash != null &&
+        cash < total;
   }
 
   @override
@@ -114,9 +164,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     super.initState();
     _lines = List<CheckoutLine>.of(widget.lines);
     _fulfillmentType = _resolveInitialFulfillmentType();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    _phoneController.text = normalizePhoneNumber(
+      ref.read(authViewModelProvider).user?.phone ?? '',
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      unawaited(_loadPendingAttempt());
+      if (_isUpdatingOrder) await _loadOrderToUpdate();
       _autoCaptureLocationOnLoad();
-      _revalidateAvailability();
+      await _revalidateAvailability();
     });
   }
 
@@ -124,22 +179,52 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   void dispose() {
     _addressController.dispose();
     _notesController.dispose();
+    _phoneController.dispose();
+    _referenceController.dispose();
+    _cashController.dispose();
     super.dispose();
   }
 
-  Iterable<Product> get _serviceProducts sync* {
-    for (final line in _lines) {
-      if (line.product.type.isService) {
-        yield line.product;
-      }
+  String? get _accountId => ref.read(currentOrderAccountIdProvider);
+
+  Future<void> _loadPendingAttempt() async {
+    final accountId = _accountId;
+    if (accountId == null || _isUpdatingOrder) return;
+    final attempt = await ref
+        .read(orderSubmissionServiceProvider)
+        .pendingAttempt(accountId);
+    if (!mounted) return;
+    setState(() => _pendingAttempt = attempt);
+  }
+
+  Future<void> _loadOrderToUpdate() async {
+    final orderId = widget.orderIdToUpdate?.trim();
+    if (orderId == null || orderId.isEmpty) return;
+    try {
+      final order = await ref
+          .read(ordersRepositoryProvider)
+          .getOrderDetail(orderId: orderId);
+      if (!mounted) return;
+      setState(() {
+        _orderToUpdate = order;
+        _orderToUpdateError = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _orderToUpdateError =
+            'No pudimos leer el pedido actual. Vuelve al detalle e intenta nuevamente.';
+      });
     }
   }
 
+  /// Every line counts, products and services alike (H05).
   bool _supportsFulfillmentType(OrderFulfillmentType type) {
-    for (final product in _serviceProducts) {
+    for (final line in _lines) {
+      final mode = line.product.serviceMode;
       final supportsMode = switch (type) {
-        OrderFulfillmentType.delivery => product.serviceMode.supportsDelivery,
-        OrderFulfillmentType.pickup => product.serviceMode.supportsLocal,
+        OrderFulfillmentType.delivery => mode.supportsDelivery,
+        OrderFulfillmentType.pickup => mode.supportsLocal,
       };
       if (!supportsMode) return false;
     }
@@ -153,15 +238,19 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   }
 
   String? get _fulfillmentRestrictionMessage {
+    if (_lines.any((line) => line.product.serviceMode == ServiceMode.invalid)) {
+      return 'Un ítem tiene una modalidad que el comercio debe corregir. '
+          'Quítalo del carrito para continuar.';
+    }
     if (_supportsDeliveryFulfillment && _supportsPickupFulfillment) return null;
     if (_supportsDeliveryFulfillment) {
-      return 'Algunos servicios solo se realizan a domicilio.';
+      return 'Algunos ítems solo están disponibles con entrega a domicilio.';
     }
     if (_supportsPickupFulfillment) {
-      return 'Algunos servicios solo se realizan en local.';
+      return 'Algunos ítems solo están disponibles con retiro en local.';
     }
-    return 'Tu selección combina servicios solo a domicilio y solo en local. '
-        'Debes separarlos en pedidos distintos.';
+    return 'Tu carrito combina ítems solo a domicilio y solo con retiro en '
+        'local. Haz un pedido por cada modalidad.';
   }
 
   String? _validateAddress(String? value) {
@@ -181,6 +270,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     };
   }
 
+  String? _validatePhone(String? value) {
+    final phone = value?.trim() ?? '';
+    if (phone.isEmpty) return null;
+    if (phone.length < 6 || phone.length > 30) {
+      return 'Ingresa un teléfono válido.';
+    }
+    return null;
+  }
+
   void _selectFulfillmentType(OrderFulfillmentType nextType) {
     if (_isUpdatingOrder) return;
     if (_fulfillmentType == nextType) return;
@@ -194,6 +292,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         _deliveryLocation = null;
       }
     });
+    unawaited(_refreshQuote());
   }
 
   Future<void> _autoCaptureLocationOnLoad() async {
@@ -305,6 +404,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           _hasVerifiedAvailability = false;
           _availabilityIssues = const <String, String>{};
           _availabilityError = null;
+          _quote = null;
         });
       }
       return false;
@@ -357,6 +457,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         _isCheckingAvailability = false;
         _fulfillmentType = _resolveCompatibleFulfillmentType(_fulfillmentType);
       });
+      if (nextIssues.isEmpty) await _refreshQuote();
       return nextIssues.isEmpty;
     } catch (error) {
       if (!mounted) return false;
@@ -377,6 +478,69 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         );
       }
       return false;
+    }
+  }
+
+  List<OrderItemInput> get _quoteItems => <OrderItemInput>[
+    for (final line in _lines)
+      if (!_availabilityIssues.containsKey(line.product.id))
+        // The catalog price only helps offline fakes; the API ignores it in
+        // quotes and always prices from the catalog.
+        OrderItemInput(
+          productId: line.product.id,
+          quantity: line.quantity,
+          unitPrice: line.product.price,
+        ),
+  ];
+
+  /// Asks the API for the current amounts. Returns the fresh quote, or null
+  /// when it could not be obtained (the reason is kept in [_quoteError]).
+  Future<CatalogQuote?> _refreshQuote() async {
+    final items = _quoteItems;
+    if (items.isEmpty ||
+        (!_isUpdatingOrder && !_hasCompatibleFulfillmentType)) {
+      if (mounted) setState(() => _quote = null);
+      return null;
+    }
+    final sequence = ++_quoteSequence;
+    setState(() {
+      _isQuoting = true;
+      _quoteError = null;
+    });
+    try {
+      final quote = await ref
+          .read(ordersRepositoryProvider)
+          .quoteCatalogOrder(
+            merchantId: widget.commerce.id,
+            fulfillmentType: _effectiveFulfillmentType,
+            items: items,
+          );
+      if (!mounted || sequence != _quoteSequence) return null;
+      setState(() {
+        _isQuoting = false;
+        _quote = quote;
+        _quoteError = null;
+      });
+      return quote;
+    } on OrderCreationException catch (error) {
+      if (!mounted || sequence != _quoteSequence) return null;
+      setState(() {
+        _isQuoting = false;
+        _quote = null;
+        _quoteError = error;
+      });
+      return null;
+    } catch (_) {
+      if (!mounted || sequence != _quoteSequence) return null;
+      setState(() {
+        _isQuoting = false;
+        _quote = null;
+        _quoteError = const OrderCreationException(
+          'No pudimos calcular el total. Intenta nuevamente.',
+          failure: OrderCreationFailure.network,
+        );
+      });
+      return null;
     }
   }
 
@@ -417,6 +581,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       _fulfillmentType = _resolveCompatibleFulfillmentType(_fulfillmentType);
     });
     widget.onCartChanged?.call(List<CheckoutLine>.unmodifiable(_lines));
+    unawaited(_refreshQuote());
   }
 
   String _invalidProductsSummary() {
@@ -450,24 +615,50 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     return 'Uno o más productos ya no están disponibles. Actualiza el carrito y elimina los productos marcados antes de continuar.';
   }
 
-  bool _isAvailabilityConflict(OrderCreationException error) {
-    if (error.failure == OrderCreationFailure.unavailableProducts) return true;
-    final message = error.message.toLowerCase();
-    return message.contains('catalog items not available') ||
-        message.contains('catalog items not found') ||
-        message.contains('unavailable items');
+  /// Validates the declared cash against the accepted total. Null cash means
+  /// the customer did not declare an amount (no change information).
+  num? _readCashAmount({required num total, required bool required}) {
+    final raw = _cashController.text.trim().replaceAll(RegExp(r'[.\s]'), '');
+    if (raw.isEmpty) {
+      if (required) {
+        setState(
+          () => _cashError =
+              'Indica con cuánto vas a pagar: el total ahora es '
+              '${CurrencyFormatter.format(total, _orderCurrency)}.',
+        );
+        throw const _CheckoutValidationException();
+      }
+      setState(() => _cashError = null);
+      return null;
+    }
+    final amount = num.tryParse(raw.replaceAll(',', '.'));
+    if (amount == null || amount <= 0) {
+      setState(() => _cashError = 'Ingresa un monto válido.');
+      throw const _CheckoutValidationException();
+    }
+    if (amount < total) {
+      setState(
+        () => _cashError =
+            'El monto tiene que cubrir el total de '
+            '${CurrencyFormatter.format(total, _orderCurrency)}.',
+      );
+      throw const _CheckoutValidationException();
+    }
+    setState(() => _cashError = null);
+    return amount;
   }
 
   Future<void> _submit() async {
-    if (_isSubmitting || _isCheckingAvailability) return;
+    if (_isSubmitting || _isCheckingAvailability || _isQuoting) return;
 
     if (!_isUpdatingOrder && !_hasCompatibleFulfillmentType) {
       await showGenericErrorDialog(
         context,
         title: 'Modalidad no disponible',
         details:
-            'Los servicios seleccionados no comparten una modalidad de '
-            'atención en común. Separa tu pedido y vuelve a intentar.',
+            _fulfillmentRestrictionMessage ??
+            'Los ítems seleccionados no comparten una modalidad en común. '
+                'Separa tu pedido y vuelve a intentar.',
       );
       return;
     }
@@ -485,6 +676,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     if (!_isUpdatingOrder) {
       final formState = _formKey.currentState;
       if (formState == null || !formState.validate()) return;
+    }
+
+    final acceptedQuote = _quote;
+    if (acceptedQuote == null) {
+      await _showQuoteProblem();
+      return;
     }
 
     setState(() {
@@ -505,111 +702,28 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         }
         return;
       }
-
-      final items = <OrderItemInput>[
-        for (final line in _lines)
-          OrderItemInput(productId: line.product.id, quantity: line.quantity),
-      ];
-      final repository = ref.read(ordersRepositoryProvider);
-      final orderIdToUpdate = widget.orderIdToUpdate?.trim();
-      final orderVersionToUpdate = widget.orderVersionToUpdate;
-      final submittedAddress = _resolveSubmittedAddress();
-      final submittedLocation = _resolveSubmittedLocation(submittedAddress);
-      final result = _isUpdatingOrder
-          ? await repository.addItemsToOrder(
-              orderId: orderIdToUpdate!,
-              expectedVersion: orderVersionToUpdate!,
-              items: items,
-            )
-          : await repository.createOrder(
-              merchantId: widget.commerce.id,
-              fulfillmentType: _fulfillmentType,
-              currency: _orderCurrency,
-              address: submittedAddress,
-              deliveryLocation: submittedLocation,
-              notes: _notesController.text,
-              items: items,
-            );
-
       if (!mounted) return;
+
+      // Revalidation refreshed the quote. Different amounts are not accepted
+      // silently: show them and wait for another confirmation (H04).
+      final currentQuote = _quote;
+      if (currentQuote == null) {
+        await _showQuoteProblem();
+        return;
+      }
+      if (!currentQuote.hasSameAmountsAs(acceptedQuote)) {
+        _acceptedAdditionTotal = null;
+        await _showAmountsChangedDialog();
+        return;
+      }
+
       if (_isUpdatingOrder) {
-        Navigator.of(context).pop(OrderCheckoutResult(creationResult: result));
-        return;
+        await _submitAddition(currentQuote);
+      } else {
+        await _submitCreation(currentQuote);
       }
-
-      final orderId = result.orderId?.trim();
-      if (orderId == null || orderId.isEmpty) {
-        await showGenericErrorDialog(
-          context,
-          title: 'No pudimos confirmar el pedido',
-          details:
-              'El pedido fue enviado, pero no recibimos su identificador. '
-              'Revisa tus pedidos antes de volver a intentarlo.',
-        );
-        return;
-      }
-
-      final normalizedNotes = _notesController.text.trim();
-      final normalizedStatus = result.status?.trim();
-      Navigator.of(context).pop(
-        OrderCheckoutResult(
-          creationResult: result,
-          confirmation: OrderConfirmationData(
-            orderId: orderId,
-            status: normalizedStatus == null || normalizedStatus.isEmpty
-                ? 'CREATED'
-                : normalizedStatus,
-            items: <OrderConfirmationItem>[
-              for (final line in _lines)
-                OrderConfirmationItem(
-                  name: line.product.name,
-                  quantity: line.quantity,
-                  lineTotal: line.lineTotal,
-                ),
-            ],
-            totalAmount: result.totalAmount ?? _total,
-            currency: _orderCurrency,
-            fulfillmentType: _fulfillmentType,
-            merchantName: widget.commerce.name,
-            address: submittedLocation?.addressLabel ?? submittedAddress,
-            notes: normalizedNotes.isEmpty ? null : normalizedNotes,
-            estimatedDeliveryAt: result.estimatedDeliveryAt,
-            estimatedDeliveryMinutes: _fulfillmentType.requiresAddress
-                ? widget.commerce.deliveryMinutes
-                : null,
-          ),
-        ),
-      );
-    } on OrderCreationException catch (error) {
-      if (!mounted) return;
-
-      final cartIsStillAvailable = await _revalidateAvailability();
-      if (!mounted) return;
-      if (!cartIsStillAvailable && _availabilityIssues.isNotEmpty) {
-        await showGenericErrorDialog(
-          context,
-          title: 'Revisa tu carrito',
-          details: _invalidProductsSummary(),
-        );
-        return;
-      }
-
-      if (_isAvailabilityConflict(error)) {
-        await showGenericErrorDialog(
-          context,
-          title: 'Revisa tu carrito',
-          details: _unavailableProductsGuidance(error.unavailableProductIds),
-        );
-        return;
-      }
-
-      await showGenericErrorDialog(
-        context,
-        title: _isUpdatingOrder
-            ? 'Error al actualizar pedido'
-            : 'No pudimos finalizar la compra',
-        details: error.message,
-      );
+    } on _CheckoutValidationException {
+      // The field shows the reason.
     } catch (_) {
       if (!mounted) return;
       await showGenericErrorDialog(
@@ -630,10 +744,326 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
   }
 
+  Future<void> _submitCreation(CatalogQuote quote) async {
+    final accountId = _accountId;
+    if (accountId == null) {
+      await showGenericErrorDialog(
+        context,
+        title: 'Inicia sesión',
+        details: 'Necesitas una sesión activa para enviar el pedido.',
+      );
+      return;
+    }
+    final paymentMethod = _paymentMethod;
+    if (paymentMethod == null) {
+      await showGenericErrorDialog(
+        context,
+        title: 'Elige cómo vas a pagar',
+        details: 'Selecciona efectivo o transferencia para continuar.',
+      );
+      return;
+    }
+    final cashAmount = paymentMethod == OrderPaymentMethod.cash
+        ? _readCashAmount(total: quote.total, required: false)
+        : null;
+    final submittedAddress = _resolveSubmittedAddress();
+    final payload = buildCatalogOrderPayload(
+      CatalogOrderDraft(
+        merchantId: widget.commerce.id,
+        quote: quote,
+        address: submittedAddress,
+        deliveryLocation: _resolveSubmittedLocation(submittedAddress),
+        addressReference: _referenceController.text,
+        contactPhone: _phoneController.text,
+        payment: OrderPaymentSelection(
+          method: paymentMethod,
+          cashAmount: cashAmount,
+        ),
+        notes: _notesController.text,
+      ),
+    );
+
+    final outcome = await ref
+        .read(orderSubmissionServiceProvider)
+        .submit(
+          accountId: accountId,
+          kind: OrderCreationKind.catalog,
+          payload: payload,
+          summary: OrderAttemptSummary(
+            title: widget.commerce.name,
+            merchantId: widget.commerce.id,
+            totalAmount: quote.total,
+            currency: quote.currency,
+          ),
+        );
+    if (!mounted) return;
+    await _handleCreationOutcome(outcome, quote: quote);
+  }
+
+  Future<void> _handleCreationOutcome(
+    OrderSubmissionOutcome outcome, {
+    CatalogQuote? quote,
+  }) async {
+    switch (outcome) {
+      case OrderSubmissionCreated(:final result):
+        setState(() => _pendingAttempt = null);
+        ref.invalidate(ordersHistoryViewModelProvider);
+        _popWithCreatedOrder(result, quote);
+      case OrderSubmissionRejected(:final error):
+        await _handleRejectedCreation(error);
+      case OrderSubmissionUncertain() ||
+          OrderSubmissionBlocked() ||
+          OrderSubmissionExpired():
+        final pending = switch (outcome) {
+          OrderSubmissionUncertain(:final attempt) => attempt,
+          OrderSubmissionBlocked(:final pending) => pending,
+          OrderSubmissionExpired(:final attempt) => attempt,
+          _ => null,
+        };
+        setState(() => _pendingAttempt = pending);
+        await showSubmissionOutcomeDialog(context, outcome);
+    }
+  }
+
+  Future<void> _handleRejectedCreation(OrderCreationException error) async {
+    switch (error.failure) {
+      case OrderCreationFailure.amountsChanged:
+        final quote = error.quote;
+        if (quote != null) {
+          setState(() => _quote = quote);
+        } else {
+          await _refreshQuote();
+        }
+        if (!mounted) return;
+        await _showAmountsChangedDialog();
+      case OrderCreationFailure.unavailableProducts:
+        await _revalidateAvailability();
+        if (!mounted) return;
+        await showGenericErrorDialog(
+          context,
+          title: 'Revisa tu carrito',
+          details: _availabilityIssues.isNotEmpty
+              ? _invalidProductsSummary()
+              : _unavailableProductsGuidance(error.unavailableProductIds),
+        );
+      case OrderCreationFailure.cashAmountTooLow:
+        setState(() => _cashError = error.message);
+      default:
+        await _refreshQuote();
+        if (!mounted) return;
+        await showGenericErrorDialog(
+          context,
+          title: _rejectionTitle(error.failure),
+          details: error.message,
+        );
+    }
+  }
+
+  String _rejectionTitle(OrderCreationFailure failure) => switch (failure) {
+    OrderCreationFailure.merchantClosed => 'El comercio está cerrado',
+    OrderCreationFailure.merchantUnavailable => 'Comercio no disponible',
+    OrderCreationFailure.fulfillmentNotAllowed ||
+    OrderCreationFailure.invalidFulfillmentMode => 'Modalidad no disponible',
+    OrderCreationFailure.currencyNotSupported => 'Moneda no admitida',
+    _ =>
+      _isUpdatingOrder
+          ? 'Error al actualizar pedido'
+          : 'No pudimos finalizar la compra',
+  };
+
+  Future<void> _showAmountsChangedDialog() {
+    final total = _displayedTotal;
+    return showGenericErrorDialog(
+      context,
+      title: 'Los importes cambiaron',
+      details: total == null
+          ? 'Revisa el detalle actualizado antes de confirmar.'
+          : 'El nuevo total es ${CurrencyFormatter.format(total, _orderCurrency)}. '
+                'Revisa el detalle y vuelve a confirmar para aceptarlo.',
+      acceptLabel: 'Revisar',
+    );
+  }
+
+  Future<void> _showQuoteProblem() {
+    final error = _quoteError;
+    return showGenericErrorDialog(
+      context,
+      title: error == null
+          ? 'Calculando el total'
+          : _rejectionTitle(error.failure),
+      details:
+          error?.message ??
+          'Espera a que se calcule el total antes de confirmar.',
+    );
+  }
+
+  Future<void> _submitAddition(CatalogQuote quote) async {
+    final order = _orderToUpdate;
+    final total = _displayedTotal;
+    if (order == null || total == null || order.version == null) {
+      await showGenericErrorDialog(
+        context,
+        title: 'Error al actualizar pedido',
+        details:
+            _orderToUpdateError ??
+            'No pudimos leer el pedido actual. Vuelve al detalle e intenta nuevamente.',
+      );
+      return;
+    }
+    final payment = _additionNeedsNewCash
+        ? OrderPaymentSelection(
+            method: OrderPaymentMethod.cash,
+            cashAmount: _readCashAmount(total: total, required: true),
+          )
+        : null;
+    try {
+      final result = await ref
+          .read(ordersRepositoryProvider)
+          .addItemsToOrder(
+            orderId: order.id,
+            expectedVersion: order.version!,
+            items: <OrderItemInput>[
+              for (final line in quote.lines)
+                OrderItemInput(
+                  productId: line.productId,
+                  quantity: line.quantity,
+                  unitPrice: line.unitPrice,
+                ),
+            ],
+            acceptedTotal: total,
+            acceptedCurrency: quote.currency,
+            payment: payment,
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop(OrderCheckoutResult(creationResult: result));
+    } on OrderCreationException catch (error) {
+      if (!mounted) return;
+      switch (error.failure) {
+        case OrderCreationFailure.amountsChanged:
+          final preview = error.preview;
+          setState(() => _acceptedAdditionTotal = preview?.newTotal);
+          if (preview == null) await _refreshQuote();
+          if (!mounted) return;
+          await _showAmountsChangedDialog();
+        case OrderCreationFailure.cashAmountTooLow:
+          await _loadOrderToUpdate();
+          final requiredTotal = error.requiredTotal ?? total;
+          setState(
+            () => _cashError =
+                'El monto tiene que cubrir el total de '
+                '${CurrencyFormatter.format(requiredTotal, _orderCurrency)}.',
+          );
+        case OrderCreationFailure.versionConflict:
+          await _loadOrderToUpdate();
+          if (!mounted) return;
+          await showGenericErrorDialog(
+            context,
+            title: 'El pedido cambió',
+            details:
+                'Actualizamos el pedido. Revisa el nuevo total y vuelve a confirmar.',
+          );
+        default:
+          await showGenericErrorDialog(
+            context,
+            title: _rejectionTitle(error.failure),
+            details: error.message,
+          );
+      }
+    }
+  }
+
+  void _popWithCreatedOrder(OrderCreationResult result, CatalogQuote? quote) {
+    final orderId = result.orderId?.trim();
+    if (orderId == null || orderId.isEmpty) return;
+    final createdOrder = result.order;
+    final normalizedNotes = _notesController.text.trim();
+    final normalizedStatus = result.status?.trim();
+    final submittedAddress = _resolveSubmittedAddress();
+    Navigator.of(context).pop(
+      OrderCheckoutResult(
+        creationResult: result,
+        confirmation: OrderConfirmationData(
+          orderId: orderId,
+          status: normalizedStatus == null || normalizedStatus.isEmpty
+              ? 'CREATED'
+              : normalizedStatus,
+          items: createdOrder != null && createdOrder.items.isNotEmpty
+              ? <OrderConfirmationItem>[
+                  for (final item in createdOrder.items)
+                    OrderConfirmationItem(
+                      name: _lineName(item.productId, item.productName),
+                      quantity: item.quantity,
+                      lineTotal:
+                          item.lineTotal ??
+                          (item.unitPrice ?? 0) * item.quantity,
+                    ),
+                ]
+              : <OrderConfirmationItem>[
+                  for (final line in quote?.lines ?? const <CatalogQuoteLine>[])
+                    OrderConfirmationItem(
+                      name: _lineName(line.productId, line.name),
+                      quantity: line.quantity,
+                      lineTotal: line.lineTotal.toDouble(),
+                    ),
+                ],
+          totalAmount: (result.totalAmount ?? quote?.total ?? 0).toDouble(),
+          currency: result.currency ?? quote?.currency ?? _orderCurrency,
+          fulfillmentType: _fulfillmentType,
+          merchantName: widget.commerce.name,
+          address:
+              createdOrder?.address ??
+              _resolveSubmittedLocation(submittedAddress)?.addressLabel ??
+              submittedAddress,
+          notes: normalizedNotes.isEmpty ? null : normalizedNotes,
+          estimatedDeliveryAt: result.estimatedDeliveryAt,
+          subtotal: createdOrder?.subtotal ?? quote?.subtotal.toDouble(),
+          deliveryFee:
+              createdOrder?.deliveryFee ?? quote?.deliveryFee.toDouble(),
+          paymentMethod: createdOrder?.paymentMethod ?? _paymentMethod,
+          cashAmount: createdOrder?.cashAmount,
+          changeDue: createdOrder?.changeDue,
+          contactPhone: createdOrder?.contactPhone,
+          addressReference: createdOrder?.addressReference,
+        ),
+      ),
+    );
+  }
+
+  String _lineName(String productId, String fallback) {
+    for (final line in _lines) {
+      if (line.product.id == productId) return line.product.name;
+    }
+    return fallback;
+  }
+
+  /// Resends the pending attempt as it is (same key, same body).
+  Future<void> _verifyPendingAttempt() async {
+    if (_isResolvingAttempt) return;
+    setState(() => _isResolvingAttempt = true);
+    try {
+      final remaining = await verifyPendingOrderAttempt(context, ref);
+      if (mounted) setState(() => _pendingAttempt = remaining);
+    } finally {
+      if (mounted) setState(() => _isResolvingAttempt = false);
+    }
+  }
+
+  Future<void> _reviewPendingAttempt() async {
+    final attempt = _pendingAttempt;
+    if (attempt == null || _isResolvingAttempt) return;
+    setState(() => _isResolvingAttempt = true);
+    try {
+      final discarded = await reviewPendingOrderAttempt(context, ref, attempt);
+      if (discarded && mounted) setState(() => _pendingAttempt = null);
+    } finally {
+      if (mounted) setState(() => _isResolvingAttempt = false);
+    }
+  }
+
   bool _canUpdateOrderVersion() {
     final orderId = widget.orderIdToUpdate?.trim();
     if (orderId == null || orderId.isEmpty) return false;
-    return widget.orderVersionToUpdate != null;
+    return widget.orderVersionToUpdate != null && _orderToUpdate != null;
   }
 
   String get _addressTitle {
@@ -644,18 +1074,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     };
   }
 
-  String get _addressHint {
-    return switch (_itemProfile) {
-      _CheckoutItemProfile.products => 'Se completa con tu ubicación actual',
-      _CheckoutItemProfile.services => 'Se completa con tu ubicación actual',
-      _CheckoutItemProfile.mixed => 'Se completa con tu ubicación actual',
-    };
-  }
+  String get _addressHint => 'Se completa con tu ubicación actual';
 
   @override
   Widget build(BuildContext context) {
-    final totalLabel = _isUpdatingOrder ? 'Ítems' : 'Total';
-    final totalAmount = _isUpdatingOrder ? _subtotal : _total;
+    final totalLabel = _isUpdatingOrder ? 'Nuevo total' : 'Total';
+    final totalAmount = _displayedTotal;
     final confirmLabel = _isUpdatingOrder
         ? 'Agregar al pedido'
         : 'Finalizar compra';
@@ -664,11 +1088,16 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         _hasVerifiedAvailability &&
         !_isCheckingAvailability &&
         _availabilityIssues.isEmpty;
+    final blockedByAttempt = !_isUpdatingOrder && _pendingAttempt != null;
     final canConfirm =
         hasValidCart &&
+        _quote != null &&
+        !_isQuoting &&
+        !blockedByAttempt &&
         (_isUpdatingOrder
             ? _canUpdateOrderVersion()
             : _hasCompatibleFulfillmentType);
+    final busy = _isSubmitting || _isCheckingAvailability || _isQuoting;
 
     return Scaffold(
       appBar: AppBar(
@@ -682,6 +1111,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             padding: appKeyboardAwareScrollPadding(context, AppInsets.listPage),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
+              if (blockedByAttempt) ...[
+                PendingOrderAttemptCard(
+                  attempt: _pendingAttempt!,
+                  isBusy: _isResolvingAttempt,
+                  onVerify: _verifyPendingAttempt,
+                  onReview: _reviewPendingAttempt,
+                ),
+                const SizedBox(height: 12),
+              ],
               _CommerceCard(commerce: widget.commerce),
               const SizedBox(height: 12),
               _CheckoutAvailabilityCard(
@@ -692,19 +1130,49 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 enabled: !_isSubmitting,
                 onRefresh: _revalidateAvailability,
               ),
+              if (_quoteError != null && !_isQuoting) ...[
+                const SizedBox(height: 12),
+                _QuoteProblemCard(
+                  error: _quoteError!,
+                  onRetry: _isSubmitting ? null : _refreshQuote,
+                ),
+              ],
               const SizedBox(height: 12),
               _CheckoutItemsCard(
                 lines: _lines,
-                showDeliveryFee: _shouldChargeDeliveryFee,
+                quote: _quote,
+                isQuoting: _isQuoting,
+                isUpdatingOrder: _isUpdatingOrder,
+                currentOrderTotal: _orderToUpdate?.totalAmount,
+                newOrderTotal: _isUpdatingOrder ? _displayedTotal : null,
+                currency: _orderCurrency,
                 availabilityIssues: _availabilityIssues,
                 enabled: !_isSubmitting && !_isCheckingAvailability,
                 onRemoveUnavailable: _removeUnavailableProduct,
               ),
+              if (_isUpdatingOrder) ...[
+                const SizedBox(height: 12),
+                _FixedFulfillmentCard(
+                  order: _orderToUpdate,
+                  errorMessage: _orderToUpdateError,
+                ),
+                if (_additionNeedsNewCash) ...[
+                  const SizedBox(height: 12),
+                  _CashUpdateCard(
+                    controller: _cashController,
+                    errorText: _cashError,
+                    declaredCash: _orderToUpdate?.cashAmount,
+                    total: _displayedTotal,
+                    currency: _orderCurrency,
+                    enabled: !_isSubmitting,
+                  ),
+                ],
+              ],
               if (!_isUpdatingOrder) ...[
                 const SizedBox(height: 12),
                 _FulfillmentTypeCard(
                   selectedType: _fulfillmentType,
-                  enabled: !_isSubmitting && !_isCheckingAvailability,
+                  enabled: !busy,
                   itemProfile: _itemProfile,
                   allowsDelivery: _supportsDeliveryFulfillment,
                   allowsPickup: _supportsPickupFulfillment,
@@ -713,108 +1181,39 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 ),
                 if (_fulfillmentType.requiresAddress) ...[
                   const SizedBox(height: 12),
-                  Card(
-                    child: Padding(
-                      padding: AppInsets.card,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  Icons.location_on_outlined,
-                                  color: Theme.of(context).colorScheme.primary,
-                                  size: 18,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  _addressTitle,
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleMedium,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          // Solo GPS: este campo no abre el teclado.
-                          AppInputSurface(
-                            child: TextFormField(
-                              key: const ValueKey('checkout_address'),
-                              controller: _addressController,
-                              minLines: 1,
-                              maxLines: 4,
-                              decoration: InputDecoration(
-                                labelText: 'Dirección',
-                                hintText: _addressHint,
-                                helperText: _deliveryLocation == null
-                                    ? 'Usa el botón para seleccionar tu ubicación.'
-                                    : 'Ubicación lista para usar.',
-                              ),
-                              validator: _validateAddress,
-                              readOnly: true,
-                              showCursor: false,
-                              enabled: !_isSubmitting && !_isRequestingLocation,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          OutlinedButton.icon(
-                            key: const ValueKey(
-                              'checkout_use_current_location_button',
-                            ),
-                            onPressed: _isSubmitting || _isRequestingLocation
-                                ? null
-                                : _captureCurrentLocation,
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(48),
-                            ),
-                            icon: _isRequestingLocation
-                                ? const SizedBox.square(
-                                    dimension: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.my_location_rounded),
-                            label: Text(
-                              _isRequestingLocation
-                                  ? 'Obteniendo ubicación...'
-                                  : _deliveryLocation == null
-                                  ? 'Usar mi ubicación actual'
-                                  : 'Actualizar ubicación actual',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                          if (_deliveryLocation != null) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              'Usaremos el punto seleccionado como destino.',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: _clearCapturedLocation,
-                                child: const Text('Quitar ubicación'),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+                  _AddressCard(
+                    title: _addressTitle,
+                    hint: _addressHint,
+                    controller: _addressController,
+                    referenceController: _referenceController,
+                    hasLocation: _deliveryLocation != null,
+                    isRequestingLocation: _isRequestingLocation,
+                    enabled: !_isSubmitting,
+                    validator: _validateAddress,
+                    onCaptureLocation: _captureCurrentLocation,
+                    onClearLocation: _clearCapturedLocation,
                   ),
                 ],
+                const SizedBox(height: 12),
+                _ContactCard(
+                  controller: _phoneController,
+                  enabled: !_isSubmitting,
+                  validator: _validatePhone,
+                ),
+                const SizedBox(height: 12),
+                _PaymentCard(
+                  method: _paymentMethod,
+                  cashController: _cashController,
+                  cashError: _cashError,
+                  total: _quote?.total,
+                  currency: _orderCurrency,
+                  enabled: !_isSubmitting,
+                  onMethodChanged: (method) => setState(() {
+                    _paymentMethod = method;
+                    _cashError = null;
+                  }),
+                  onCashChanged: () => setState(() => _cashError = null),
+                ),
                 const SizedBox(height: 12),
                 _CheckoutNotesCard(
                   controller: _notesController,
@@ -835,7 +1234,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           children: [
             Text(totalLabel, style: Theme.of(context).textTheme.titleSmall),
             Text(
-              CurrencyFormatter.formatGuarani(totalAmount),
+              totalAmount == null
+                  ? (_isQuoting ? 'Calculando…' : '—')
+                  : CurrencyFormatter.format(totalAmount, _orderCurrency),
+              key: const ValueKey('checkout_total_amount'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ],
@@ -847,7 +1249,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Theme.of(context).colorScheme.onPrimary,
           ),
-          child: _isSubmitting || _isCheckingAvailability
+          child: busy
               ? SizedBox.square(
                   dimension: 16,
                   child: CircularProgressIndicator(
@@ -862,12 +1264,18 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       ? 'Carrito vacío'
                       : _availabilityIssues.isNotEmpty
                       ? 'Revisa el carrito'
+                      : blockedByAttempt
+                      ? 'Verifica el pedido anterior'
                       : confirmLabel,
                 ),
         ),
       ),
     );
   }
+}
+
+class _CheckoutValidationException implements Exception {
+  const _CheckoutValidationException();
 }
 
 class _FulfillmentTypeCard extends StatelessWidget {
@@ -1358,33 +1766,478 @@ class _CheckoutAvailabilityCard extends StatelessWidget {
   }
 }
 
+class _QuoteProblemCard extends StatelessWidget {
+  const _QuoteProblemCard({required this.error, required this.onRetry});
+
+  final OrderCreationException error;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final title = switch (error.failure) {
+      OrderCreationFailure.merchantClosed => 'El comercio está cerrado',
+      OrderCreationFailure.merchantUnavailable => 'Comercio no disponible',
+      OrderCreationFailure.fulfillmentNotAllowed ||
+      OrderCreationFailure.invalidFulfillmentMode => 'Modalidad no disponible',
+      OrderCreationFailure.currencyNotSupported => 'Moneda no admitida',
+      OrderCreationFailure.unavailableProducts =>
+        'Hay productos no disponibles',
+      _ => 'No pudimos calcular el total',
+    };
+    return Card(
+      key: const ValueKey('checkout_quote_problem'),
+      child: Padding(
+        padding: AppInsets.card,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline_rounded, color: theme.colorScheme.error),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(error.message, style: theme.textTheme.bodySmall),
+                  TextButton.icon(
+                    key: const ValueKey('checkout_quote_retry'),
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Volver a calcular'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddressCard extends StatelessWidget {
+  const _AddressCard({
+    required this.title,
+    required this.hint,
+    required this.controller,
+    required this.referenceController,
+    required this.hasLocation,
+    required this.isRequestingLocation,
+    required this.enabled,
+    required this.validator,
+    required this.onCaptureLocation,
+    required this.onClearLocation,
+  });
+
+  final String title;
+  final String hint;
+  final TextEditingController controller;
+  final TextEditingController referenceController;
+  final bool hasLocation;
+  final bool isRequestingLocation;
+  final bool enabled;
+  final FormFieldValidator<String> validator;
+  final VoidCallback onCaptureLocation;
+  final VoidCallback onClearLocation;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: AppInsets.card,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.location_on_outlined,
+                    color: theme.colorScheme.primary,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(title, style: theme.textTheme.titleMedium),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // Solo GPS: este campo no abre el teclado.
+            AppInputSurface(
+              child: TextFormField(
+                key: const ValueKey('checkout_address'),
+                controller: controller,
+                minLines: 1,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: 'Dirección',
+                  hintText: hint,
+                  helperText: hasLocation
+                      ? 'Ubicación lista para usar.'
+                      : 'Usa el botón para seleccionar tu ubicación.',
+                ),
+                validator: validator,
+                readOnly: true,
+                showCursor: false,
+                enabled: enabled && !isRequestingLocation,
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const ValueKey('checkout_use_current_location_button'),
+              onPressed: !enabled || isRequestingLocation
+                  ? null
+                  : onCaptureLocation,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              icon: isRequestingLocation
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location_rounded),
+              label: Text(
+                isRequestingLocation
+                    ? 'Obteniendo ubicación...'
+                    : hasLocation
+                    ? 'Actualizar ubicación actual'
+                    : 'Usar mi ubicación actual',
+                textAlign: TextAlign.center,
+              ),
+            ),
+            if (hasLocation) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Usaremos el punto seleccionado como destino.',
+                style: theme.textTheme.bodySmall,
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: onClearLocation,
+                  child: const Text('Quitar ubicación'),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            AppFocusScrollField(
+              child: TextFormField(
+                key: const ValueKey('checkout_address_reference'),
+                controller: referenceController,
+                maxLength: 255,
+                maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                decoration: const InputDecoration(
+                  labelText: 'Referencia (opcional)',
+                  hintText: 'Ej: portón negro, piso 2, departamento B',
+                ),
+                enabled: enabled,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ContactCard extends StatelessWidget {
+  const _ContactCard({
+    required this.controller,
+    required this.enabled,
+    required this.validator,
+  });
+
+  final TextEditingController controller;
+  final bool enabled;
+  final FormFieldValidator<String> validator;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: AppInsets.card,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Contacto para este pedido',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Lo verán el comercio y el repartidor. Si lo cambias aquí, '
+              'tu perfil no se modifica.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            AppFocusScrollField(
+              child: TextFormField(
+                key: const ValueKey('checkout_contact_phone'),
+                controller: controller,
+                keyboardType: TextInputType.phone,
+                maxLength: 30,
+                decoration: const InputDecoration(
+                  labelText: 'Teléfono de contacto',
+                  hintText: 'Ej: 0981 123 456',
+                ),
+                validator: validator,
+                enabled: enabled,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PaymentCard extends StatelessWidget {
+  const _PaymentCard({
+    required this.method,
+    required this.cashController,
+    required this.cashError,
+    required this.total,
+    required this.currency,
+    required this.enabled,
+    required this.onMethodChanged,
+    required this.onCashChanged,
+  });
+
+  final OrderPaymentMethod? method;
+  final TextEditingController cashController;
+  final String? cashError;
+  final num? total;
+  final String currency;
+  final bool enabled;
+  final ValueChanged<OrderPaymentMethod> onMethodChanged;
+  final VoidCallback onCashChanged;
+
+  num? get _declaredCash {
+    final raw = cashController.text.trim().replaceAll(RegExp(r'[.\s]'), '');
+    if (raw.isEmpty) return null;
+    return num.tryParse(raw.replaceAll(',', '.'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cash = _declaredCash;
+    final total = this.total;
+    // Change is an estimate from the server quote until the order exists.
+    final change = cash != null && total != null && cash >= total
+        ? cash - total
+        : null;
+    return Card(
+      key: const ValueKey('checkout_payment_card'),
+      child: Padding(
+        padding: AppInsets.card,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('¿Cómo vas a pagar?', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (final option in OrderPaymentMethod.values) ...[
+                  if (option != OrderPaymentMethod.values.first)
+                    const SizedBox(width: 10),
+                  Expanded(
+                    child: _FulfillmentOptionCard(
+                      key: ValueKey('checkout_payment_${option.name}'),
+                      selected: method == option,
+                      enabled: enabled,
+                      icon: option == OrderPaymentMethod.cash
+                          ? Icons.payments_outlined
+                          : Icons.account_balance_outlined,
+                      title: option.label,
+                      subtitle: option == OrderPaymentMethod.cash
+                          ? 'Al recibir'
+                          : 'Coordinas el pago',
+                      onTap: () => onMethodChanged(option),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (method == OrderPaymentMethod.transfer) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Elegir transferencia no confirma el pago: el comercio te '
+                'indicará cómo realizarla.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (method == OrderPaymentMethod.cash) ...[
+              const SizedBox(height: 12),
+              AppFocusScrollField(
+                child: TextFormField(
+                  key: const ValueKey('checkout_cash_amount'),
+                  controller: cashController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  decoration: InputDecoration(
+                    labelText: '¿Con cuánto pagás? (opcional)',
+                    hintText: total == null
+                        ? null
+                        : 'Mínimo ${CurrencyFormatter.format(total, currency)}',
+                    errorText: cashError,
+                  ),
+                  onChanged: (_) => onCashChanged(),
+                  enabled: enabled,
+                ),
+              ),
+              if (change != null && cashError == null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Vuelto estimado: ${CurrencyFormatter.format(change, currency)}',
+                  key: const ValueKey('checkout_change_due'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CashUpdateCard extends StatelessWidget {
+  const _CashUpdateCard({
+    required this.controller,
+    required this.errorText,
+    required this.declaredCash,
+    required this.total,
+    required this.currency,
+    required this.enabled,
+  });
+
+  final TextEditingController controller;
+  final String? errorText;
+  final double? declaredCash;
+  final num? total;
+  final String currency;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cash = declaredCash;
+    final total = this.total;
+    return Card(
+      key: const ValueKey('checkout_cash_update_card'),
+      child: Padding(
+        padding: AppInsets.card,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Actualiza tu efectivo', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Indicaste que pagarías con '
+              '${cash == null ? '-' : CurrencyFormatter.format(cash, currency)}, '
+              'pero el nuevo total es '
+              '${total == null ? '-' : CurrencyFormatter.format(total, currency)}.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            AppFocusScrollField(
+              child: TextFormField(
+                key: const ValueKey('checkout_cash_amount'),
+                controller: controller,
+                keyboardType: TextInputType.number,
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
+                decoration: InputDecoration(
+                  labelText: '¿Con cuánto pagás?',
+                  errorText: errorText,
+                ),
+                enabled: enabled,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FixedFulfillmentCard extends StatelessWidget {
+  const _FixedFulfillmentCard({required this.order, this.errorMessage});
+
+  final OrderDetail? order;
+  final String? errorMessage;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final order = this.order;
+    return Card(
+      key: const ValueKey('checkout_fixed_fulfillment'),
+      child: Padding(
+        padding: AppInsets.card,
+        child: Text(
+          errorMessage ??
+              (order == null
+                  ? 'Cargando el pedido actual…'
+                  : 'Modalidad del pedido: ${order.fulfillmentType.label}. '
+                        'Solo puedes agregar ítems disponibles en esta modalidad.'),
+          style: theme.textTheme.bodyMedium,
+        ),
+      ),
+    );
+  }
+}
+
 class _CheckoutItemsCard extends StatelessWidget {
   const _CheckoutItemsCard({
     required this.lines,
-    required this.showDeliveryFee,
+    required this.quote,
+    required this.isQuoting,
+    required this.isUpdatingOrder,
+    required this.currentOrderTotal,
+    required this.newOrderTotal,
+    required this.currency,
     required this.availabilityIssues,
     required this.enabled,
     required this.onRemoveUnavailable,
   });
 
-  static const double _deliveryFee = 7000;
-
   final List<CheckoutLine> lines;
-  final bool showDeliveryFee;
+  final CatalogQuote? quote;
+  final bool isQuoting;
+  final bool isUpdatingOrder;
+  final double? currentOrderTotal;
+  final num? newOrderTotal;
+  final String currency;
   final Map<String, String> availabilityIssues;
   final bool enabled;
   final ValueChanged<String> onRemoveUnavailable;
 
+  String _money(num? amount) {
+    if (amount == null) return isQuoting ? 'Calculando…' : '—';
+    return CurrencyFormatter.format(amount, currency);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final subtotal = lines
-        .where((line) => !availabilityIssues.containsKey(line.product.id))
-        .fold<double>(
-          0,
-          (sum, line) => sum + (line.product.price * line.quantity),
-        );
-    final total = showDeliveryFee ? subtotal + _deliveryFee : subtotal;
+    final quote = this.quote;
 
     return Card(
       child: Padding(
@@ -1398,117 +2251,31 @@ class _CheckoutItemsCard extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    color: theme.colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
                     Icons.receipt_long_outlined,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    color: theme.colorScheme.onSurfaceVariant,
                     size: 18,
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text('Tu pedido', style: theme.textTheme.titleMedium),
+                Text(
+                  isUpdatingOrder ? 'Ítems a agregar' : 'Tu pedido',
+                  style: theme.textTheme.titleMedium,
+                ),
               ],
             ),
             const SizedBox(height: 12),
             for (final line in lines)
-              Container(
-                key: ValueKey('checkout_line_${line.product.id}'),
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: availabilityIssues.containsKey(line.product.id)
-                    ? const EdgeInsets.all(10)
-                    : EdgeInsets.zero,
-                decoration: availabilityIssues.containsKey(line.product.id)
-                    ? BoxDecoration(
-                        color: theme.colorScheme.errorContainer.withValues(
-                          alpha: 0.42,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      )
-                    : null,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Icon(
-                        line.product.type.isService
-                            ? Icons.calendar_month_rounded
-                            : Icons.shopping_bag_outlined,
-                        size: 16,
-                        color: availabilityIssues.containsKey(line.product.id)
-                            ? theme.colorScheme.error
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _lineTitle(line),
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          if (line.product.type.isService &&
-                              line.product.serviceDurationMinutes != null &&
-                              line.product.serviceDurationMinutes! > 0)
-                            Text(
-                              'Duración estimada: ${line.product.serviceDurationMinutes} min',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          if (line.product.type.isService)
-                            Text(
-                              'Modalidad: ${line.product.serviceMode.label}',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          if (availabilityIssues[line.product.id]
-                              case final issue?) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              issue,
-                              key: ValueKey(
-                                'checkout_unavailable_${line.product.id}',
-                              ),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.error,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            TextButton.icon(
-                              key: ValueKey(
-                                'checkout_remove_unavailable_${line.product.id}',
-                              ),
-                              onPressed: enabled
-                                  ? () => onRemoveUnavailable(line.product.id)
-                                  : null,
-                              style: TextButton.styleFrom(
-                                foregroundColor: theme.colorScheme.error,
-                                padding: EdgeInsets.zero,
-                                minimumSize: const Size(44, 44),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              icon: const Icon(
-                                Icons.remove_shopping_cart_outlined,
-                                size: 17,
-                              ),
-                              label: const Text('Eliminar del carrito'),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (!availabilityIssues.containsKey(line.product.id))
-                      Text(
-                        CurrencyFormatter.formatGuarani(line.lineTotal),
-                        style: theme.textTheme.titleSmall,
-                      ),
-                  ],
-                ),
+              _CheckoutLineRow(
+                line: line,
+                quotedLine: quote?.lineFor(line.product.id),
+                issue: availabilityIssues[line.product.id],
+                amountText: _money(quote?.lineFor(line.product.id)?.lineTotal),
+                enabled: enabled,
+                onRemoveUnavailable: onRemoveUnavailable,
               ),
             if (lines.isEmpty)
               Padding(
@@ -1520,40 +2287,185 @@ class _CheckoutItemsCard extends StatelessWidget {
                 ),
               ),
             const Divider(),
-            _SummaryRow(
-              label: 'Subtotal',
-              value: CurrencyFormatter.formatGuarani(subtotal),
-            ),
-            if (showDeliveryFee) ...[
+            if (isUpdatingOrder) ...[
+              _SummaryRow(
+                label: 'Total actual del pedido',
+                value: _money(currentOrderTotal),
+              ),
+              const SizedBox(height: 4),
+              _SummaryRow(label: 'Agregás', value: _money(quote?.subtotal)),
               const SizedBox(height: 4),
               _SummaryRow(
-                label: 'Envío',
-                value: CurrencyFormatter.formatGuarani(_deliveryFee),
+                key: const ValueKey('checkout_new_total'),
+                label: 'Nuevo total',
+                value: _money(newOrderTotal),
+                isEmphasized: true,
               ),
+              const SizedBox(height: 4),
+              Text(
+                'Los ítems que ya pediste mantienen su precio.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ] else ...[
+              _SummaryRow(
+                key: const ValueKey('checkout_subtotal'),
+                label: 'Subtotal',
+                value: _money(quote?.subtotal),
+              ),
+              const SizedBox(height: 4),
+              _SummaryRow(
+                key: const ValueKey('checkout_delivery_fee'),
+                label: quote?.fulfillmentType.requiresAddress == false
+                    ? 'Envío (retiro en local)'
+                    : 'Envío',
+                value: _money(quote?.deliveryFee),
+              ),
+              const SizedBox(height: 4),
+              _SummaryRow(
+                key: const ValueKey('checkout_total_row'),
+                label: 'Total',
+                value: _money(quote?.total),
+                isEmphasized: true,
+              ),
+              if (quote != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Importes calculados por el comercio. Si cambian antes de '
+                  'confirmar, te pediremos aceptarlos de nuevo.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
             ],
-            const SizedBox(height: 4),
-            _SummaryRow(
-              label: showDeliveryFee ? 'Total' : 'Ítems',
-              value: CurrencyFormatter.formatGuarani(total),
-              isEmphasized: true,
-            ),
           ],
         ),
       ),
     );
   }
+}
 
-  String _lineTitle(CheckoutLine line) {
+class _CheckoutLineRow extends StatelessWidget {
+  const _CheckoutLineRow({
+    required this.line,
+    required this.quotedLine,
+    required this.issue,
+    required this.amountText,
+    required this.enabled,
+    required this.onRemoveUnavailable,
+  });
+
+  final CheckoutLine line;
+  final CatalogQuoteLine? quotedLine;
+  final String? issue;
+  final String amountText;
+  final bool enabled;
+  final ValueChanged<String> onRemoveUnavailable;
+
+  String get _title {
     if (line.product.type.isService) {
-      if (line.quantity <= 1) return 'Reserva • ${line.product.name}';
-      return '${line.quantity} reservas • ${line.product.name}';
+      // Informative only: the order does not book a time slot (F01/F05).
+      if (line.quantity <= 1) return 'Servicio • ${line.product.name}';
+      return '${line.quantity} servicios • ${line.product.name}';
     }
     return '${line.quantity} x ${line.product.name}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final issue = this.issue;
+    final hasIssue = issue != null;
+    return Container(
+      key: ValueKey('checkout_line_${line.product.id}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: hasIssue ? const EdgeInsets.all(10) : EdgeInsets.zero,
+      decoration: hasIssue
+          ? BoxDecoration(
+              color: theme.colorScheme.errorContainer.withValues(alpha: 0.42),
+              borderRadius: BorderRadius.circular(12),
+            )
+          : null,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              line.product.type.isService
+                  ? Icons.calendar_month_rounded
+                  : Icons.shopping_bag_outlined,
+              size: 16,
+              color: hasIssue
+                  ? theme.colorScheme.error
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_title, style: theme.textTheme.bodyMedium),
+                if (line.product.type.isService &&
+                    line.product.serviceDurationMinutes != null &&
+                    line.product.serviceDurationMinutes! > 0)
+                  Text(
+                    'Duración estimada: ${line.product.serviceDurationMinutes} min',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                if (line.product.hasExplicitServiceMode)
+                  Text(
+                    'Modalidad: ${line.product.serviceMode.label}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                if (issue != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    issue,
+                    key: ValueKey('checkout_unavailable_${line.product.id}'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: ValueKey(
+                      'checkout_remove_unavailable_${line.product.id}',
+                    ),
+                    onPressed: enabled
+                        ? () => onRemoveUnavailable(line.product.id)
+                        : null,
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(44, 44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(
+                      Icons.remove_shopping_cart_outlined,
+                      size: 17,
+                    ),
+                    label: const Text('Eliminar del carrito'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (!hasIssue)
+            Text(
+              amountText,
+              key: ValueKey('checkout_line_total_${line.product.id}'),
+              style: theme.textTheme.titleSmall,
+            ),
+        ],
+      ),
+    );
   }
 }
 
 class _SummaryRow extends StatelessWidget {
   const _SummaryRow({
+    super.key,
     required this.label,
     required this.value,
     this.isEmphasized = false,
@@ -1584,5 +2496,7 @@ class CheckoutLine {
   final Product product;
   final int quantity;
 
+  /// Catalog price × quantity, for the cart before the API quote. The order
+  /// is always created with the quoted amounts.
   double get lineTotal => product.price * quantity;
 }

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:dio/dio.dart';
 
@@ -9,13 +8,17 @@ import '../../../../core/utils/api_datetime.dart';
 import '../../domain/entities/courier_location.dart';
 import '../../domain/entities/custom_delivery_request.dart';
 import '../../domain/entities/delivery_location.dart';
+import '../../domain/entities/order_amounts.dart';
+import '../../domain/entities/order_creation_attempt.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_item_input.dart';
+import '../../domain/entities/order_list_page.dart';
 import '../../domain/entities/operational_message.dart';
 import '../../domain/entities/order_summary.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../operational_message_error_mapper.dart';
+import '../order_amounts_mapper.dart';
 
 class ApiOrdersRepository implements OrdersRepository {
   ApiOrdersRepository({required Dio dio, this.baseUrl = AppEnv.ordersBaseUrl})
@@ -25,105 +28,120 @@ class ApiOrdersRepository implements OrdersRepository {
   final String baseUrl;
 
   @override
-  Future<OrderCreationResult> createOrder({
+  Future<CatalogQuote> quoteCatalogOrder({
     required String merchantId,
     required OrderFulfillmentType fulfillmentType,
-    required String currency,
     required List<OrderItemInput> items,
-    String? address,
-    DeliveryLocation? deliveryLocation,
-    String? notes,
   }) async {
     if (items.isEmpty) {
-      throw const OrderCreationException('Selecciona al menos un ítem.');
-    }
-
-    final normalizedCurrency = currency.trim().toUpperCase();
-    if (normalizedCurrency.isEmpty) {
       throw const OrderCreationException(
-        'No se pudo determinar la moneda del pedido.',
+        'Selecciona al menos un ítem.',
+        failure: OrderCreationFailure.validation,
       );
     }
-
-    final resolvedDeliveryLocation = _resolvedDeliveryLocation(
-      fulfillmentType: fulfillmentType,
-      deliveryLocation: deliveryLocation,
-    );
-    final resolvedAddress = _resolvedAddress(
-      fulfillmentType: fulfillmentType,
-      address: address,
-      deliveryLocation: resolvedDeliveryLocation,
-    );
-    final payload = <String, Object?>{
-      'merchantId': _intOrString(merchantId),
-      'fulfillmentType': fulfillmentType.apiValue,
-      'currency': normalizedCurrency,
-      'items': <Map<String, Object?>>[
-        for (final item in items)
-          {
-            'productId': _intOrString(item.productId),
-            'quantity': item.quantity,
-          },
-      ],
-    };
-    if (resolvedAddress != null) {
-      payload['address'] = resolvedAddress;
-    }
-    if (resolvedDeliveryLocation != null) {
-      payload['deliveryLocation'] = _deliveryLocationPayload(
-        resolvedDeliveryLocation,
-        address: resolvedAddress,
-      );
-    }
-    final normalizedNotes = notes?.trim();
-    if (normalizedNotes != null && normalizedNotes.isNotEmpty) {
-      payload['notes'] = normalizedNotes;
-    }
-
     try {
       final response = await _dio.post<Object?>(
-        '$baseUrl/orders',
-        data: payload,
+        '$baseUrl/orders/quote',
+        data: <String, Object?>{
+          'merchantId': _intOrString(merchantId),
+          'fulfillmentType': fulfillmentType.apiValue,
+          // Only identity and quantity: prices always come from the server.
+          'items': <Map<String, Object?>>[
+            for (final item in items)
+              {
+                'productId': _intOrString(item.productId),
+                'quantity': item.quantity,
+              },
+          ],
+        },
         options: Options(
-          headers: <String, String>{
+          headers: const <String, String>{
             'Accept': apiAcceptHeader,
             'Content-Type': apiJsonMediaType,
-            'Idempotency-Key': _idempotencyKey(),
           },
         ),
       );
-      return _mapOrderCreationResult(response.data);
+      final quote = catalogQuoteFromJson(_extractObject(response.data));
+      if (quote == null) {
+        throw const OrderCreationException(
+          'No pudimos leer el total del pedido. Intenta nuevamente.',
+          failure: OrderCreationFailure.server,
+        );
+      }
+      return quote;
     } on DioException catch (error) {
       throw _orderCreationException(error, isUpdatingOrder: false);
     }
   }
 
   @override
-  Future<OrderCreationResult> createCustomOrder({
-    required CustomDeliveryRequest request,
-    String currency = 'PYG',
-    String? notes,
+  Future<CustomDeliveryQuote> quoteCustomOrder({
+    required CustomDeliveryLocation origin,
+    required CustomDeliveryLocation destination,
   }) async {
-    final normalizedCurrency = currency.trim().toUpperCase();
-    final payload = <String, Object?>{
-      ...request.toJson(),
-      'currency': normalizedCurrency.isEmpty ? 'PYG' : normalizedCurrency,
-      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
-    };
-
     try {
       final response = await _dio.post<Object?>(
-        '$baseUrl/orders/custom',
-        data: payload,
+        '$baseUrl/orders/custom/quote',
+        data: <String, Object?>{
+          'origin': origin.toJson(),
+          'destination': destination.toJson(),
+        },
+        options: Options(
+          headers: const <String, String>{
+            'Accept': apiAcceptHeader,
+            'Content-Type': apiJsonMediaType,
+          },
+        ),
+      );
+      final json = _extractObject(response.data);
+      final cost = json == null
+          ? null
+          : parseApiAmount(json['estimatedDeliveryCost']);
+      if (json == null || cost == null) {
+        throw const OrderCreationException(
+          'No pudimos estimar el envío.',
+          failure: OrderCreationFailure.server,
+        );
+      }
+      return CustomDeliveryQuote(
+        estimatedDeliveryCost: cost,
+        currency: _readString(json, const ['currency']) ?? 'PYG',
+        distanceKm: parseApiAmount(json['distanceKm']),
+      );
+    } on DioException catch (error) {
+      throw _orderCreationException(error, isUpdatingOrder: false);
+    }
+  }
+
+  @override
+  Future<OrderCreationResult> submitOrderCreation(
+    OrderCreationAttempt attempt,
+  ) async {
+    try {
+      final response = await _dio.post<Object?>(
+        '$baseUrl${attempt.kind.path}',
+        data: attempt.payload,
         options: Options(
           headers: <String, String>{
             'Accept': apiAcceptHeader,
             'Content-Type': apiJsonMediaType,
-            'Idempotency-Key': _idempotencyKey(),
+            'Idempotency-Key': attempt.idempotencyKey,
           },
         ),
       );
-      return _mapOrderCreationResult(response.data);
+      final result = _mapOrderCreationResult(
+        response.data,
+        isReplay: response.headers.value('x-idempotent-replay') == 'true',
+      );
+      if (result.orderId?.trim().isNotEmpty != true) {
+        // A 2xx without an id cannot be shown or tracked: keep the attempt
+        // and reconcile instead of offering another purchase.
+        throw const OrderCreationException(
+          'El pedido fue enviado, pero no recibimos su identificador.',
+          failure: OrderCreationFailure.server,
+        );
+      }
+      return result;
     } on DioException catch (error) {
       throw _orderCreationException(error, isUpdatingOrder: false);
     }
@@ -134,9 +152,15 @@ class ApiOrdersRepository implements OrdersRepository {
     required String orderId,
     required int expectedVersion,
     required List<OrderItemInput> items,
+    num? acceptedTotal,
+    String? acceptedCurrency,
+    OrderPaymentSelection? payment,
   }) async {
     if (items.isEmpty) {
-      throw const OrderCreationException('Selecciona al menos un ítem.');
+      throw const OrderCreationException(
+        'Selecciona al menos un ítem.',
+        failure: OrderCreationFailure.validation,
+      );
     }
 
     final payload = <String, Object?>{
@@ -146,13 +170,20 @@ class ApiOrdersRepository implements OrdersRepository {
           {
             'productId': _intOrString(item.productId),
             'quantity': item.quantity,
+            'unitPrice': ?item.unitPrice,
           },
       ],
+      if (acceptedTotal != null)
+        'acceptedAmounts': <String, Object?>{
+          'total': acceptedTotal,
+          'currency': ?acceptedCurrency,
+        },
+      ...?payment?.toPayload(),
     };
 
     try {
       final response = await _dio.patch<Object?>(
-        '$baseUrl/orders/$orderId/items',
+        '$baseUrl/orders/${Uri.encodeComponent(orderId)}/items',
         data: payload,
         options: Options(
           headers: <String, String>{
@@ -171,6 +202,8 @@ class ApiOrdersRepository implements OrdersRepository {
         orderId: orderId,
         status: mappedResult.status,
         estimatedDeliveryAt: mappedResult.estimatedDeliveryAt,
+        totalAmount: mappedResult.totalAmount,
+        version: mappedResult.version,
       );
     } on DioException catch (error) {
       throw _orderCreationException(error, isUpdatingOrder: true);
@@ -178,15 +211,63 @@ class ApiOrdersRepository implements OrdersRepository {
   }
 
   @override
-  Future<List<OrderSummary>> listOrders({int limit = 20}) async {
+  Future<OrderDetail> updateOrderPayment({
+    required String orderId,
+    required int expectedVersion,
+    required OrderPaymentSelection payment,
+  }) async {
     try {
-      final response = await _listOrdersResponse(limit: limit);
+      final response = await _dio.patch<Object?>(
+        '$baseUrl/orders/${Uri.encodeComponent(orderId)}/payment',
+        data: <String, Object?>{
+          'expectedVersion': expectedVersion,
+          ...payment.toPayload(),
+        },
+        options: Options(
+          headers: const <String, String>{
+            'Accept': apiAcceptHeader,
+            'Content-Type': apiJsonMediaType,
+          },
+        ),
+      );
+      final detail = _mapOrderDetail(_extractObject(response.data));
+      if (detail == null) {
+        throw const OrderCreationException(
+          'No pudimos confirmar el cambio de pago. Actualiza el pedido.',
+          failure: OrderCreationFailure.server,
+        );
+      }
+      return detail;
+    } on DioException catch (error) {
+      throw _orderCreationException(error, isUpdatingOrder: true);
+    }
+  }
 
-      final items = _extractItems(response.data);
-      return items
-          .map(_mapOrderSummary)
-          .whereType<OrderSummary>()
-          .toList(growable: false);
+  @override
+  Future<OrderListPage> listOrdersPage({
+    required OrderListScope scope,
+    String? cursor,
+    int limit = 20,
+  }) async {
+    try {
+      final response = await _listOrdersResponse(
+        scope: scope,
+        cursor: cursor,
+        limit: limit,
+      );
+      final orders = _extractItems(
+        response.data,
+      ).map(_mapOrderSummary).whereType<OrderSummary>().toList(growable: false);
+      final root = _asMap(response.data);
+      final nextCursor = root == null
+          ? null
+          : _readString(root, const ['nextCursor']);
+      final hasMore = root?['hasMore'] == true && nextCursor != null;
+      return OrderListPage(
+        orders: orders,
+        nextCursor: hasMore ? nextCursor : null,
+        hasMore: hasMore,
+      );
     } on DioException catch (error) {
       throw OrderHistoryException(_resolveOrderHistoryError(error));
     }
@@ -423,26 +504,29 @@ class ApiOrdersRepository implements OrdersRepository {
     }
   }
 
-  Future<Response<Object?>> _listOrdersResponse({required int limit}) async {
+  Future<Response<Object?>> _listOrdersResponse({
+    required OrderListScope scope,
+    required int limit,
+    String? cursor,
+  }) async {
+    Map<String, Object> query(String expand) => <String, Object>{
+      'roleScope': 'customer',
+      'scope': scope.apiValue,
+      'limit': limit,
+      'expand': expand,
+      if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+    };
     try {
       return await _dio.get<Object?>(
         '$baseUrl/orders',
-        queryParameters: <String, Object>{
-          'roleScope': 'customer',
-          'limit': limit,
-          'expand': 'customer,merchant,courier',
-        },
+        queryParameters: query('customer,merchant,courier'),
         options: Options(headers: const {'Accept': apiAcceptHeader}),
       );
     } on DioException catch (error) {
       if (!_supportsExpandedOrdersQuery(error)) rethrow;
       return _dio.get<Object?>(
         '$baseUrl/orders',
-        queryParameters: <String, Object>{
-          'roleScope': 'customer',
-          'limit': limit,
-          'expand': 'merchant',
-        },
+        queryParameters: query('merchant'),
         options: Options(headers: const {'Accept': apiAcceptHeader}),
       );
     }
@@ -481,10 +565,13 @@ class ApiOrdersRepository implements OrdersRepository {
     return int.tryParse(trimmedValue) ?? trimmedValue;
   }
 
-  OrderCreationResult _mapOrderCreationResult(Object? payload) {
+  OrderCreationResult _mapOrderCreationResult(
+    Object? payload, {
+    bool isReplay = false,
+  }) {
     final json = _extractObject(payload);
     if (json == null) {
-      return const OrderCreationResult();
+      return OrderCreationResult(isReplay: isReplay);
     }
 
     return OrderCreationResult(
@@ -498,6 +585,9 @@ class ApiOrdersRepository implements OrdersRepository {
       ]),
       totalAmount: _readDouble(json, const ['total', 'totalAmount']),
       priceStatus: _readString(json, const ['priceStatus']),
+      currency: _readString(json, const ['currency']),
+      isReplay: isReplay,
+      order: _mapOrderDetail(json),
     );
   }
 
@@ -565,6 +655,11 @@ class ApiOrdersRepository implements OrdersRepository {
         'estimated_delivery_at',
       ]),
       priceStatus: _readString(json, const ['priceStatus']),
+      merchantId:
+          _readString(json, const ['merchantId', 'commerceId']) ??
+          (merchant == null
+              ? null
+              : _readString(merchant, const ['id', 'merchantId'])),
     );
   }
 
@@ -644,6 +739,17 @@ class ApiOrdersRepository implements OrdersRepository {
         'estimated_delivery_at',
       ]),
       priceStatus: _readString(json, const ['priceStatus']),
+      subtotal: _readDouble(json, const ['subtotal']),
+      deliveryFee: _readDouble(json, const ['deliveryFee']),
+      paymentMethod: orderPaymentMethodFromRaw(json['paymentMethod']),
+      cashAmount: _readDouble(json, const ['cashAmount']),
+      changeDue: _readDouble(json, const ['changeDue']),
+      paymentStatus: orderPaymentStatusFromRaw(json['paymentStatus']),
+      // The order's own contact wins over the custom request copy.
+      contactPhone:
+          _readString(json, const ['contactPhone']) ??
+          customRequest?.contactPhone,
+      addressReference: _readString(json, const ['addressReference']),
     );
   }
 
@@ -711,6 +817,8 @@ class ApiOrdersRepository implements OrdersRepository {
       quantity: quantity,
       unitPrice: unitPrice,
       lineTotal: lineTotal,
+      lineId: _readString(json, const ['lineId']),
+      itemType: _readString(json, const ['type'])?.toUpperCase(),
     );
   }
 
@@ -725,73 +833,6 @@ class ApiOrdersRepository implements OrdersRepository {
     }
     if (!hasAmount) return null;
     return total;
-  }
-
-  String? _resolvedAddress({
-    required OrderFulfillmentType fulfillmentType,
-    String? address,
-    DeliveryLocation? deliveryLocation,
-  }) {
-    if (!fulfillmentType.requiresAddress) {
-      return null;
-    }
-
-    final trimmedAddress = address?.trim() ?? '';
-    if (trimmedAddress.isNotEmpty) {
-      if (trimmedAddress.length < 6 && deliveryLocation == null) {
-        throw const OrderCreationException('La dirección es demasiado corta.');
-      }
-      return trimmedAddress;
-    }
-
-    if (deliveryLocation != null) {
-      return _gpsAddressFallback(deliveryLocation);
-    }
-
-    throw const OrderCreationException(
-      'Ingresa la dirección de entrega o usa tu ubicación actual.',
-    );
-  }
-
-  DeliveryLocation? _resolvedDeliveryLocation({
-    required OrderFulfillmentType fulfillmentType,
-    DeliveryLocation? deliveryLocation,
-  }) {
-    if (!fulfillmentType.requiresAddress) {
-      return null;
-    }
-    if (deliveryLocation == null) {
-      return null;
-    }
-    if (!_isValidCoordinate(deliveryLocation.latitude, min: -90, max: 90) ||
-        !_isValidCoordinate(deliveryLocation.longitude, min: -180, max: 180)) {
-      throw const OrderCreationException(
-        'La ubicación seleccionada no es válida para el pedido.',
-      );
-    }
-
-    final normalizedAddress = deliveryLocation.addressLabel?.trim();
-    return deliveryLocation.copyWith(
-      addressLabel: normalizedAddress == null || normalizedAddress.isEmpty
-          ? null
-          : normalizedAddress,
-    );
-  }
-
-  Map<String, Object?> _deliveryLocationPayload(
-    DeliveryLocation location, {
-    required String? address,
-  }) {
-    return <String, Object?>{
-      'latitude': location.latitude,
-      'longitude': location.longitude,
-      'lat': location.latitude,
-      'lng': location.longitude,
-      'accuracyMeters': location.accuracyMeters,
-      'source': location.source.apiValue,
-      'address': address,
-      'capturedAt': location.capturedAt?.toUtc().toIso8601String(),
-    };
   }
 
   DeliveryLocation? _readDeliveryLocation(
@@ -892,15 +933,6 @@ class ApiOrdersRepository implements OrdersRepository {
     );
   }
 
-  String _gpsAddressFallback(DeliveryLocation location) {
-    final normalizedAddress = location.addressLabel?.trim();
-    if (normalizedAddress != null && normalizedAddress.isNotEmpty) {
-      return normalizedAddress;
-    }
-    return 'GPS ${location.latitude.toStringAsFixed(6)}, '
-        '${location.longitude.toStringAsFixed(6)}';
-  }
-
   bool _isValidCoordinate(
     double coordinate, {
     required double min,
@@ -928,38 +960,149 @@ class ApiOrdersRepository implements OrdersRepository {
     return orderFulfillmentTypeFromRaw(rawFulfillmentType);
   }
 
-  String _idempotencyKey() {
-    final random = Random.secure();
-    String hex(int length) => List<String>.generate(
-      length,
-      (_) => random.nextInt(16).toRadixString(16),
-    ).join();
-    const variantChars = <String>['8', '9', 'a', 'b'];
-    final variant = variantChars[random.nextInt(variantChars.length)];
-    return '${hex(8)}-${hex(4)}-4${hex(3)}-$variant${hex(3)}-${hex(12)}';
-  }
-
   OrderCreationException _orderCreationException(
     DioException error, {
     required bool isUpdatingOrder,
   }) {
     final problem = error.problemDetails;
     final statusCode = resolveErrorStatusCode(error, details: problem);
-    final isAvailabilityConflict = _isUnavailableProductsProblem(
-      problem,
-      statusCode,
-    );
+    final code = problem?.extensions['code']?.toString().trim().toUpperCase();
+    final failure = _creationFailure(problem, statusCode, code);
+    final isAvailabilityConflict =
+        failure == OrderCreationFailure.unavailableProducts;
     return OrderCreationException(
-      isUpdatingOrder
-          ? _resolveUpdateOrderError(error)
-          : _resolveCreateOrderError(error),
-      failure: isAvailabilityConflict
-          ? OrderCreationFailure.unavailableProducts
-          : OrderCreationFailure.unknown,
+      _creationMessage(
+        error,
+        failure: failure,
+        isUpdatingOrder: isUpdatingOrder,
+      ),
+      failure: failure,
+      statusCode: statusCode,
+      code: code,
       unavailableProductIds: isAvailabilityConflict
           ? _readUnavailableProductIds(problem)
           : const <String>[],
+      quote: catalogQuoteFromJson(_asMap(problem?.extensions['quote'])),
+      preview: itemsAdditionPreviewFromJson(
+        _asMap(problem?.extensions['preview']),
+      ),
+      allowedFulfillmentTypes: _readAllowedFulfillmentTypes(problem),
+      requiredTotal: parseApiAmount(problem?.extensions['total']),
     );
+  }
+
+  OrderCreationFailure _creationFailure(
+    ProblemDetails? problem,
+    int? statusCode,
+    String? code,
+  ) {
+    // No status: timeout, lost connection or lost response.
+    if (statusCode == null) return OrderCreationFailure.network;
+    final title = (problem?.title ?? '').toLowerCase();
+    switch (code) {
+      case 'ORDER_AMOUNTS_CHANGED':
+        return OrderCreationFailure.amountsChanged;
+      case 'ACCEPTED_AMOUNTS_REQUIRED':
+        return OrderCreationFailure.acceptedAmountsRequired;
+      case 'MERCHANT_CLOSED':
+        return OrderCreationFailure.merchantClosed;
+      case 'MERCHANT_NOT_FOUND':
+        return OrderCreationFailure.merchantUnavailable;
+      case 'FULFILLMENT_TYPE_NOT_ALLOWED':
+      case 'FULFILLMENT_TYPES_INCOMPATIBLE':
+        return OrderCreationFailure.fulfillmentNotAllowed;
+      case 'PRODUCT_FULFILLMENT_MODE_INVALID':
+        return OrderCreationFailure.invalidFulfillmentMode;
+      case 'CURRENCY_NOT_SUPPORTED':
+        return OrderCreationFailure.currencyNotSupported;
+      case 'CASH_AMOUNT_TOO_LOW':
+        return OrderCreationFailure.cashAmountTooLow;
+      case 'PAYMENT_NOT_UPDATABLE':
+        return OrderCreationFailure.notUpdatable;
+    }
+    if (_isUnavailableProductsProblem(problem, statusCode)) {
+      return OrderCreationFailure.unavailableProducts;
+    }
+    if (statusCode == 409) {
+      // The idempotency middleware answers without a `code` (contract gap
+      // reported to the API); its titles are stable.
+      if (title.contains('duplicate idempotency key')) {
+        return OrderCreationFailure.inProgress;
+      }
+      if (title.contains('idempotency conflict')) {
+        return OrderCreationFailure.idempotencyConflict;
+      }
+      if (title.contains('version conflict')) {
+        return OrderCreationFailure.versionConflict;
+      }
+      if (title.contains('incompatible fulfillment')) {
+        return OrderCreationFailure.fulfillmentNotAllowed;
+      }
+      if (title.contains('cannot be updated')) {
+        return OrderCreationFailure.notUpdatable;
+      }
+      return OrderCreationFailure.unknown;
+    }
+    if (statusCode == 400 && title.contains('cash amount too low')) {
+      return OrderCreationFailure.cashAmountTooLow;
+    }
+    return switch (statusCode) {
+      400 || 422 => OrderCreationFailure.validation,
+      428 => OrderCreationFailure.acceptedAmountsRequired,
+      401 => OrderCreationFailure.unauthorized,
+      403 => OrderCreationFailure.forbidden,
+      404 => OrderCreationFailure.notUpdatable,
+      429 => OrderCreationFailure.rateLimited,
+      >= 500 => OrderCreationFailure.server,
+      _ => OrderCreationFailure.unknown,
+    };
+  }
+
+  List<OrderFulfillmentType> _readAllowedFulfillmentTypes(
+    ProblemDetails? problem,
+  ) {
+    final raw = problem?.extensions['allowedFulfillmentTypes'];
+    if (raw is! List) return const <OrderFulfillmentType>[];
+    return <OrderFulfillmentType>[
+      for (final value in raw) orderFulfillmentTypeFromRaw(value?.toString()),
+    ];
+  }
+
+  String _creationMessage(
+    DioException error, {
+    required OrderCreationFailure failure,
+    required bool isUpdatingOrder,
+  }) {
+    switch (failure) {
+      case OrderCreationFailure.amountsChanged:
+        return 'Los importes cambiaron. Revisa el nuevo total y confírmalo para continuar.';
+      case OrderCreationFailure.acceptedAmountsRequired:
+        return 'Confirma el total actualizado antes de enviar.';
+      case OrderCreationFailure.merchantClosed:
+        return 'El comercio no está recibiendo pedidos en este momento. Tu carrito se conserva.';
+      case OrderCreationFailure.merchantUnavailable:
+        return 'El comercio ya no está disponible. Tu carrito se conserva.';
+      case OrderCreationFailure.invalidFulfillmentMode:
+        return 'Algún ítem tiene una modalidad que el comercio debe corregir. Quítalo del carrito para continuar.';
+      case OrderCreationFailure.currencyNotSupported:
+        return 'Solo se aceptan pedidos en guaraníes. Quita los ítems en otra moneda.';
+      case OrderCreationFailure.inProgress:
+        return 'Tu pedido todavía se está procesando. Espera un momento y verifica nuevamente.';
+      case OrderCreationFailure.idempotencyConflict:
+        return 'No pudimos confirmar tu pedido anterior. Revisa tus pedidos antes de continuar.';
+      case OrderCreationFailure.network:
+        return isUpdatingOrder
+            ? 'No se pudo conectar con el servidor de pedidos.'
+            : 'No pudimos confirmar si tu pedido se creó. Verifícalo antes de volver a comprar.';
+      case OrderCreationFailure.unavailableProducts:
+        return isUpdatingOrder
+            ? 'Algunos productos seleccionados ya no están disponibles. Actualiza el carrito y elimínalos o reemplázalos para continuar.'
+            : 'Algunos productos de tu carrito ya no están disponibles. Actualiza el carrito y elimínalos o reemplázalos para continuar.';
+      default:
+        return isUpdatingOrder
+            ? _resolveUpdateOrderError(error)
+            : _resolveCreateOrderError(error);
+    }
   }
 
   bool _isUnavailableProductsProblem(ProblemDetails? problem, int? statusCode) {

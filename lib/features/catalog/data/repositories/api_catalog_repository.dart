@@ -333,9 +333,11 @@ class ApiCatalogRepository implements CatalogRepository {
         _readString(json, const ['type', 'itemType', 'productType']),
         fallback: fallbackType,
       ),
-      serviceMode: serviceModeRaw == null
-          ? null
-          : serviceModeFromRaw(serviceModeRaw),
+      // products-svc resolves legacy values in `fulfillment`; metadata keeps
+      // the stored text (e.g. `local`).
+      serviceMode:
+          serviceModeFromFulfillment(_asFulfillmentMap(json['fulfillment'])) ??
+          (serviceModeRaw == null ? null : serviceModeFromRaw(serviceModeRaw)),
       serviceDurationMinutes: metadata == null
           ? null
           : _readInt(metadata, const ['durationMinutes', 'duration']),
@@ -525,5 +527,16 @@ class ApiCatalogRepository implements CatalogRepository {
       return 'El catálogo no está disponible por el momento.';
     }
     return 'No se pudo consultar el catálogo.';
+  }
+
+  Map<String, dynamic>? _asFulfillmentMap(Object? value) {
+    if (value is! Map) return null;
+    final map = value.map(
+      (key, dynamic item) => MapEntry(key.toString(), item),
+    );
+    // `source: DEFAULT` means no explicit mode: keep hasExplicitServiceMode
+    // false by falling back to metadata (absent there too).
+    if (map['source']?.toString().toUpperCase() == 'DEFAULT') return null;
+    return map;
   }
 }

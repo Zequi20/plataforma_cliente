@@ -1,0 +1,404 @@
+00:00 +0: loading <app>/test/features/auth/presentation/account_flows_test.dart
+00:00 +0: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +1: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +2: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +3: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +4: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +5: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +6: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +7: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +8: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +9: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +10: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +11: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:00 +12: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:01 +13: <app>/test/features/auth/presentation/account_flows_test.dart: login offers Google first and the email form on demand
+00:01 +14: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +15: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +16: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +17: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +18: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +19: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +20: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +21: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +22: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +23: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +24: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +25: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +26: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +27: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +28: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +29: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:01 +30: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:02 +31: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:02 +32: <app>/test/features/auth/presentation/password_reset_page_test.dart: requests a code for the prefilled email and asks for it
+00:02 +33: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:02 +34: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:02 +35: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:02 +36: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:02 +37: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:02 +38: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:02 +39: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:03 +40: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:03 +41: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:03 +42: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:03 +43: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:03 +44: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:03 +45: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:03 +46: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:03 +47: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:03 +48: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:03 +49: <app>/test/features/catalog/presentation/commerce_availability_test.dart: catalog and detail represent availability consistently
+00:04 +50: <app>/test/features/auth/presentation/account_flows_test.dart: deleting the account returns to login with a notice
+00:04 +51: <app>/test/features/auth/presentation/account_flows_test.dart: deleting the account returns to login with a notice
+00:04 +52: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:04 +53: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:04 +54: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:04 +55: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:04 +56: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:04 +57: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:04 +57: <app>/test/features/experience_feedback/presentation/experience_feedback_coordinator_test.dart: a local cooldown failure does not turn a confirmed send into an error
+La valoración fue enviada, pero no se pudo guardar el control local: StateError
+00:04 +58: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:04 +59: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:05 +60: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:05 +61: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:05 +62: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:05 +63: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:05 +64: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:05 +65: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:05 +66: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer sends five stars with an optional comment
+00:05 +67: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: driver sends one star without a comment
+00:06 +68: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: driver sends one star without a comment
+00:06 +69: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: driver sends one star without a comment
+00:06 +70: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: driver sends one star without a comment
+00:06 +71: <app>/test/features/notifications/presentation/notification_center_test.dart: accepts snake case order data and normalizes empty identifiers
+00:06 +72: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer prompt stays above the bottom system inset
+00:06 +73: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer prompt stays above the bottom system inset
+00:06 +74: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer prompt stays above the bottom system inset
+00:06 +75: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer prompt stays above the bottom system inset
+00:06 +76: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer prompt stays above the bottom system inset
+00:06 +77: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer prompt stays above the bottom system inset
+00:06 +78: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer prompt stays above the bottom system inset
+00:06 +79: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer prompt stays above the bottom system inset
+00:06 +80: <app>/test/features/experience_feedback/presentation/experience_feedback_prompt_test.dart: customer prompt stays above the bottom system inset
+00:06 +81: <app>/test/features/notifications/presentation/notification_center_test.dart: bell previews five notifications and opens the complete list
+00:06 +82: <app>/test/features/notifications/presentation/notification_center_test.dart: bell previews five notifications and opens the complete list
+00:06 +83: <app>/test/features/notifications/presentation/notification_center_test.dart: bell previews five notifications and opens the complete list
+00:06 +84: <app>/test/features/notifications/presentation/notification_center_test.dart: bell previews five notifications and opens the complete list
+00:06 +85: <app>/test/features/notifications/presentation/notification_center_test.dart: bell previews five notifications and opens the complete list
+00:06 +86: <app>/test/features/notifications/presentation/notification_center_test.dart: bell previews five notifications and opens the complete list
+00:06 +87: <app>/test/features/notifications/presentation/notification_center_test.dart: bell previews five notifications and opens the complete list
+00:07 +88: <app>/test/features/notifications/presentation/notification_center_test.dart: bell previews five notifications and opens the complete list
+00:07 +89: <app>/test/features/notifications/presentation/notification_center_test.dart: bell previews five notifications and opens the complete list
+00:07 +90: <app>/test/features/notifications/presentation/notification_center_test.dart: bell previews five notifications and opens the complete list
+00:07 +91: <app>/test/features/notifications/presentation/notification_center_test.dart: bell previews five notifications and opens the complete list
+00:07 +92: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the complete list opens its order
+00:07 +93: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the complete list opens its order
+00:07 +94: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the complete list opens its order
+00:07 +95: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the complete list opens its order
+00:07 +96: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the complete list opens its order
+00:07 +97: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the complete list opens its order
+00:07 +98: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +99: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +100: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +101: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +102: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +103: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +104: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +105: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +106: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +107: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +108: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +109: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +110: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +111: <app>/test/features/notifications/presentation/notification_navigation_test.dart: tapping a notification in the preview opens its order
+00:08 +112: <app>/test/features/notifications/presentation/notification_navigation_test.dart: a cold-start notification opens after authentication
+FCM device registration is disabled on this platform.
+00:08 +113: <app>/test/features/notifications/presentation/notification_navigation_test.dart: a cold-start notification opens after authentication
+00:08 +114: <app>/test/features/notifications/presentation/notification_navigation_test.dart: a cold-start notification opens after authentication
+00:09 +115: <app>/test/features/notifications/presentation/notification_navigation_test.dart: a cold-start notification opens after authentication
+00:09 +116: <app>/test/features/notifications/presentation/notification_navigation_test.dart: a cold-start notification opens after authentication
+00:09 +117: <app>/test/features/notifications/presentation/notification_navigation_test.dart: a cold-start notification opens after authentication
+00:09 +118: <app>/test/features/notifications/presentation/notification_navigation_test.dart: a cold-start notification opens after authentication
+00:09 +119: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · shows and accepts G. 20.000 + envío G. 10.000 = G. 30.000
+00:09 +119: <app>/test/features/notifications/presentation/notification_navigation_test.dart: a background notification opens for an authenticated user
+FCM device registration is disabled on this platform.
+00:10 +120: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · shows and accepts G. 20.000 + envío G. 10.000 = G. 30.000
+00:10 +120: <app>/test/features/notifications/presentation/notification_navigation_test.dart: a foreground notification offers direct order navigation
+FCM device registration is disabled on this platform.
+00:10 +121: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · shows and accepts G. 20.000 + envío G. 10.000 = G. 30.000
+00:10 +122: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · shows and accepts G. 20.000 + envío G. 10.000 = G. 30.000
+00:10 +123: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · shows and accepts G. 20.000 + envío G. 10.000 = G. 30.000
+00:10 +124: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · shows and accepts G. 20.000 + envío G. 10.000 = G. 30.000
+00:10 +125: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · shows and accepts G. 20.000 + envío G. 10.000 = G. 30.000
+00:11 +126: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · shows and accepts G. 20.000 + envío G. 10.000 = G. 30.000
+00:11 +127: <app>/test/features/orders/presentation/order_cancellation_test.dart: a placed order can be canceled after confirming
+00:11 +128: <app>/test/features/orders/presentation/order_cancellation_test.dart: a placed order can be canceled after confirming
+00:11 +128: <app>/test/features/notifications/presentation/notification_navigation_test.dart: an operational push opens the order and shows its history
+FCM device registration is disabled on this platform.
+00:11 +129: <app>/test/features/orders/presentation/order_cancellation_test.dart: a placed order can be canceled after confirming
+00:11 +130: <app>/test/features/orders/presentation/order_cancellation_test.dart: a placed order can be canceled after confirming
+00:12 +131: <app>/test/features/orders/presentation/order_cancellation_test.dart: a placed order can be canceled after confirming
+00:12 +132: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · a fee change before confirming is shown and accepted again
+00:12 +133: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · a fee change before confirming is shown and accepted again
+00:12 +134: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · a fee change before confirming is shown and accepted again
+00:12 +135: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · a fee change before confirming is shown and accepted again
+00:12 +136: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H04 · a fee change before confirming is shown and accepted again
+00:12 +137: <app>/test/features/orders/presentation/order_cancellation_test.dart: a version conflict retries with the reloaded version
+00:12 +138: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H06 · a merchant that closes during checkout keeps the cart
+00:12 +139: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H06 · a merchant that closes during checkout keeps the cart
+00:13 +140: <app>/test/features/orders/presentation/widgets/courier_location_map_test.dart: updates the courier marker when a newer location arrives
+  [flutter_map]
+    We want to help keep OpenStreetMap available for everyone. Our examples
+    and demo app use the public tile servers, but they are NOT free to use by
+    everyone! Please review whether the OpenStreetMap tile servers are suitable
+    for your project.
+    See:
+      * https://operations.osmfoundation.org/policies/tiles (OSM Tile Usage Policy)
+      * https://docs.fleaflet.dev/osm-warn for more information about this warning
+00:13 +141: <app>/test/features/orders/presentation/widgets/courier_location_map_test.dart: updates the courier marker when a newer location arrives
+00:13 +142: <app>/test/features/orders/presentation/widgets/operational_message_history_card_test.dart: shows an explicit empty read-only history
+00:13 +143: <app>/test/features/orders/presentation/widgets/operational_message_history_card_test.dart: shows an explicit empty read-only history
+00:13 +143: <app>/test/features/orders/presentation/widgets/courier_location_map_test.dart: shows the user delivery location alongside the courier
+  [flutter_map]
+    We want to help keep OpenStreetMap available for everyone. Our examples
+    and demo app use the public tile servers, but they are NOT free to use by
+    everyone! Please review whether the OpenStreetMap tile servers are suitable
+    for your project.
+    See:
+      * https://operations.osmfoundation.org/policies/tiles (OSM Tile Usage Policy)
+      * https://docs.fleaflet.dev/osm-warn for more information about this warning
+00:13 +144: <app>/test/features/orders/presentation/widgets/operational_message_history_card_test.dart: shows an explicit empty read-only history
+00:14 +145: <app>/test/features/orders/presentation/widgets/operational_message_widgets_test.dart: selector exposes predefined messages and reports selection
+00:14 +146: <app>/test/features/orders/presentation/widgets/operational_message_widgets_test.dart: selector exposes predefined messages and reports selection
+00:14 +147: <app>/test/features/orders/presentation/checkout_purchase_commitment_test.dart: H08/H09 · declared cash must cover the quoted total
+00:14 +148: <app>/test/features/orders/presentation/custom_delivery_focus_scroll_test.dart: custom-order flow reveals one section at a time
+00:14 +149: <app>/test/features/orders/presentation/custom_delivery_focus_scroll_test.dart: custom-order flow reveals one section at a time
+00:14 +150: <app>/test/features/orders/presentation/custom_delivery_focus_scroll_test.dart: custom-order flow reveals one section at a time
+00:14 +151: <app>/test/features/orders/presentation/custom_delivery_focus_scroll_test.dart: custom-order flow reveals one section at a time
+00:15 +152: <app>/test/features/orders/presentation/custom_delivery_focus_scroll_test.dart: custom-order flow reveals one section at a time
+00:15 +153: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07 · adding one at G. 8.000 keeps the two at G. 5.000: new total G. 25.000
+00:16 +153: <app>/test/features/orders/presentation/custom_delivery_focus_scroll_test.dart: confirmed location is compact and keeps coordinate fallback
+  [flutter_map]
+    We want to help keep OpenStreetMap available for everyone. Our examples
+    and demo app use the public tile servers, but they are NOT free to use by
+    everyone! Please review whether the OpenStreetMap tile servers are suitable
+    for your project.
+    See:
+      * https://operations.osmfoundation.org/policies/tiles (OSM Tile Usage Policy)
+      * https://docs.fleaflet.dev/osm-warn for more information about this warning
+00:16 +154: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07 · adding one at G. 8.000 keeps the two at G. 5.000: new total G. 25.000
+00:16 +155: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07 · adding one at G. 8.000 keeps the two at G. 5.000: new total G. 25.000
+00:16 +156: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07 · adding one at G. 8.000 keeps the two at G. 5.000: new total G. 25.000
+00:16 +157: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07 · adding one at G. 8.000 keeps the two at G. 5.000: new total G. 25.000
+00:16 +158: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07 · adding one at G. 8.000 keeps the two at G. 5.000: new total G. 25.000
+00:16 +159: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07 · adding one at G. 8.000 keeps the two at G. 5.000: new total G. 25.000
+00:16 +160: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07 · adding one at G. 8.000 keeps the two at G. 5.000: new total G. 25.000
+00:16 +161: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07 · adding one at G. 8.000 keeps the two at G. 5.000: new total G. 25.000
+00:16 +162: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07 · adding one at G. 8.000 keeps the two at G. 5.000: new total G. 25.000
+00:16 +163: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07 · adding one at G. 8.000 keeps the two at G. 5.000: new total G. 25.000
+00:16 +164: <app>/test/features/orders/presentation/checkout_availability_test.dart: blocks checkout and lets the customer remove unavailable items
+00:17 +165: <app>/test/features/orders/presentation/checkout_availability_test.dart: blocks checkout and lets the customer remove unavailable items
+00:17 +166: <app>/test/features/orders/presentation/order_confirmation_page_test.dart: shows a complete delivery receipt without technical values
+00:17 +167: <app>/test/features/orders/presentation/order_confirmation_page_test.dart: shows a complete delivery receipt without technical values
+00:17 +168: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07/H08 · tracking shows each historical line and the pending cash
+00:17 +169: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07/H08 · tracking shows each historical line and the pending cash
+00:17 +170: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07/H08 · tracking shows each historical line and the pending cash
+00:17 +171: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07/H08 · tracking shows each historical line and the pending cash
+00:17 +172: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07/H08 · tracking shows each historical line and the pending cash
+00:17 +173: <app>/test/features/orders/presentation/order_addition_and_payment_test.dart: H07/H08 · tracking shows each historical line and the pending cash
+00:17 +174: <app>/test/features/orders/presentation/order_confirmation_page_test.dart: opens tracking with the confirmed order identifier
+00:18 +175: <app>/test/features/orders/presentation/order_confirmation_page_test.dart: opens tracking with the confirmed order identifier
+00:18 +176: <app>/test/features/orders/presentation/order_confirmation_page_test.dart: opens tracking with the confirmed order identifier
+00:18 +177: <app>/test/features/orders/presentation/order_confirmation_page_test.dart: opens tracking with the confirmed order identifier
+00:18 +178: <app>/test/features/orders/presentation/order_confirmation_page_test.dart: opens tracking with the confirmed order identifier
+00:18 +179: <app>/test/features/orders/presentation/order_confirmation_page_test.dart: opens tracking with the confirmed order identifier
+00:18 +180: <app>/test/features/orders/presentation/order_confirmation_page_test.dart: opens tracking with the confirmed order identifier
+00:18 +181: <app>/test/features/orders/presentation/checkout_availability_test.dart: replaces technical backend errors with product names and guidance
+00:18 +182: <app>/test/features/orders/presentation/checkout_availability_test.dart: replaces technical backend errors with product names and guidance
+00:18 +183: <app>/test/features/orders/presentation/checkout_availability_test.dart: replaces technical backend errors with product names and guidance
+00:18 +184: <app>/test/features/orders/presentation/checkout_availability_test.dart: replaces technical backend errors with product names and guidance
+00:18 +185: <app>/test/features/orders/presentation/checkout_availability_test.dart: replaces technical backend errors with product names and guidance
+00:18 +186: <app>/test/features/orders/data/repositories/api_orders_repository_test.dart: requests only the authenticated customer orders
+00:19 +187: <app>/test/features/orders/data/repositories/api_orders_repository_test.dart: maps order version and update timestamp for realtime reconciliation
+00:19 +188: <app>/test/features/orders/data/repositories/api_orders_repository_test.dart: maps technical availability conflicts to actionable copy
+00:19 +189: <app>/test/features/orders/data/repositories/api_orders_repository_test.dart: requests and maps paginated operational message history
+00:19 +190: <app>/test/features/orders/data/repositories/api_orders_repository_test.dart: sends a predefined operational message with the canonical API value
+00:19 +191: <app>/test/features/orders/data/repositories/api_orders_repository_test.dart: maps backend conflicts to a typed operational message failure
+00:19 +192: <app>/test/features/orders/data/repositories/api_orders_repository_test.dart: maps connectivity failures to a safe operational message error
+00:19 +193: <app>/test/features/orders/data/repositories/api_orders_repository_test.dart: cancelOrder sends the version on screen and returns the canceled order
+00:19 +194: <app>/test/features/orders/data/repositories/api_orders_repository_test.dart: cancelOrder maps each 409 title to its failure
+00:19 +195: <app>/test/features/orders/data/repositories/api_orders_repository_test.dart: cancelOrder maps a missing order to notFound
+00:19 +196: <app>/test/features/orders/data/order_api_contract_test.dart: H04 · quote and accepted amounts reads G. 20.000 + envío G. 10.000 = G. 30.000 without pricing locally
+00:19 +197: <app>/test/features/orders/data/order_api_contract_test.dart: H04 · quote and accepted amounts the creation body carries exactly the accepted amounts
+00:19 +198: <app>/test/features/orders/data/order_api_contract_test.dart: H04 · quote and accepted amounts pickup sends no address, reference or fee from the app
+00:19 +199: <app>/test/features/orders/data/order_api_contract_test.dart: H04 · quote and accepted amounts 409 ORDER_AMOUNTS_CHANGED returns the new quote to accept
+00:19 +200: <app>/test/features/orders/data/order_api_contract_test.dart: H04 · quote and accepted amounts closed merchant and currency conflicts are definitive, typed failures
+00:19 +201: <app>/test/features/orders/data/order_api_contract_test.dart: H03 · creation is sent as stored uses the attempt key and body and reports a replay
+00:19 +202: <app>/test/features/orders/data/order_api_contract_test.dart: H03 · creation is sent as stored timeout, 5xx and 409 in progress are uncertain outcomes
+00:19 +203: <app>/test/features/orders/data/order_api_contract_test.dart: H11 · paginated lists follows the opaque cursor within the requested scope
+00:19 +204: <app>/test/features/orders/data/order_api_contract_test.dart: H07/H08/H09/H10 · order detail keeps lines apart by price and reads payment and contact fields
+00:19 +205: <app>/test/features/orders/data/order_api_contract_test.dart: H07/H08/H09/H10 · order detail orders without the payment contract keep null fields
+00:19 +206: <app>/test/features/orders/data/order_api_contract_test.dart: H07/H08 · additions and payment updates sends the accepted resulting total and a new cash amount
+00:19 +207: <app>/test/features/orders/data/order_api_contract_test.dart: H07/H08 · additions and payment updates maps the addition preview and cash conflicts
+00:19 +208: <app>/test/features/orders/data/order_api_contract_test.dart: H07/H08 · additions and payment updates updates the payment with PATCH /orders/{id}/payment
+00:19 +209: <app>/test/features/orders/data/order_api_contract_test.dart: F04 · custom order estimate quotes the delivery before creating the order
+00:19 +210: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:20 +211: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:20 +212: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:20 +213: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:20 +214: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:20 +215: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:20 +216: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:20 +217: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:20 +218: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:20 +219: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+FCM device registration is disabled on this platform.
+00:21 +220: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:21 +221: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:21 +222: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:21 +223: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:21 +224: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:21 +225: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:22 +226: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:22 +227: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:23 +228: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:23 +229: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:23 +230: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:23 +231: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo a domicilio conserva GPS y llega a seguimiento
+00:23 +232: <app>/test/core/widgets/promo_widgets_test.dart: empty promotions collapse without reserving space
+00:23 +233: <app>/test/core/widgets/app_toast_test.dart: toast theme follows the Brightness.dark color scheme
+00:23 +234: <app>/test/core/widgets/app_toast_test.dart: toast theme follows the Brightness.dark color scheme
+00:23 +235: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+FCM device registration is disabled on this platform.
+00:24 +236: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:24 +237: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:24 +237: loading <app>/test/live/orders_api_live_contract_test.dart
+Warning: A tag was used that wasn't specified in dart_test.yaml.
+  live was used in the suite itself
+
+00:24 +237: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:24 +237: <app>/test/live/orders_api_live_contract_test.dart: H04 · quote and creation keep G. 20.000 + envío G. 10.000 = G. 30.000
+  Skip: Set LIVE_ORDERS_BASE_URL to run the live contract check.
+00:24 +237 ~1: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:24 +237 ~1: <app>/test/live/orders_api_live_contract_test.dart: H03 · resending the same attempt replays the same order
+  Skip: Set LIVE_ORDERS_BASE_URL to run the live contract check.
+00:24 +237 ~2: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:24 +237 ~2: <app>/test/live/orders_api_live_contract_test.dart: H04 · accepting a fixed G. 7.000 fee creates nothing
+  Skip: Set LIVE_ORDERS_BASE_URL to run the live contract check.
+00:24 +237 ~3: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:24 +237 ~3: <app>/test/live/orders_api_live_contract_test.dart: H06 · a closed merchant is rejected for delivery and pickup
+  Skip: Set LIVE_ORDERS_BASE_URL to run the live contract check.
+00:24 +237 ~4: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:24 +237 ~4: <app>/test/live/orders_api_live_contract_test.dart: H05 · a legacy local service is pickup only, with no delivery fee
+  Skip: Set LIVE_ORDERS_BASE_URL to run the live contract check.
+00:24 +237 ~5: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:24 +237 ~5: <app>/test/live/orders_api_live_contract_test.dart: H07/H08 · adding units keeps earlier prices and asks for cash
+  Skip: Set LIVE_ORDERS_BASE_URL to run the live contract check.
+00:24 +237 ~6: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:24 +237 ~6: <app>/test/live/orders_api_live_contract_test.dart: H11 · active orders page with a stable cursor
+  Skip: Set LIVE_ORDERS_BASE_URL to run the live contract check.
+00:24 +237 ~7: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:24 +237 ~7: <app>/test/live/orders_api_live_contract_test.dart: F04/H12 · custom estimate before creating, PYG only
+  Skip: Set LIVE_ORDERS_BASE_URL to run the live contract check.
+00:24 +237 ~8: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:24 +238 ~8: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido servicio solo en local no solicita dirección y llega a seguimiento
+00:25 +239 ~8: <app>/test/widget_test.dart: Login -> Commerce -> Checkout -> Tracking flow
+00:25 +239 ~8: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido pedido mixto permite retiro local y conserva todos los ítems
+FCM device registration is disabled on this platform.
+00:25 +239 ~8: <app>/test/widget_test.dart: Login -> Commerce -> Checkout -> Tracking flow
+FCM device registration is disabled on this platform.
+00:26 +240 ~8: <app>/test/widget_test.dart: Login -> Commerce -> Checkout -> Tracking flow
+00:26 +240 ~8: <app>/test/regression/order_modalities_regression_test.dart: regression de modalidades de pedido pedido libre registra origen, destino, contacto y abre seguimiento
+FCM device registration is disabled on this platform.
+  [flutter_map]
+    We want to help keep OpenStreetMap available for everyone. Our examples
+    and demo app use the public tile servers, but they are NOT free to use by
+    everyone! Please review whether the OpenStreetMap tile servers are suitable
+    for your project.
+    See:
+      * https://operations.osmfoundation.org/policies/tiles (OSM Tile Usage Policy)
+      * https://docs.fleaflet.dev/osm-warn for more information about this warning
+  [flutter_map]
+    We want to help keep OpenStreetMap available for everyone. Our examples
+    and demo app use the public tile servers, but they are NOT free to use by
+    everyone! Please review whether the OpenStreetMap tile servers are suitable
+    for your project.
+    See:
+      * https://operations.osmfoundation.org/policies/tiles (OSM Tile Usage Policy)
+      * https://docs.fleaflet.dev/osm-warn for more information about this warning
+00:27 +241 ~8: <app>/test/widget_test.dart: Login -> Commerce -> Checkout -> Tracking flow
+00:27 +242 ~8: <app>/test/widget_test.dart: Login does not allow choosing a role
+00:28 +243 ~8: <app>/test/widget_test.dart: Login explains that courier accounts need the courier app
+00:28 +244 ~8: <app>/test/widget_test.dart: Checkout supports pickup flow without address
+FCM device registration is disabled on this platform.
+00:29 +245 ~8: <app>/test/widget_test.dart: Open orders history and navigate to tracking page
+FCM device registration is disabled on this platform.
+  [flutter_map]
+    We want to help keep OpenStreetMap available for everyone. Our examples
+    and demo app use the public tile servers, but they are NOT free to use by
+    everyone! Please review whether the OpenStreetMap tile servers are suitable
+    for your project.
+    See:
+      * https://operations.osmfoundation.org/policies/tiles (OSM Tile Usage Policy)
+      * https://docs.fleaflet.dev/osm-warn for more information about this warning
+00:29 +246 ~8: <app>/test/widget_test.dart: Home search page opens and shows catalog results
+FCM device registration is disabled on this platform.
+00:30 +247 ~8: <app>/test/widget_test.dart: Closed commerces are hidden from home and search
+FCM device registration is disabled on this platform.
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following TestFailure was thrown running a test:
+Expected: exactly one matching candidate
+  Actual: _KeyWidgetFinder:<Found 0 widgets with key [<'commerce_c_open'>]: []>
+   Which: means none were found but one was expected
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure> (file://<app>/test/widget_test.dart:681:5)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1682:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+This was caught by the test expectation on the following line:
+  file://<app>/test/widget_test.dart line 681
+The test description was:
+  Closed commerces are hidden from home and search
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:31 +247 ~8 -1: <app>/test/widget_test.dart: Closed commerces are hidden from home and search [E]
+  Test failed. See exception logs above.
+  The test description was: Closed commerces are hidden from home and search
+  
+00:31 +247 ~8 -1: <app>/test/widget_test.dart: Home commerce filters and sorting work
+FCM device registration is disabled on this platform.
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following TestFailure was thrown running a test:
+Expected: exactly one matching candidate
+  Actual: _KeyWidgetFinder:<Found 0 widgets with key [<'home_commerce_filters_toggle_button'>]: []>
+   Which: means none were found but one was expected
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure> (file://<app>/test/widget_test.dart:737:5)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1682:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+This was caught by the test expectation on the following line:
+  file://<app>/test/widget_test.dart line 737
+The test description was:
+  Home commerce filters and sorting work
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:31 +247 ~8 -2: <app>/test/widget_test.dart: Home commerce filters and sorting work [E]
+  Test failed. See exception logs above.
+  The test description was: Home commerce filters and sorting work
+  
+00:31 +247 ~8 -2: <app>/test/widget_test.dart: Tracking can add products to the same order when status allows
+FCM device registration is disabled on this platform.
+00:32 +248 ~8 -2: Some tests failed.

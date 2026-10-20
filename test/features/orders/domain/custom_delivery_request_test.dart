@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:y4pido_app/features/orders/data/repositories/fake_orders_repository.dart';
+import 'package:y4pido_app/features/orders/data/order_payloads.dart';
 import 'package:y4pido_app/features/orders/domain/entities/custom_delivery_request.dart';
+import 'package:y4pido_app/features/orders/domain/entities/order_creation_attempt.dart';
+import 'package:y4pido_app/features/orders/domain/entities/order_drafts.dart';
 
 void main() {
   const request = CustomDeliveryRequest(
@@ -31,7 +34,18 @@ void main() {
   test('fake repository creates a pending custom order', () async {
     final repository = FakeOrdersRepository(artificialDelay: Duration.zero);
 
-    final result = await repository.createCustomOrder(request: request);
+    final result = await repository.submitOrderCreation(
+      OrderCreationAttempt(
+        idempotencyKey: 'key-1',
+        accountId: 'user:qa',
+        kind: OrderCreationKind.custom,
+        payload: buildCustomOrderPayload(
+          const CustomOrderDraft(request: request),
+        ),
+        createdAt: DateTime.utc(2026, 10, 20),
+        summary: const OrderAttemptSummary(title: 'Pedido libre'),
+      ),
+    );
     final detail = await repository.getOrderDetail(orderId: result.orderId!);
 
     expect(result.priceStatus, 'PENDING');

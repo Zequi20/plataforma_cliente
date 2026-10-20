@@ -92,10 +92,9 @@ void main() {
       find.byKey(const ValueKey('submit_custom_delivery')),
       findsOneWidget,
     );
+    // F04: the delivery estimate is shown before requesting, not after.
     expect(
-      find.textContaining(
-        'Productos: el comercio confirma precio y disponibilidad.',
-      ),
+      find.textContaining('te mostramos un estimado antes de solicitar'),
       findsOneWidget,
     );
   });

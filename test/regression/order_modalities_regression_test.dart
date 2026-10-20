@@ -9,10 +9,9 @@ import 'package:y4pido_app/features/auth/presentation/viewmodels/auth_viewmodel.
 import 'package:y4pido_app/features/catalog/data/repositories/fake_catalog_repository.dart';
 import 'package:y4pido_app/features/catalog/presentation/viewmodels/catalog_viewmodel.dart';
 import 'package:y4pido_app/features/orders/data/repositories/fake_orders_repository.dart';
-import 'package:y4pido_app/features/orders/domain/entities/custom_delivery_request.dart';
-import 'package:y4pido_app/features/orders/domain/entities/delivery_location.dart';
+import 'package:y4pido_app/features/orders/data/storage/order_attempt_store.dart';
+import 'package:y4pido_app/features/orders/domain/entities/order_creation_attempt.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_fulfillment_type.dart';
-import 'package:y4pido_app/features/orders/domain/entities/order_item_input.dart';
 import 'package:y4pido_app/features/orders/domain/repositories/orders_repository.dart';
 import 'package:y4pido_app/features/orders/presentation/viewmodels/orders_viewmodel.dart';
 
@@ -50,52 +49,25 @@ class _RegressionGeocodingService implements LocationGeocodingService {
 class _RecordingOrdersRepository extends FakeOrdersRepository {
   _RecordingOrdersRepository() : super(artificialDelay: Duration.zero);
 
-  OrderFulfillmentType? submittedFulfillmentType;
-  List<OrderItemInput> submittedItems = const <OrderItemInput>[];
-  String? submittedAddress;
-  DeliveryLocation? submittedDeliveryLocation;
-  CustomDeliveryRequest? submittedCustomRequest;
-  String? submittedNotes;
+  /// Exact bodies sent to the API, one per send of an attempt.
+  final List<Map<String, Object?>> submittedPayloads = <Map<String, Object?>>[];
+
+  Map<String, Object?> get lastPayload => submittedPayloads.last;
+
+  OrderFulfillmentType? get submittedFulfillmentType =>
+      orderFulfillmentTypeFromRaw(lastPayload['fulfillmentType']?.toString());
+
+  List<String> get submittedProductIds => <String>[
+    for (final item in lastPayload['items']! as List<Object?>)
+      (item! as Map<String, Object?>)['productId'].toString(),
+  ];
 
   @override
-  Future<OrderCreationResult> createOrder({
-    required String merchantId,
-    required OrderFulfillmentType fulfillmentType,
-    required String currency,
-    required List<OrderItemInput> items,
-    String? address,
-    DeliveryLocation? deliveryLocation,
-    String? notes,
-  }) {
-    submittedFulfillmentType = fulfillmentType;
-    submittedItems = List<OrderItemInput>.of(items);
-    submittedAddress = address;
-    submittedDeliveryLocation = deliveryLocation;
-    submittedNotes = notes;
-    return super.createOrder(
-      merchantId: merchantId,
-      fulfillmentType: fulfillmentType,
-      currency: currency,
-      items: items,
-      address: address,
-      deliveryLocation: deliveryLocation,
-      notes: notes,
-    );
-  }
-
-  @override
-  Future<OrderCreationResult> createCustomOrder({
-    required CustomDeliveryRequest request,
-    String currency = 'PYG',
-    String? notes,
-  }) {
-    submittedCustomRequest = request;
-    submittedNotes = notes;
-    return super.createCustomOrder(
-      request: request,
-      currency: currency,
-      notes: notes,
-    );
+  Future<OrderCreationResult> submitOrderCreation(
+    OrderCreationAttempt attempt,
+  ) {
+    submittedPayloads.add(attempt.payload);
+    return super.submitOrderCreation(attempt);
   }
 }
 
@@ -113,6 +85,9 @@ Future<void> _pumpLoggedInApp(
           const FakeCatalogRepository(artificialDelay: Duration.zero),
         ),
         ordersRepositoryProvider.overrideWithValue(orders),
+        orderAttemptStoreProvider.overrideWithValue(
+          InMemoryOrderAttemptStore(),
+        ),
         deviceLocationServiceProvider.overrideWithValue(
           const _RegressionLocationService(),
         ),
@@ -150,6 +125,10 @@ Future<void> _openCommerce(WidgetTester tester, String commerceId) async {
     180,
     scrollable: _scrollableInside(const ValueKey('home_commerce_list')),
   );
+  // scrollUntilVisible stops as soon as the card enters the viewport, where
+  // the bottom navigation can still cover it; align it to the top first.
+  await tester.ensureVisible(commerce);
+  await tester.pumpAndSettle();
   await tester.tap(commerce);
   await tester.pumpAndSettle();
   expect(find.byKey(const ValueKey('commerce_product_list')), findsOneWidget);
@@ -174,6 +153,15 @@ Future<void> _openCheckout(WidgetTester tester) async {
 }
 
 Future<void> _confirmCheckout(WidgetTester tester) async {
+  final cash = find.byKey(const ValueKey('checkout_payment_cash'));
+  await tester.scrollUntilVisible(
+    cash,
+    180,
+    scrollable: _scrollableInside(const ValueKey('checkout_form')),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(cash);
+  await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('checkout_confirm_button')));
   await tester.pumpAndSettle();
   expect(find.text('Pedido #o_2000'), findsOneWidget);
@@ -232,7 +220,9 @@ void main() {
 
         expect(find.text('Modalidad del servicio'), findsOneWidget);
         expect(
-          find.text('Algunos servicios solo se realizan a domicilio.'),
+          find.text(
+            'Algunos ítems solo están disponibles con entrega a domicilio.',
+          ),
           findsOneWidget,
         );
         expect(find.byKey(const ValueKey('checkout_address')), findsOneWidget);
@@ -240,11 +230,10 @@ void main() {
         await _confirmCheckout(tester);
 
         expect(orders.submittedFulfillmentType, OrderFulfillmentType.delivery);
-        expect(orders.submittedItems.map((item) => item.productId), <String>[
-          's_burger_combo',
-        ]);
-        expect(orders.submittedAddress, contains('GPS'));
-        expect(orders.submittedDeliveryLocation, isNotNull);
+        expect(orders.submittedProductIds, <String>['s_burger_combo']);
+        expect(orders.lastPayload['address'], contains('GPS'));
+        expect(orders.lastPayload['deliveryLocation'], isNotNull);
+        expect(orders.lastPayload['paymentMethod'], 'CASH');
       },
     );
 
@@ -260,7 +249,9 @@ void main() {
 
         expect(find.text('Modalidad del servicio'), findsOneWidget);
         expect(
-          find.text('Algunos servicios solo se realizan en local.'),
+          find.text(
+            'Algunos ítems solo están disponibles con retiro en local.',
+          ),
           findsOneWidget,
         );
         expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
@@ -268,11 +259,9 @@ void main() {
         await _confirmCheckout(tester);
 
         expect(orders.submittedFulfillmentType, OrderFulfillmentType.pickup);
-        expect(orders.submittedItems.map((item) => item.productId), <String>[
-          's_market_restock',
-        ]);
-        expect(orders.submittedAddress, isNull);
-        expect(orders.submittedDeliveryLocation, isNull);
+        expect(orders.submittedProductIds, <String>['s_market_restock']);
+        expect(orders.lastPayload.containsKey('address'), isFalse);
+        expect(orders.lastPayload.containsKey('deliveryLocation'), isFalse);
       },
     );
 
@@ -297,10 +286,10 @@ void main() {
         await _confirmCheckout(tester);
 
         expect(orders.submittedFulfillmentType, OrderFulfillmentType.pickup);
-        expect(
-          orders.submittedItems.map((item) => item.productId).toSet(),
-          <String>{'p_marg', 's_pizza_class'},
-        );
+        expect(orders.submittedProductIds.toSet(), <String>{
+          'p_marg',
+          's_pizza_class',
+        });
       },
     );
 
@@ -373,10 +362,25 @@ void main() {
         await tester.enterText(phone, '+595981123456');
         final notes = find.byKey(const ValueKey('custom_notes'));
         await tester.enterText(notes, 'Llamar antes de comprar');
-        await tester.tap(
-          find.byKey(const ValueKey('custom_section_continue_4')),
+        final continueToReview = find.byKey(
+          const ValueKey('custom_section_continue_4'),
         );
+        // Keep the button above the bottom action bar before tapping.
+        await tester.ensureVisible(continueToReview);
         await tester.pumpAndSettle();
+        await tester.tap(continueToReview);
+        await tester.pumpAndSettle();
+
+        final cash = find.byKey(const ValueKey('custom_payment_cash'));
+        await _scrollCustomFormTo(tester, cash);
+        await tester.pumpAndSettle();
+        await tester.tap(cash);
+        await tester.pumpAndSettle();
+        // F04: the estimate is visible before the request is sent.
+        expect(
+          find.byKey(const ValueKey('custom_delivery_estimate')),
+          findsOneWidget,
+        );
 
         await tester.tap(find.byKey(const ValueKey('submit_custom_delivery')));
         await tester.pump();
@@ -395,21 +399,16 @@ void main() {
           find.byKey(const ValueKey('order_tracking_content')),
           findsOneWidget,
         );
-        expect(orders.submittedCustomRequest, isNotNull);
-        expect(
-          orders.submittedCustomRequest!.origin.label,
-          'Ferretería Central',
-        );
-        expect(
-          orders.submittedCustomRequest!.productDescription,
-          'Una estufa negra',
-        );
-        expect(
-          orders.submittedCustomRequest!.destination.address,
-          'Av. Mariscal López, Asunción',
-        );
-        expect(orders.submittedCustomRequest!.contactPhone, '+595981123456');
-        expect(orders.submittedNotes, 'Llamar antes de comprar');
+        final payload = orders.lastPayload;
+        final origin = payload['origin']! as Map<String, Object?>;
+        final destination = payload['destination']! as Map<String, Object?>;
+        expect(origin['label'], 'Ferretería Central');
+        expect(payload['productDescription'], 'Una estufa negra');
+        expect(destination['address'], 'Av. Mariscal López, Asunción');
+        expect(payload['contactPhone'], '+595981123456');
+        expect(payload['notes'], 'Llamar antes de comprar');
+        expect(payload['paymentMethod'], 'CASH');
+        expect(payload['currency'], 'PYG');
       },
     );
   });

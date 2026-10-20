@@ -72,36 +72,69 @@ ProductAvailabilityStatus productAvailabilityStatusFromRaw(
   };
 }
 
+/// Fulfillment modes of a catalog item, shared with the API (H05). They apply
+/// to products and services alike.
 enum ServiceMode {
-  delivery(apiValue: 'delivery', label: 'Solo con entrega a domicilio'),
-  local(apiValue: 'local', label: 'Solo con retiro en local'),
-  both(apiValue: 'both', label: 'Entrega a domicilio o retiro en local');
+  delivery(apiValue: 'DELIVERY', label: 'Solo con entrega a domicilio'),
+  local(apiValue: 'PICKUP', label: 'Solo con retiro en local'),
+  both(apiValue: 'BOTH', label: 'Entrega a domicilio o retiro en local'),
+
+  /// An explicit value the contract does not know. It enables nothing: the
+  /// API rejects the item until the merchant fixes it.
+  invalid(apiValue: 'INVALID', label: 'Modalidad no disponible');
 
   const ServiceMode({required this.apiValue, required this.label});
 
   final String apiValue;
   final String label;
 
-  bool get supportsDelivery => this != ServiceMode.local;
-  bool get supportsLocal => this != ServiceMode.delivery;
+  bool get supportsDelivery =>
+      this == ServiceMode.delivery || this == ServiceMode.both;
+  bool get supportsLocal =>
+      this == ServiceMode.local || this == ServiceMode.both;
 }
 
+/// Canonical values and aliases accepted by the API: DELIVERY/delivery,
+/// PICKUP/pickup/local (pickup only, never both) and BOTH/both. Case, spaces
+/// and `-` are ignored. Anything else is [ServiceMode.invalid]; use [fallback]
+/// only when the value is absent.
 ServiceMode serviceModeFromRaw(
   String? raw, {
   ServiceMode fallback = ServiceMode.both,
 }) {
   if (raw == null) return fallback;
-  final normalized = raw.trim().toLowerCase().replaceAll('-', '_');
-  if (normalized == ServiceMode.delivery.apiValue) {
-    return ServiceMode.delivery;
+  final normalized = raw.trim().toUpperCase().replaceAll(
+    RegExp(r'[\s-]+'),
+    '_',
+  );
+  return switch (normalized) {
+    'DELIVERY' => ServiceMode.delivery,
+    'PICKUP' || 'LOCAL' => ServiceMode.local,
+    'BOTH' => ServiceMode.both,
+    _ => ServiceMode.invalid,
+  };
+}
+
+/// Reads the `fulfillment` object products-svc publishes
+/// (`{ mode, source, fulfillmentTypes }`). Returns null when it is absent.
+ServiceMode? serviceModeFromFulfillment(Map<String, dynamic>? fulfillment) {
+  if (fulfillment == null) return null;
+  final source = fulfillment['source']?.toString().trim().toUpperCase();
+  if (source == 'INVALID') return ServiceMode.invalid;
+  final types = fulfillment['fulfillmentTypes'];
+  if (types is List) {
+    final normalized = <String>{
+      for (final type in types) type.toString().trim().toUpperCase(),
+    };
+    final delivery = normalized.contains('DELIVERY');
+    final pickup = normalized.contains('PICKUP');
+    if (delivery && pickup) return ServiceMode.both;
+    if (delivery) return ServiceMode.delivery;
+    if (pickup) return ServiceMode.local;
+    return ServiceMode.invalid;
   }
-  if (normalized == ServiceMode.local.apiValue) {
-    return ServiceMode.local;
-  }
-  if (normalized == ServiceMode.both.apiValue) {
-    return ServiceMode.both;
-  }
-  return fallback;
+  final mode = fulfillment['mode']?.toString();
+  return mode == null ? null : serviceModeFromRaw(mode);
 }
 
 @immutable

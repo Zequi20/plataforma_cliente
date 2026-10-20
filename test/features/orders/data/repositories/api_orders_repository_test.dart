@@ -4,6 +4,7 @@ import 'package:y4pido_app/features/orders/data/repositories/api_orders_reposito
 import 'package:y4pido_app/features/orders/domain/entities/operational_message.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_fulfillment_type.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_item_input.dart';
+import 'package:y4pido_app/features/orders/domain/entities/order_list_page.dart';
 import 'package:y4pido_app/features/orders/domain/repositories/orders_repository.dart';
 
 void main() {
@@ -31,10 +32,11 @@ void main() {
       baseUrl: 'https://orders.test/api/v1',
     );
 
-    await repository.listOrders(limit: 25);
+    await repository.listOrdersPage(scope: OrderListScope.active, limit: 25);
 
     expect(capturedRequest.path, 'https://orders.test/api/v1/orders');
     expect(capturedRequest.queryParameters['roleScope'], 'customer');
+    expect(capturedRequest.queryParameters['scope'], 'active');
     expect(capturedRequest.queryParameters['limit'], 25);
     expect(capturedRequest.queryParameters['roleScope'], isNot('admin'));
   });
@@ -71,7 +73,9 @@ void main() {
         baseUrl: 'https://orders.test/api/v1',
       );
 
-      final orders = await repository.listOrders();
+      final orders = (await repository.listOrdersPage(
+        scope: OrderListScope.all,
+      )).orders;
 
       expect(orders.single.version, 4);
       expect(orders.single.updatedAt, DateTime.utc(2026, 9, 2, 17, 15));
@@ -115,10 +119,9 @@ void main() {
     );
 
     try {
-      await repository.createOrder(
+      await repository.quoteCatalogOrder(
         merchantId: '10',
         fulfillmentType: OrderFulfillmentType.pickup,
-        currency: 'PYG',
         items: const <OrderItemInput>[
           OrderItemInput(productId: '42', quantity: 1),
         ],

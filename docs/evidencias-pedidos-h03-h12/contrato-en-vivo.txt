@@ -1,0 +1,15 @@
+00:00 +0: loading <app>/test/live/orders_api_live_contract_test.dart
+Warning: A tag was used that wasn't specified in dart_test.yaml.
+  live was used in the suite itself
+
+00:00 +0: (setUpAll)
+00:00 +0: H04 · quote and creation keep G. 20.000 + envío G. 10.000 = G. 30.000
+00:00 +1: H03 · resending the same attempt replays the same order
+00:00 +2: H04 · accepting a fixed G. 7.000 fee creates nothing
+00:00 +3: H06 · a closed merchant is rejected for delivery and pickup
+00:00 +4: H05 · a legacy local service is pickup only, with no delivery fee
+00:00 +5: H07/H08 · adding units keeps earlier prices and asks for cash
+00:00 +6: H11 · active orders page with a stable cursor
+00:00 +7: F04/H12 · custom estimate before creating, PYG only
+00:00 +8: (tearDownAll)
+00:00 +8: All tests passed!

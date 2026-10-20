@@ -22,6 +22,7 @@ class OrderSummary {
     this.estimatedDeliveryCost,
     this.estimatedDeliveryAt,
     this.priceStatus,
+    this.merchantId,
   });
 
   final String id;
@@ -41,6 +42,7 @@ class OrderSummary {
   final double? estimatedDeliveryCost;
   final DateTime? estimatedDeliveryAt;
   final String? priceStatus;
+  final String? merchantId;
 
   OrderSummary copyWith({
     String? status,
@@ -66,6 +68,7 @@ class OrderSummary {
       estimatedDeliveryCost: estimatedDeliveryCost,
       estimatedDeliveryAt: estimatedDeliveryAt ?? this.estimatedDeliveryAt,
       priceStatus: priceStatus,
+      merchantId: merchantId,
     );
   }
 }

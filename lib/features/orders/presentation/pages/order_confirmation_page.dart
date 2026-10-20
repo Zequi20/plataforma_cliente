@@ -9,6 +9,7 @@ import '../../domain/entities/order_fulfillment_type.dart';
 import '../models/order_checkout_result.dart';
 import '../utils/order_status_presenter.dart';
 import 'order_tracking_page.dart';
+import '../utils/order_payment_presenter.dart';
 
 class OrderConfirmationPage extends StatelessWidget {
   const OrderConfirmationPage({super.key, required this.order});
@@ -302,6 +303,19 @@ class _ItemsSection extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
           ],
         ],
+        if (order.subtotal != null && order.deliveryFee != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          Divider(color: theme.colorScheme.outlineVariant),
+          const SizedBox(height: AppSpacing.sm),
+          _AmountRow(
+            label: 'Subtotal',
+            value: _formatAmount(order.subtotal!, order.currency),
+          ),
+          _AmountRow(
+            label: 'Envío',
+            value: _formatAmount(order.deliveryFee!, order.currency),
+          ),
+        ],
       ],
     );
   }
@@ -439,6 +453,37 @@ class _FulfillmentSection extends StatelessWidget {
             value: 'Retira tu pedido en ${order.merchantName}.',
           ),
         ],
+        if (isDelivery && _nonEmpty(order.addressReference) != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          _DetailRow(
+            icon: Icons.signpost_outlined,
+            label: 'Referencia',
+            value: order.addressReference!.trim(),
+          ),
+        ],
+        if (_nonEmpty(order.contactPhone) != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          _DetailRow(
+            icon: Icons.phone_outlined,
+            label: 'Contacto',
+            value: order.contactPhone!.trim(),
+          ),
+        ],
+        if (OrderPaymentPresenter.summary(
+              method: order.paymentMethod,
+              cashAmount: order.cashAmount,
+              changeDue: order.changeDue,
+              status: order.paymentStatus,
+              currency: order.currency,
+            )
+            case final payment?) ...[
+          const SizedBox(height: AppSpacing.md),
+          _DetailRow(
+            icon: Icons.payments_outlined,
+            label: 'Pago',
+            value: payment,
+          ),
+        ],
         if (notes != null) ...[
           const SizedBox(height: AppSpacing.md),
           _DetailRow(
@@ -448,6 +493,27 @@ class _FulfillmentSection extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _AmountRow extends StatelessWidget {
+  const _AmountRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: <Widget>[
+          Expanded(child: Text(label, style: style)),
+          Text(value, style: style),
+        ],
+      ),
     );
   }
 }
@@ -537,11 +603,5 @@ String? _nonEmpty(String? value) {
   return normalized;
 }
 
-String _formatAmount(double amount, String currency) {
-  if (currency.trim().toUpperCase() == 'PYG') {
-    return CurrencyFormatter.formatGuarani(amount);
-  }
-  final hasFraction = amount != amount.truncateToDouble();
-  return '${currency.trim().toUpperCase()} '
-      '${amount.toStringAsFixed(hasFraction ? 2 : 0)}';
-}
+String _formatAmount(double amount, String currency) =>
+    CurrencyFormatter.format(amount, currency);

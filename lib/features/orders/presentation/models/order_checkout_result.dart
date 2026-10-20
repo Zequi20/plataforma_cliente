@@ -1,3 +1,4 @@
+import '../../domain/entities/order_amounts.dart';
 import '../../domain/entities/order_fulfillment_type.dart';
 import '../../domain/entities/order_detail.dart';
 import '../../domain/repositories/orders_repository.dart';
@@ -22,6 +23,14 @@ class OrderConfirmationData {
     this.notes,
     this.estimatedDeliveryAt,
     this.estimatedDeliveryMinutes,
+    this.subtotal,
+    this.deliveryFee,
+    this.paymentMethod,
+    this.cashAmount,
+    this.changeDue,
+    this.paymentStatus,
+    this.contactPhone,
+    this.addressReference,
   });
 
   /// Builds the same receipt model used by checkout from the final order
@@ -64,6 +73,14 @@ class OrderConfirmationData {
       address: order.address,
       notes: order.notes,
       estimatedDeliveryAt: order.estimatedDeliveryAt,
+      subtotal: order.subtotal,
+      deliveryFee: order.deliveryFee,
+      paymentMethod: order.paymentMethod,
+      cashAmount: order.cashAmount,
+      changeDue: order.changeDue,
+      paymentStatus: order.paymentStatus,
+      contactPhone: order.contactPhone,
+      addressReference: order.addressReference,
     );
   }
 
@@ -79,6 +96,16 @@ class OrderConfirmationData {
   final DateTime? estimatedDeliveryAt;
   @Deprecated('Use estimatedDeliveryAt from the order API response.')
   final int? estimatedDeliveryMinutes;
+
+  /// Amounts from the API; null when the response did not include them.
+  final double? subtotal;
+  final double? deliveryFee;
+  final OrderPaymentMethod? paymentMethod;
+  final double? cashAmount;
+  final double? changeDue;
+  final OrderPaymentStatus? paymentStatus;
+  final String? contactPhone;
+  final String? addressReference;
 }
 
 class OrderConfirmationItem {
