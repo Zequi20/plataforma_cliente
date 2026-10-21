@@ -290,7 +290,7 @@ void main() {
     for (final expectedText in const <String>[
       'Categoría',
       'Categoría de prueba',
-      'Modalidad del servicio',
+      'Modalidad',
       '-',
     ]) {
       expect(

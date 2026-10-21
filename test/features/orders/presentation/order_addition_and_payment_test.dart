@@ -13,6 +13,7 @@ import 'package:y4pido_app/features/orders/data/repositories/fake_orders_reposit
 import 'package:y4pido_app/features/orders/data/storage/order_attempt_store.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_amounts.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_detail.dart';
+import 'package:y4pido_app/features/orders/domain/entities/order_fulfillment_type.dart';
 import 'package:y4pido_app/features/orders/domain/entities/order_item_input.dart';
 import 'package:y4pido_app/features/orders/domain/repositories/orders_repository.dart';
 import 'package:y4pido_app/features/orders/presentation/pages/checkout_page.dart';
@@ -126,10 +127,12 @@ OrderDetail _order({
   double total = 17000,
   OrderPaymentStatus paymentStatus = OrderPaymentStatus.cashCovered,
   List<OrderDetailItem>? items,
+  OrderFulfillmentType fulfillmentType = OrderFulfillmentType.delivery,
 }) => OrderDetail(
   id: 'o_9001',
   status: status,
   version: 1,
+  fulfillmentType: fulfillmentType,
   merchantId: '104',
   merchantName: 'Comercio QA',
   currency: 'PYG',
@@ -228,7 +231,7 @@ void main() {
     },
   );
 
-  testWidgets('a service cannot join a delivery order', (tester) async {
+  testWidgets('a service cannot join a product order', (tester) async {
     final orders = _RecordingOrders(<OrderDetail>[_order()]);
     await tester.pumpWidget(
       ProviderScope(
@@ -253,9 +256,59 @@ void main() {
     );
 
     expect(
-      find.textContaining('Los servicios no se pueden agregar'),
+      find.textContaining('Los servicios se piden por separado'),
       findsOneWidget,
     );
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const ValueKey('checkout_confirm_button')),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('a product cannot join a service order', (tester) async {
+    final orders = _RecordingOrders(<OrderDetail>[
+      _order(
+        fulfillmentType: OrderFulfillmentType.pickup,
+        items: const <OrderDetailItem>[
+          OrderDetailItem(
+            productId: '2010',
+            productName: 'Manicura',
+            quantity: 1,
+            unitPrice: 10000,
+            lineTotal: 10000,
+            lineId: '1',
+            itemType: 'SERVICE',
+          ),
+        ],
+      ),
+    ]);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(orders),
+        child: const MaterialApp(
+          home: CheckoutPage(
+            commerce: _commerce,
+            lines: <CheckoutLine>[
+              CheckoutLine(product: _empanada, quantity: 1),
+            ],
+            orderIdToUpdate: 'o_9001',
+            orderVersionToUpdate: 1,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('checkout_fixed_fulfillment')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.textContaining('Este pedido es de servicios'), findsOneWidget);
     expect(
       tester
           .widget<FilledButton>(

@@ -52,6 +52,8 @@ class CheckoutPage extends ConsumerStatefulWidget {
   ConsumerState<CheckoutPage> createState() => _CheckoutPageState();
 }
 
+/// A cart with services and products is never ordered: services go on their
+/// own, without a courier.
 enum _CheckoutItemProfile {
   products,
   services,
@@ -60,6 +62,10 @@ enum _CheckoutItemProfile {
   bool get isServiceOnly => this == _CheckoutItemProfile.services;
   bool get hasServices => this != _CheckoutItemProfile.products;
 }
+
+/// Where a service is performed. Either way the order is PICKUP: the merchant
+/// sends the professional or receives the customer, and arranges it by phone.
+enum _ServicePlace { customerAddress, merchant }
 
 class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -80,6 +86,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   DeliveryLocation? _deliveryLocation;
   OrderFulfillmentType _fulfillmentType = OrderFulfillmentType.delivery;
   String _serviceTimePreference = 'Lo antes posible';
+
+  /// Customer's choice when every service can be performed in both places.
+  _ServicePlace _servicePlace = _ServicePlace.merchant;
 
   /// Server amounts shown to the customer. Confirming accepts exactly these.
   CatalogQuote? _quote;
@@ -120,6 +129,31 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   bool get _hasCompatibleFulfillmentType =>
       _supportsDeliveryFulfillment || _supportsPickupFulfillment;
+
+  Iterable<CheckoutLine> get _serviceLines =>
+      _lines.where((line) => line.product.type.isService);
+
+  bool get _canServeAtCustomerAddress =>
+      _serviceLines.every((line) => line.product.serviceMode.supportsDelivery);
+
+  bool get _canServeAtMerchant =>
+      _serviceLines.every((line) => line.product.serviceMode.supportsLocal);
+
+  /// Null when the services are performed in different places.
+  _ServicePlace? get _effectiveServicePlace {
+    if (_canServeAtCustomerAddress && _canServeAtMerchant) return _servicePlace;
+    if (_canServeAtCustomerAddress) return _ServicePlace.customerAddress;
+    if (_canServeAtMerchant) return _ServicePlace.merchant;
+    return null;
+  }
+
+  /// The professional needs the address when any service is performed there.
+  bool get _needsServiceAddress =>
+      _itemProfile.isServiceOnly &&
+      _effectiveServicePlace != _ServicePlace.merchant;
+
+  bool get _collectsAddress =>
+      _fulfillmentType.requiresAddress || _needsServiceAddress;
 
   String get _orderCurrency {
     final quoteCurrency = _quote?.currency;
@@ -219,19 +253,19 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
   }
 
-  /// Every line counts, products and services alike (H05). A delivery order
-  /// starts a courier search, so for now any cart with services goes as
-  /// pickup: the merchant confirms the time and closes the order.
+  /// Every line counts (H05). A service is always PICKUP: its mode only says
+  /// where it is performed, and the merchant arranges it by phone.
   bool _supportsFulfillmentType(OrderFulfillmentType type) {
-    if (type == OrderFulfillmentType.delivery && _itemProfile.hasServices) {
-      return false;
-    }
+    if (_itemProfile == _CheckoutItemProfile.mixed) return false;
     for (final line in _lines) {
       final mode = line.product.serviceMode;
-      final supportsMode = switch (type) {
-        OrderFulfillmentType.delivery => mode.supportsDelivery,
-        OrderFulfillmentType.pickup => mode.supportsLocal,
-      };
+      if (mode == ServiceMode.invalid) return false;
+      final supportsMode = line.product.type.isService
+          ? type == OrderFulfillmentType.pickup
+          : switch (type) {
+              OrderFulfillmentType.delivery => mode.supportsDelivery,
+              OrderFulfillmentType.pickup => mode.supportsLocal,
+            };
       if (!supportsMode) return false;
     }
     return true;
@@ -248,7 +282,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       return 'Un ítem tiene una modalidad que el comercio debe corregir. '
           'Quítalo del carrito para continuar.';
     }
-    if (_itemProfile.hasServices) return _serviceRestrictionMessage;
+    if (_itemProfile == _CheckoutItemProfile.mixed) return _mixedCartMessage;
+    if (_itemProfile.hasServices) return null;
     if (_supportsDeliveryFulfillment && _supportsPickupFulfillment) return null;
     if (_supportsDeliveryFulfillment) {
       return 'Algunos ítems solo están disponibles con entrega a domicilio.';
@@ -260,34 +295,34 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         'local. Haz un pedido por cada modalidad.';
   }
 
-  String get _serviceRestrictionMessage {
-    if (_supportsPickupFulfillment) {
-      return 'Por ahora los servicios solo están disponibles en el local.';
-    }
-    final hasDeliveryOnlyService = _lines.any(
-      (line) =>
-          line.product.type.isService &&
-          !line.product.serviceMode.supportsLocal,
-    );
-    if (hasDeliveryOnlyService) {
-      return 'Por ahora no tomamos servicios a domicilio. Quita del carrito '
-          'los que solo se realizan en tu dirección.';
-    }
-    return 'Los servicios solo están disponibles en el local y algunos '
-        'productos solo a domicilio. Haz un pedido por cada modalidad.';
-  }
+  static const _mixedCartMessage =
+      'Los servicios se piden por separado. Quita los productos o los '
+      'servicios del carrito para continuar.';
 
-  /// A service cannot join a delivery order: it would wait on the courier.
+  /// An order never mixes services and products; the API rejects it too.
   String? get _additionRestrictionMessage {
     final order = _orderToUpdate;
-    if (order == null || !_itemProfile.hasServices) return null;
-    if (order.fulfillmentType != OrderFulfillmentType.delivery) return null;
-    return 'Los servicios no se pueden agregar a un pedido con entrega a '
-        'domicilio. Haz un pedido aparte para el servicio.';
+    if (order == null) return null;
+    if (_itemProfile == _CheckoutItemProfile.mixed) return _mixedCartMessage;
+    final orderHasServices = order.items.any((item) => item.isService);
+    final orderHasProducts = order.items.any(
+      (item) => item.itemType == 'PRODUCT',
+    );
+    if (_itemProfile.hasServices &&
+        (orderHasProducts ||
+            order.fulfillmentType == OrderFulfillmentType.delivery)) {
+      return 'Los servicios se piden por separado. Haz un pedido aparte para '
+          'el servicio.';
+    }
+    if (!_itemProfile.hasServices && orderHasServices) {
+      return 'Este pedido es de servicios. Haz un pedido aparte para los '
+          'productos.';
+    }
+    return null;
   }
 
   String? _validateAddress(String? value) {
-    if (!_fulfillmentType.requiresAddress) {
+    if (!_collectsAddress) {
       return null;
     }
     if (_deliveryLocation != null) {
@@ -305,6 +340,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   String? _validatePhone(String? value) {
     final phone = value?.trim() ?? '';
+    // The merchant arranges every service by phone.
+    if (phone.isEmpty && _itemProfile.isServiceOnly) {
+      return 'Ingresa un teléfono para coordinar el servicio.';
+    }
     if (phone.isEmpty) return null;
     if (phone.length < 6 || phone.length > 30) {
       return 'Ingresa un teléfono válido.';
@@ -328,9 +367,21 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     unawaited(_refreshQuote());
   }
 
+  /// Only says where the service is performed; the order stays PICKUP.
+  void _selectServicePlace(_ServicePlace place) {
+    if (_isSubmitting || _servicePlace == place) return;
+    setState(() {
+      _servicePlace = place;
+      if (!_collectsAddress) {
+        _addressController.clear();
+        _deliveryLocation = null;
+      }
+    });
+  }
+
   Future<void> _autoCaptureLocationOnLoad() async {
     if (!mounted || _didAutoCaptureLocation) return;
-    if (_isUpdatingOrder || !_fulfillmentType.requiresAddress) return;
+    if (_isUpdatingOrder || !_collectsAddress) return;
 
     _didAutoCaptureLocation = true;
     await _captureCurrentLocation();
@@ -398,7 +449,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   }
 
   String? _resolveSubmittedAddress() {
-    if (!_fulfillmentType.requiresAddress) {
+    if (!_collectsAddress) {
       return null;
     }
     final location = _deliveryLocation;
@@ -410,7 +461,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   }
 
   DeliveryLocation? _resolveSubmittedLocation(String? resolvedAddress) {
-    if (!_fulfillmentType.requiresAddress) {
+    if (!_collectsAddress) {
       return null;
     }
     final location = _deliveryLocation;
@@ -813,6 +864,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           cashAmount: cashAmount,
         ),
         notes: _serviceNotes,
+        serviceAtCustomerAddress: _needsServiceAddress,
       ),
     );
 
@@ -1065,6 +1117,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           changeDue: createdOrder?.changeDue,
           contactPhone: createdOrder?.contactPhone,
           addressReference: createdOrder?.addressReference,
+          isServiceOrder: _itemProfile.isServiceOnly,
         ),
       ),
     );
@@ -1190,6 +1243,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 availabilityIssues: _availabilityIssues,
                 enabled: !_isSubmitting && !_isCheckingAvailability,
                 onRemoveUnavailable: _removeUnavailableProduct,
+                isServiceOrder: _itemProfile.isServiceOnly,
               ),
               if (_isUpdatingOrder) ...[
                 const SizedBox(height: 12),
@@ -1212,16 +1266,27 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               ],
               if (!_isUpdatingOrder) ...[
                 const SizedBox(height: 12),
-                _FulfillmentTypeCard(
-                  selectedType: _fulfillmentType,
-                  enabled: !busy,
-                  itemProfile: _itemProfile,
-                  allowsDelivery: _supportsDeliveryFulfillment,
-                  allowsPickup: _supportsPickupFulfillment,
-                  restrictionMessage: _fulfillmentRestrictionMessage,
-                  onChanged: _selectFulfillmentType,
-                ),
-                if (_fulfillmentType.requiresAddress) ...[
+                if (_itemProfile == _CheckoutItemProfile.mixed)
+                  const _SeparateServicesCard(message: _mixedCartMessage)
+                else if (_itemProfile.isServiceOnly)
+                  _ServicePlaceCard(
+                    place: _effectiveServicePlace,
+                    canChoose:
+                        _canServeAtCustomerAddress && _canServeAtMerchant,
+                    enabled: !busy,
+                    restrictionMessage: _fulfillmentRestrictionMessage,
+                    onChanged: _selectServicePlace,
+                  )
+                else
+                  _FulfillmentTypeCard(
+                    selectedType: _fulfillmentType,
+                    enabled: !busy,
+                    allowsDelivery: _supportsDeliveryFulfillment,
+                    allowsPickup: _supportsPickupFulfillment,
+                    restrictionMessage: _fulfillmentRestrictionMessage,
+                    onChanged: _selectFulfillmentType,
+                  ),
+                if (_collectsAddress) ...[
                   const SizedBox(height: 12),
                   _AddressCard(
                     title: _addressTitle,
@@ -1236,7 +1301,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     onClearLocation: _clearCapturedLocation,
                   ),
                 ],
-                if (_itemProfile.hasServices) ...[
+                if (_itemProfile.isServiceOnly) ...[
                   const SizedBox(height: 12),
                   _ServiceTimePreferenceCard(
                     value: _serviceTimePreference,
@@ -1250,6 +1315,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   controller: _phoneController,
                   enabled: !_isSubmitting,
                   validator: _validatePhone,
+                  isServiceOrder: _itemProfile.isServiceOnly,
                 ),
                 const SizedBox(height: 12),
                 _PaymentCard(
@@ -1270,7 +1336,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   controller: _notesController,
                   enabled: !_isSubmitting,
                   fulfillmentType: _fulfillmentType,
-                  itemProfile: _itemProfile,
+                  isServiceOrder: _itemProfile.isServiceOnly,
                 ),
               ],
               const SizedBox(height: 12),
@@ -1333,7 +1399,6 @@ class _FulfillmentTypeCard extends StatelessWidget {
   const _FulfillmentTypeCard({
     required this.selectedType,
     required this.enabled,
-    required this.itemProfile,
     required this.allowsDelivery,
     required this.allowsPickup,
     required this.restrictionMessage,
@@ -1342,7 +1407,6 @@ class _FulfillmentTypeCard extends StatelessWidget {
 
   final OrderFulfillmentType selectedType;
   final bool enabled;
-  final _CheckoutItemProfile itemProfile;
   final bool allowsDelivery;
   final bool allowsPickup;
   final String? restrictionMessage;
@@ -1351,10 +1415,9 @@ class _FulfillmentTypeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDelivery = selectedType == OrderFulfillmentType.delivery;
-    final presentation = _FulfillmentPresentation.forProfile(itemProfile);
     final description = isDelivery
-        ? presentation.deliveryDescription
-        : presentation.pickupDescription;
+        ? 'Te llevamos el pedido a la dirección que indiques.'
+        : 'Retiras tu pedido directamente en el local.';
     final canChooseDelivery = enabled && allowsDelivery;
     final canChoosePickup = enabled && allowsPickup;
     final restrictionText = restrictionMessage?.trim();
@@ -1368,7 +1431,7 @@ class _FulfillmentTypeCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              presentation.title,
+              'Modalidad de pedido',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
@@ -1379,11 +1442,11 @@ class _FulfillmentTypeCard extends StatelessWidget {
                     key: const ValueKey('checkout_fulfillment_delivery'),
                     selected: isDelivery,
                     enabled: canChooseDelivery,
-                    icon: presentation.deliveryIcon,
-                    title: presentation.deliveryLabel,
+                    icon: Icons.delivery_dining_rounded,
+                    title: 'Entrega a domicilio',
                     subtitle: allowsDelivery
-                        ? presentation.deliveryTagline
-                        : 'No disponible para estos servicios',
+                        ? 'Te lo llevamos'
+                        : 'No disponible para estos productos',
                     onTap: () => onChanged(OrderFulfillmentType.delivery),
                   ),
                 ),
@@ -1393,11 +1456,11 @@ class _FulfillmentTypeCard extends StatelessWidget {
                     key: const ValueKey('checkout_fulfillment_pickup'),
                     selected: !isDelivery,
                     enabled: canChoosePickup,
-                    icon: presentation.pickupIcon,
-                    title: presentation.pickupLabel,
+                    icon: Icons.store_mall_directory_rounded,
+                    title: 'Retiro en local',
                     subtitle: allowsPickup
-                        ? presentation.pickupTagline
-                        : 'No disponible para estos servicios',
+                        ? 'Retiras en local'
+                        : 'No disponible para estos productos',
                     onTap: () => onChanged(OrderFulfillmentType.pickup),
                   ),
                 ),
@@ -1414,6 +1477,168 @@ class _FulfillmentTypeCard extends StatelessWidget {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Where the service is performed. It never changes the fulfillment: the
+/// order is PICKUP and the merchant arranges the visit by phone.
+class _ServicePlaceCard extends StatelessWidget {
+  const _ServicePlaceCard({
+    required this.place,
+    required this.canChoose,
+    required this.enabled,
+    required this.restrictionMessage,
+    required this.onChanged,
+  });
+
+  /// Null when the services are performed in different places.
+  final _ServicePlace? place;
+  final bool canChoose;
+  final bool enabled;
+  final String? restrictionMessage;
+  final ValueChanged<_ServicePlace> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final restrictionText = restrictionMessage?.trim();
+    final description = switch (place) {
+      _ServicePlace.customerAddress =>
+        'El profesional va a la dirección que indiques.',
+      _ServicePlace.merchant => 'Te atienden en el local del comercio.',
+      null =>
+        'Cada servicio se realiza en un lugar distinto. Indica tu dirección '
+            'para los que son a domicilio.',
+    };
+
+    return Card(
+      key: const ValueKey('checkout_service_place'),
+      child: Padding(
+        padding: AppInsets.card,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '¿Dónde se realiza el servicio?',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            if (canChoose)
+              Row(
+                children: [
+                  Expanded(
+                    child: _FulfillmentOptionCard(
+                      key: const ValueKey('checkout_service_place_address'),
+                      selected: place == _ServicePlace.customerAddress,
+                      enabled: enabled,
+                      icon: Icons.home_repair_service_rounded,
+                      title: 'En mi domicilio',
+                      subtitle: 'El profesional va',
+                      onTap: () => onChanged(_ServicePlace.customerAddress),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _FulfillmentOptionCard(
+                      key: const ValueKey('checkout_service_place_merchant'),
+                      selected: place == _ServicePlace.merchant,
+                      enabled: enabled,
+                      icon: Icons.storefront_rounded,
+                      title: 'En el local',
+                      subtitle: 'Asistes al comercio',
+                      onTap: () => onChanged(_ServicePlace.merchant),
+                    ),
+                  ),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Icon(
+                    place == _ServicePlace.merchant
+                        ? Icons.storefront_rounded
+                        : Icons.home_repair_service_rounded,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      switch (place) {
+                        _ServicePlace.customerAddress => 'En tu domicilio',
+                        _ServicePlace.merchant => 'En el local',
+                        null => 'En tu domicilio y en el local',
+                      },
+                      key: const ValueKey('checkout_service_place_fixed'),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 8),
+            Text(description, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.phone_in_talk_outlined,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'El comercio te llamará para acordar el día y la hora.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+            if (restrictionText != null && restrictionText.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                restrictionText,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SeparateServicesCard extends StatelessWidget {
+  const _SeparateServicesCard({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      key: const ValueKey('checkout_separate_services'),
+      child: Padding(
+        padding: AppInsets.card,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.call_split_rounded, color: theme.colorScheme.error),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -1504,92 +1729,26 @@ class _FulfillmentOptionCard extends StatelessWidget {
   }
 }
 
-class _FulfillmentPresentation {
-  const _FulfillmentPresentation({
-    required this.title,
-    required this.deliveryLabel,
-    required this.pickupLabel,
-    required this.deliveryTagline,
-    required this.pickupTagline,
-    required this.deliveryDescription,
-    required this.pickupDescription,
-    required this.deliveryIcon,
-    required this.pickupIcon,
-  });
-
-  final String title;
-  final String deliveryLabel;
-  final String pickupLabel;
-  final String deliveryTagline;
-  final String pickupTagline;
-  final String deliveryDescription;
-  final String pickupDescription;
-  final IconData deliveryIcon;
-  final IconData pickupIcon;
-
-  factory _FulfillmentPresentation.forProfile(_CheckoutItemProfile profile) {
-    return switch (profile) {
-      _CheckoutItemProfile.products => const _FulfillmentPresentation(
-        title: 'Modalidad de pedido',
-        deliveryLabel: 'Entrega a domicilio',
-        pickupLabel: 'Retiro en local',
-        deliveryTagline: 'Te lo llevamos',
-        pickupTagline: 'Retiras en local',
-        deliveryDescription:
-            'Te llevamos el pedido a la dirección que indiques.',
-        pickupDescription: 'Retiras tu pedido directamente en el local.',
-        deliveryIcon: Icons.delivery_dining_rounded,
-        pickupIcon: Icons.store_mall_directory_rounded,
-      ),
-      _CheckoutItemProfile.services => const _FulfillmentPresentation(
-        title: 'Modalidad del servicio',
-        deliveryLabel: 'En tu dirección',
-        pickupLabel: 'En el local',
-        deliveryTagline: 'Vamos hasta tu dirección',
-        pickupTagline: 'Asistes al comercio',
-        deliveryDescription:
-            'Realizamos el servicio en la dirección que indiques.',
-        pickupDescription:
-            'Realizas el servicio directamente en el local del comercio.',
-        deliveryIcon: Icons.home_work_rounded,
-        pickupIcon: Icons.business_center_rounded,
-      ),
-      _CheckoutItemProfile.mixed => const _FulfillmentPresentation(
-        title: 'Modalidad de entrega y servicio',
-        deliveryLabel: 'Entrega a domicilio',
-        pickupLabel: 'Retiro en local',
-        deliveryTagline: 'Entrega + servicio en sitio',
-        pickupTagline: 'Retiro + servicio en local',
-        deliveryDescription:
-            'Entregamos los productos y realizamos el servicio en tu dirección.',
-        pickupDescription:
-            'Retiras los productos y realizas el servicio en el local.',
-        deliveryIcon: Icons.delivery_dining_rounded,
-        pickupIcon: Icons.local_activity_rounded,
-      ),
-    };
-  }
-}
-
 class _CheckoutNotesCard extends StatelessWidget {
   const _CheckoutNotesCard({
     required this.controller,
     required this.enabled,
     required this.fulfillmentType,
-    required this.itemProfile,
+    required this.isServiceOrder,
   });
 
   final TextEditingController controller;
   final bool enabled;
   final OrderFulfillmentType fulfillmentType;
-  final _CheckoutItemProfile itemProfile;
+  final bool isServiceOrder;
 
   @override
   Widget build(BuildContext context) {
-    final hintText = _notesHint(
-      itemProfile: itemProfile,
-      fulfillmentType: fulfillmentType,
-    );
+    final hintText = isServiceOrder
+        ? 'Ej: detalles del trabajo o cómo llegar'
+        : fulfillmentType == OrderFulfillmentType.delivery
+        ? 'Ej: tocar timbre, dejar en portería'
+        : 'Ej: pasaré a retirar después de las 19:00';
 
     return Card(
       child: Padding(
@@ -1643,25 +1802,6 @@ class _CheckoutNotesCard extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _notesHint({
-    required _CheckoutItemProfile itemProfile,
-    required OrderFulfillmentType fulfillmentType,
-  }) {
-    if (itemProfile.isServiceOnly) {
-      return fulfillmentType == OrderFulfillmentType.delivery
-          ? 'Ej: horario preferido y referencia del lugar'
-          : 'Ej: disponibilidad para realizar el servicio';
-    }
-    if (itemProfile.hasServices) {
-      return fulfillmentType == OrderFulfillmentType.delivery
-          ? 'Ej: dejar en portería y coordinar servicio desde las 18:00'
-          : 'Ej: retiro rápido y servicio en local a las 19:00';
-    }
-    return fulfillmentType == OrderFulfillmentType.delivery
-        ? 'Ej: tocar timbre, dejar en portería'
-        : 'Ej: pasaré a retirar después de las 19:00';
   }
 }
 
@@ -2052,11 +2192,13 @@ class _ContactCard extends StatelessWidget {
     required this.controller,
     required this.enabled,
     required this.validator,
+    this.isServiceOrder = false,
   });
 
   final TextEditingController controller;
   final bool enabled;
   final FormFieldValidator<String> validator;
+  final bool isServiceOrder;
 
   @override
   Widget build(BuildContext context) {
@@ -2072,8 +2214,11 @@ class _ContactCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Lo verán el comercio y el repartidor. Si lo cambias aquí, '
-              'tu perfil no se modifica.',
+              isServiceOrder
+                  ? 'El comercio te llamará a este número para coordinar el '
+                        'servicio. Si lo cambias aquí, tu perfil no se modifica.'
+                  : 'Lo verán el comercio y el repartidor. Si lo cambias aquí, '
+                        'tu perfil no se modifica.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
@@ -2083,8 +2228,10 @@ class _ContactCard extends StatelessWidget {
                 controller: controller,
                 keyboardType: TextInputType.phone,
                 maxLength: 30,
-                decoration: const InputDecoration(
-                  labelText: 'Teléfono de contacto',
+                decoration: InputDecoration(
+                  labelText: isServiceOrder
+                      ? 'Teléfono de contacto (obligatorio)'
+                      : 'Teléfono de contacto',
                   hintText: 'Ej: 0981 123 456',
                 ),
                 validator: validator,
@@ -2290,6 +2437,8 @@ class _FixedFulfillmentCard extends StatelessWidget {
           errorMessage ??
               (order == null
                   ? 'Cargando el pedido actual…'
+                  : order.isServiceOrder
+                  ? 'Pedido de servicios: solo puedes agregar otros servicios.'
                   : 'Modalidad del pedido: ${order.fulfillmentType.label}. '
                         'Solo puedes agregar ítems disponibles en esta modalidad.'),
           style: theme.textTheme.bodyMedium,
@@ -2311,6 +2460,7 @@ class _CheckoutItemsCard extends StatelessWidget {
     required this.availabilityIssues,
     required this.enabled,
     required this.onRemoveUnavailable,
+    this.isServiceOrder = false,
   });
 
   final List<CheckoutLine> lines;
@@ -2323,6 +2473,7 @@ class _CheckoutItemsCard extends StatelessWidget {
   final Map<String, String> availabilityIssues;
   final bool enabled;
   final ValueChanged<String> onRemoveUnavailable;
+  final bool isServiceOrder;
 
   String _money(num? amount) {
     if (amount == null) return isQuoting ? 'Calculando…' : '—';
@@ -2408,14 +2559,17 @@ class _CheckoutItemsCard extends StatelessWidget {
                 value: _money(quote?.subtotal),
               ),
               const SizedBox(height: 4),
-              _SummaryRow(
-                key: const ValueKey('checkout_delivery_fee'),
-                label: quote?.fulfillmentType.requiresAddress == false
-                    ? 'Envío (retiro en local)'
-                    : 'Envío',
-                value: _money(quote?.deliveryFee),
-              ),
-              const SizedBox(height: 4),
+              // A service has no shipping: the merchant arranges it.
+              if (!isServiceOrder) ...[
+                _SummaryRow(
+                  key: const ValueKey('checkout_delivery_fee'),
+                  label: quote?.fulfillmentType.requiresAddress == false
+                      ? 'Envío (retiro en local)'
+                      : 'Envío',
+                  value: _money(quote?.deliveryFee),
+                ),
+                const SizedBox(height: 4),
+              ],
               _SummaryRow(
                 key: const ValueKey('checkout_total_row'),
                 label: 'Total',

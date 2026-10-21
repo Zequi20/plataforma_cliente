@@ -18,9 +18,8 @@ class OrderStatusPresentation {
 class OrderStatusPresenter {
   const OrderStatusPresenter._();
 
-  static List<String> get timelineStatuses => orderStatusVisualTimeline(
-    fulfillmentType: 'DELIVERY',
-  );
+  static List<String> get timelineStatuses =>
+      orderStatusVisualTimeline(fulfillmentType: 'DELIVERY');
 
   static String normalize(String rawStatus) {
     final normalized = rawStatus.trim().toUpperCase().replaceAll(
@@ -97,12 +96,21 @@ class OrderStatusPresenter {
     };
   }
 
+  /// [isService] marks a service order (see `OrderDetail.isServiceOrder`):
+  /// PICKUP underneath, but arranged by the merchant with the customer.
   static OrderStatusPresentation presentation(
     String? rawStatus, {
     OrderFulfillmentType? fulfillmentType = OrderFulfillmentType.delivery,
     OrderStatusAudience audience = OrderStatusAudience.customer,
+    bool isService = false,
   }) {
     final normalized = normalize(rawStatus ?? '');
+    if (isService && audience == OrderStatusAudience.customer) {
+      return _customerServicePresentation(normalized);
+    }
+    if (isService && audience == OrderStatusAudience.merchant) {
+      return _merchantServicePresentation(normalized);
+    }
     return switch (audience) {
       OrderStatusAudience.customer => _customerPresentation(
         normalized,
@@ -119,6 +127,7 @@ class OrderStatusPresenter {
   static String label(
     String rawStatus, {
     OrderFulfillmentType fulfillmentType = OrderFulfillmentType.delivery,
+    bool isService = false,
   }) {
     final normalizedRaw = rawStatus.trim().toUpperCase().replaceAll(
       RegExp(r'[\s-]+'),
@@ -128,31 +137,44 @@ class OrderStatusPresenter {
       return orderStatusContractLabel(
         status: normalizedRaw,
         audience: 'customer',
-        fulfillmentType: fulfillmentType == OrderFulfillmentType.pickup
-            ? 'PICKUP'
-            : 'DELIVERY',
+        fulfillmentType: _profile(fulfillmentType, isService: isService),
       );
     }
-    return presentation(rawStatus, fulfillmentType: fulfillmentType).label;
+    return presentation(
+      rawStatus,
+      fulfillmentType: fulfillmentType,
+      isService: isService,
+    ).label;
   }
 
   static List<String> timelineStatusesFor(
-    OrderFulfillmentType fulfillmentType,
-  ) {
+    OrderFulfillmentType fulfillmentType, {
+    bool isService = false,
+  }) {
     return orderStatusVisualTimeline(
-      fulfillmentType: fulfillmentType == OrderFulfillmentType.pickup
-          ? 'PICKUP'
-          : 'DELIVERY',
+      fulfillmentType: _profile(fulfillmentType, isService: isService),
     );
+  }
+
+  /// Contract key: SERVICE orders follow the PICKUP workflow with own labels.
+  static String _profile(
+    OrderFulfillmentType fulfillmentType, {
+    required bool isService,
+  }) {
+    if (isService) return 'SERVICE';
+    return fulfillmentType == OrderFulfillmentType.pickup
+        ? 'PICKUP'
+        : 'DELIVERY';
   }
 
   static int timelineIndex(
     String rawStatus, {
     OrderFulfillmentType fulfillmentType = OrderFulfillmentType.delivery,
+    bool isService = false,
   }) {
     final normalized = normalize(rawStatus);
     if (normalized == 'PENDING') return 0;
-    final statuses = timelineStatusesFor(fulfillmentType);
+    final statuses = timelineStatusesFor(fulfillmentType, isService: isService);
     final index = statuses.indexOf(normalized);
     if (index >= 0) return index;
     if (normalized == 'READY_FOR_PICKUP') {
@@ -299,6 +321,68 @@ class OrderStatusPresenter {
           message:
               'Tu pedido recibió una actualización. Revisa el detalle para obtener más información.',
         );
+    }
+  }
+
+  static OrderStatusPresentation _customerServicePresentation(String status) {
+    switch (status) {
+      case 'PENDING':
+      case 'CREATED':
+        return const OrderStatusPresentation(
+          label: 'Recibido',
+          title: '¡Recibimos tu pedido!',
+          message:
+              'El comercio lo revisará y te contactará para coordinar el servicio.',
+        );
+      case 'CONFIRMED':
+      case 'PREPARING':
+      case 'READY_FOR_PICKUP':
+      case 'ASSIGNED':
+      case 'IN_TRANSIT':
+        return const OrderStatusPresentation(
+          label: 'Confirmado',
+          title: '¡Tu servicio fue confirmado!',
+          message: 'El comercio te contactará para acordar el día y la hora.',
+        );
+      case 'DELIVERED':
+        return const OrderStatusPresentation(
+          label: 'Realizado',
+          title: '¡Servicio realizado!',
+          message: 'El comercio marcó tu servicio como realizado.',
+        );
+      default:
+        return _customerPresentation(status, OrderFulfillmentType.pickup);
+    }
+  }
+
+  static OrderStatusPresentation _merchantServicePresentation(String status) {
+    switch (status) {
+      case 'PENDING':
+      case 'CREATED':
+        return const OrderStatusPresentation(
+          label: 'Nuevo',
+          title: '¡Tienes un nuevo pedido de servicio!',
+          message:
+              'Revísalo y llama al cliente para coordinar el día, la hora y el lugar.',
+        );
+      case 'CONFIRMED':
+      case 'PREPARING':
+      case 'READY_FOR_PICKUP':
+      case 'ASSIGNED':
+      case 'IN_TRANSIT':
+        return const OrderStatusPresentation(
+          label: 'Confirmado',
+          title: 'Servicio confirmado',
+          message: 'Coordina con el cliente el día y la hora del servicio.',
+        );
+      case 'DELIVERED':
+        return const OrderStatusPresentation(
+          label: 'Realizado',
+          title: 'Servicio realizado',
+          message: 'El servicio quedó registrado como realizado.',
+        );
+      default:
+        return _merchantPresentation(status, OrderFulfillmentType.pickup);
     }
   }
 

@@ -4,6 +4,44 @@ import 'package:y4pido_app/features/orders/presentation/utils/order_status_prese
 
 void main() {
   group('OrderStatusPresenter', () {
+    test('presents a service order without pickup or courier wording', () {
+      const pickup = OrderFulfillmentType.pickup;
+      expect(
+        OrderStatusPresenter.timelineStatusesFor(pickup, isService: true)
+            .map(
+              (status) => OrderStatusPresenter.label(
+                status,
+                fulfillmentType: pickup,
+                isService: true,
+              ),
+            )
+            .toList(),
+        <String>['Recibido', 'Confirmado', 'Realizado'],
+      );
+      expect(
+        OrderStatusPresenter.label(
+          'DELIVERED',
+          fulfillmentType: pickup,
+          isService: true,
+        ),
+        'Realizado',
+      );
+      final confirmed = OrderStatusPresenter.presentation(
+        'CONFIRMED',
+        fulfillmentType: pickup,
+        isService: true,
+      );
+      expect(confirmed.message, contains('acordar el día y la hora'));
+      expect(
+        orderModalityLabel(
+          pickup,
+          isServiceOrder: true,
+          atCustomerAddress: true,
+        ),
+        'Servicio a domicilio',
+      );
+    });
+
     test('allows customer cancellation only before confirmation', () {
       expect(OrderStatusPresenter.canCancel('PLACED'), isTrue);
       expect(OrderStatusPresenter.canCancel('pending'), isTrue);

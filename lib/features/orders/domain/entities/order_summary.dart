@@ -23,6 +23,7 @@ class OrderSummary {
     this.estimatedDeliveryAt,
     this.priceStatus,
     this.merchantId,
+    this.hasServiceItems = false,
   });
 
   final String id;
@@ -43,6 +44,10 @@ class OrderSummary {
   final DateTime? estimatedDeliveryAt;
   final String? priceStatus;
   final String? merchantId;
+  final bool hasServiceItems;
+
+  bool get isServiceOrder =>
+      isServiceOrderOf(fulfillmentType, hasServices: hasServiceItems);
 
   OrderSummary copyWith({
     String? status,
@@ -69,6 +74,7 @@ class OrderSummary {
       estimatedDeliveryAt: estimatedDeliveryAt ?? this.estimatedDeliveryAt,
       priceStatus: priceStatus,
       merchantId: merchantId,
+      hasServiceItems: hasServiceItems,
     );
   }
 }

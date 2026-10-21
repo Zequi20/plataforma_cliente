@@ -22,6 +22,24 @@ extension OrderFulfillmentTypeX on OrderFulfillmentType {
   bool get requiresAddress => this == OrderFulfillmentType.delivery;
 }
 
+/// What the customer reads as the modality. A service order is PICKUP, but the
+/// merchant either sends the professional to the customer's address or
+/// receives the customer, and arranges it by phone.
+String orderModalityLabel(
+  OrderFulfillmentType type, {
+  bool isServiceOrder = false,
+  bool atCustomerAddress = false,
+}) {
+  if (!isServiceOrder) return type.label;
+  return atCustomerAddress ? 'Servicio a domicilio' : 'Servicio en el local';
+}
+
+/// Service orders are PICKUP orders with service lines; older DELIVERY orders
+/// with services kept the courier flow.
+bool isServiceOrderOf(OrderFulfillmentType type, {required bool hasServices}) {
+  return type == OrderFulfillmentType.pickup && hasServices;
+}
+
 OrderFulfillmentType orderFulfillmentTypeFromRaw(String? raw) {
   final normalized = raw?.trim().toUpperCase().replaceAll(
     RegExp(r'[\s-]+'),

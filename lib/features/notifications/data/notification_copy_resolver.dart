@@ -18,6 +18,8 @@ NotificationCopy resolveFriendlyNotificationCopy({
   final normalizedSource = source?.trim().toLowerCase() ?? '';
   final audience = _audienceFromSource(normalizedSource);
   final fulfillmentType = _fulfillmentTypeFromData(data);
+  // notify-svc marks PICKUP orders with service lines (see isServiceOrder).
+  final isService = _readText(data['serviceOrder'])?.toLowerCase() == 'true';
 
   switch (normalizedSource) {
     case 'order.operational_message.customer':
@@ -28,7 +30,7 @@ NotificationCopy resolveFriendlyNotificationCopy({
             ? 'El repartidor te envió una actualización sobre tu pedido.'
             : fallbackBody,
       );
-    case 'order.created.customer':
+    case 'order.created.customer' when !isService:
       return _customerOrderCreatedCopy(data, fallbackBody);
     case 'order.price_confirmed.customer':
       return _customerPriceConfirmedCopy(data);
@@ -43,24 +45,28 @@ NotificationCopy resolveFriendlyNotificationCopy({
         'ASSIGNED',
         audience: OrderStatusAudience.customer,
         fulfillmentType: fulfillmentType,
+        isService: isService,
       );
     case 'order.created.merchant':
       return _orderStatusCopy(
         'CREATED',
         audience: OrderStatusAudience.merchant,
         fulfillmentType: fulfillmentType,
+        isService: isService,
       );
     case 'order.assigned.merchant':
       return _orderStatusCopy(
         'ASSIGNED',
         audience: OrderStatusAudience.merchant,
         fulfillmentType: fulfillmentType,
+        isService: isService,
       );
     case 'order.assigned.courier':
       return _orderStatusCopy(
         'ASSIGNED',
         audience: OrderStatusAudience.courier,
         fulfillmentType: fulfillmentType,
+        isService: isService,
       );
   }
 
@@ -71,6 +77,7 @@ NotificationCopy resolveFriendlyNotificationCopy({
       rawStatus,
       audience: audience,
       fulfillmentType: fulfillmentType,
+      isService: isService,
     );
   }
 
@@ -110,11 +117,13 @@ NotificationCopy _orderStatusCopy(
   String? rawStatus, {
   required OrderStatusAudience audience,
   required OrderFulfillmentType? fulfillmentType,
+  bool isService = false,
 }) {
   final presentation = OrderStatusPresenter.presentation(
     rawStatus,
     audience: audience,
     fulfillmentType: fulfillmentType,
+    isService: isService,
   );
   return NotificationCopy(
     title: presentation.title,

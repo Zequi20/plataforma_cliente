@@ -75,6 +75,15 @@ class OrderDetail {
 
   bool get isPriceConfirmed => priceStatus?.toUpperCase() == 'CONFIRMED';
 
+  bool get isServiceOrder => isServiceOrderOf(
+    fulfillmentType,
+    hasServices: items.any((item) => item.isService),
+  );
+
+  /// The professional goes to [address]; otherwise the customer attends.
+  bool get isServiceAtCustomerAddress =>
+      isServiceOrder && (address?.trim().isNotEmpty ?? false);
+
   OrderDetail copyWith({
     String? status,
     int? version,
@@ -138,4 +147,6 @@ class OrderDetailItem {
 
   /// `PRODUCT` or `SERVICE` when the line snapshot has it.
   final String? itemType;
+
+  bool get isService => itemType == 'SERVICE';
 }

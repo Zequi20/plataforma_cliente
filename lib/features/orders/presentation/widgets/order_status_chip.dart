@@ -8,10 +8,12 @@ class OrderStatusChip extends StatelessWidget {
     super.key,
     required this.status,
     this.fulfillmentType = OrderFulfillmentType.delivery,
+    this.isService = false,
   });
 
   final String status;
   final OrderFulfillmentType fulfillmentType;
+  final bool isService;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +29,11 @@ class OrderStatusChip extends StatelessWidget {
         context,
       ).textTheme.labelMedium?.copyWith(color: foregroundColor),
       label: Text(
-        OrderStatusPresenter.label(status, fulfillmentType: fulfillmentType),
+        OrderStatusPresenter.label(
+          status,
+          fulfillmentType: fulfillmentType,
+          isService: isService,
+        ),
       ),
     );
   }

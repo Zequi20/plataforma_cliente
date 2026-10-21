@@ -392,39 +392,108 @@ void main() {
     expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
   });
 
-  testWidgets('H05 · services go as pickup, so no courier is searched', (
-    tester,
-  ) async {
+  testWidgets(
+    'H05 · a service goes as pickup at the place the customer picks',
+    (tester) async {
+      final orders = _ScriptedOrders();
+      await _pump(
+        tester,
+        orders: orders,
+        lines: const <CheckoutLine>[
+          CheckoutLine(product: _haircut, quantity: 1),
+        ],
+      );
+      await _scrollTo(
+        tester,
+        find.byKey(const ValueKey('checkout_service_place_merchant')),
+      );
+
+      expect(
+        find.byKey(const ValueKey('checkout_fulfillment_delivery')),
+        findsNothing,
+      );
+      expect(find.textContaining('Por ahora'), findsNothing);
+      expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
+      expect(find.byKey(const ValueKey('checkout_delivery_fee')), findsNothing);
+
+      await tester.tap(
+        find.byKey(const ValueKey('checkout_service_place_address')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('checkout_address')), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('checkout_service_place_merchant')),
+      );
+      await tester.pumpAndSettle();
+
+      await _choose(tester, OrderPaymentMethod.transfer);
+      await _confirm(tester);
+      await tester.pumpAndSettle();
+
+      expect(orders.lastPayload['fulfillmentType'], 'PICKUP');
+      expect(orders.lastPayload.containsKey('address'), isFalse);
+      expect(
+        orders.lastPayload['notes'],
+        'Preferencia horaria: Lo antes posible.',
+      );
+    },
+  );
+
+  testWidgets(
+    'H05 · a service at the customer address is pickup with the address',
+    (tester) async {
+      final orders = _ScriptedOrders();
+      await _pump(
+        tester,
+        orders: orders,
+        lines: const <CheckoutLine>[
+          CheckoutLine(product: _deliveryOnlyService, quantity: 1),
+        ],
+      );
+
+      await _scrollTo(
+        tester,
+        find.byKey(const ValueKey('checkout_service_place_fixed')),
+      );
+      expect(find.text('En tu domicilio'), findsOneWidget);
+      await _scrollTo(tester, find.byKey(const ValueKey('checkout_address')));
+
+      await _choose(tester, OrderPaymentMethod.transfer);
+      await _confirm(tester);
+      await tester.pumpAndSettle();
+
+      expect(orders.lastPayload['fulfillmentType'], 'PICKUP');
+      expect(orders.lastPayload['address'], 'GPS -25.300000, -57.660000');
+      expect(orders.lastPayload['deliveryLocation'], <String, Object?>{
+        'latitude': -25.3,
+        'longitude': -57.66,
+      });
+    },
+  );
+
+  testWidgets('H05 · a service needs a phone to be arranged', (tester) async {
     final orders = _ScriptedOrders();
     await _pump(
       tester,
       orders: orders,
       lines: const <CheckoutLine>[CheckoutLine(product: _haircut, quantity: 1)],
     );
-    await _scrollTo(
-      tester,
-      find.byKey(const ValueKey('checkout_fulfillment_delivery')),
-    );
-
-    expect(
-      find.text('Por ahora los servicios solo están disponibles en el local.'),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
-
+    final phone = find.byKey(const ValueKey('checkout_contact_phone'));
+    await _scrollTo(tester, phone);
+    await tester.enterText(phone, '');
     await _choose(tester, OrderPaymentMethod.transfer);
     await _confirm(tester);
     await tester.pumpAndSettle();
 
-    expect(orders.lastPayload['fulfillmentType'], 'PICKUP');
-    expect(orders.lastPayload.containsKey('address'), isFalse);
+    expect(orders.submissions, isEmpty);
+    await _scrollTo(tester, phone);
     expect(
-      orders.lastPayload['notes'],
-      'Preferencia horaria: Lo antes posible.',
+      find.text('Ingresa un teléfono para coordinar el servicio.'),
+      findsOneWidget,
     );
   });
 
-  testWidgets('H05 · a delivery-only service cannot be ordered for now', (
+  testWidgets('H05 · services and products are ordered separately', (
     tester,
   ) async {
     await _pump(
@@ -437,11 +506,11 @@ void main() {
     );
     await _scrollTo(
       tester,
-      find.byKey(const ValueKey('checkout_fulfillment_delivery')),
+      find.byKey(const ValueKey('checkout_separate_services')),
     );
 
     expect(
-      find.textContaining('Por ahora no tomamos servicios a domicilio'),
+      find.textContaining('Los servicios se piden por separado'),
       findsOneWidget,
     );
     expect(

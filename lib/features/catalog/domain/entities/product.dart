@@ -92,6 +92,15 @@ enum ServiceMode {
       this == ServiceMode.delivery || this == ServiceMode.both;
   bool get supportsLocal =>
       this == ServiceMode.local || this == ServiceMode.both;
+
+  /// For a SERVICE the mode says where it is performed, never how it travels:
+  /// services are always arranged by the merchant, without a courier.
+  String get serviceLabel => switch (this) {
+    ServiceMode.delivery => 'En tu domicilio',
+    ServiceMode.local => 'En el local',
+    ServiceMode.both => 'En tu domicilio o en el local',
+    ServiceMode.invalid => label,
+  };
 }
 
 /// Canonical values and aliases accepted by the API: DELIVERY/delivery,
@@ -117,10 +126,14 @@ ServiceMode serviceModeFromRaw(
 
 /// Reads the `fulfillment` object products-svc publishes
 /// (`{ mode, source, fulfillmentTypes }`). Returns null when it is absent.
+/// `mode` wins: a service is always ordered as PICKUP, so its
+/// `fulfillmentTypes` no longer say where it is performed.
 ServiceMode? serviceModeFromFulfillment(Map<String, dynamic>? fulfillment) {
   if (fulfillment == null) return null;
   final source = fulfillment['source']?.toString().trim().toUpperCase();
   if (source == 'INVALID') return ServiceMode.invalid;
+  final mode = fulfillment['mode']?.toString();
+  if (mode != null) return serviceModeFromRaw(mode);
   final types = fulfillment['fulfillmentTypes'];
   if (types is List) {
     final normalized = <String>{
@@ -133,8 +146,7 @@ ServiceMode? serviceModeFromFulfillment(Map<String, dynamic>? fulfillment) {
     if (pickup) return ServiceMode.local;
     return ServiceMode.invalid;
   }
-  final mode = fulfillment['mode']?.toString();
-  return mode == null ? null : serviceModeFromRaw(mode);
+  return null;
 }
 
 @immutable
@@ -185,4 +197,7 @@ class Product {
   bool get isVisibleInCustomerCatalog {
     return availabilityStatus.isVisibleInCustomerCatalog;
   }
+
+  String get serviceModeLabel =>
+      type.isService ? serviceMode.serviceLabel : serviceMode.label;
 }

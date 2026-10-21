@@ -31,6 +31,7 @@ class OrderConfirmationData {
     this.paymentStatus,
     this.contactPhone,
     this.addressReference,
+    this.isServiceOrder = false,
   });
 
   /// Builds the same receipt model used by checkout from the final order
@@ -81,6 +82,7 @@ class OrderConfirmationData {
       paymentStatus: order.paymentStatus,
       contactPhone: order.contactPhone,
       addressReference: order.addressReference,
+      isServiceOrder: order.isServiceOrder,
     );
   }
 
@@ -106,6 +108,12 @@ class OrderConfirmationData {
   final OrderPaymentStatus? paymentStatus;
   final String? contactPhone;
   final String? addressReference;
+
+  /// Arranged by the merchant by phone; see [OrderDetail.isServiceOrder].
+  final bool isServiceOrder;
+
+  bool get isServiceAtCustomerAddress =>
+      isServiceOrder && (address?.trim().isNotEmpty ?? false);
 }
 
 class OrderConfirmationItem {

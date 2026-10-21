@@ -650,16 +650,24 @@ class _OrderTrackingContent extends StatelessWidget {
       status: order.paymentStatus,
       currency: order.currency,
     );
+    final isService = order.isServiceOrder;
+    // A service order keeps the address where the professional goes.
+    final showsAddress =
+        order.fulfillmentType.requiresAddress ||
+        order.isServiceAtCustomerAddress;
     final timelineStatuses = OrderStatusPresenter.timelineStatusesFor(
       order.fulfillmentType,
+      isService: isService,
     );
     final timelineIndex = OrderStatusPresenter.timelineIndex(
       order.status,
       fulfillmentType: order.fulfillmentType,
+      isService: isService,
     );
     final statusPresentation = OrderStatusPresenter.presentation(
       order.status,
       fulfillmentType: order.fulfillmentType,
+      isService: isService,
     );
 
     return ListView(
@@ -686,6 +694,7 @@ class _OrderTrackingContent extends StatelessWidget {
                     OrderStatusChip(
                       status: order.status,
                       fulfillmentType: order.fulfillmentType,
+                      isService: isService,
                     ),
                   ],
                 ),
@@ -703,9 +712,13 @@ class _OrderTrackingContent extends StatelessWidget {
                   ),
                 _InfoLine(
                   label: 'Modalidad',
-                  value: order.fulfillmentType.label,
+                  value: orderModalityLabel(
+                    order.fulfillmentType,
+                    isServiceOrder: isService,
+                    atCustomerAddress: order.isServiceAtCustomerAddress,
+                  ),
                 ),
-                if (order.fulfillmentType.requiresAddress &&
+                if (showsAddress &&
                     order.address != null &&
                     order.address!.isNotEmpty)
                   _InfoLine(
@@ -717,7 +730,8 @@ class _OrderTrackingContent extends StatelessWidget {
                     label: 'Creado',
                     value: _formatDate(order.createdAt!),
                   ),
-                if (order.estimatedDeliveryAt != null)
+                // Services have no ETA: the merchant agrees the time by phone.
+                if (order.estimatedDeliveryAt != null && !isService)
                   _InfoLine(
                     label: order.fulfillmentType.requiresAddress
                         ? 'Entrega estimada'
@@ -726,7 +740,7 @@ class _OrderTrackingContent extends StatelessWidget {
                       order.estimatedDeliveryAt!,
                     ),
                   ),
-                if (order.fulfillmentType.requiresAddress &&
+                if (showsAddress &&
                     (order.addressReference?.trim().isNotEmpty ?? false))
                   _InfoLine(
                     label: 'Referencia',
@@ -777,6 +791,7 @@ class _OrderTrackingContent extends StatelessWidget {
                     statuses: timelineStatuses,
                     currentIndex: timelineIndex,
                     fulfillmentType: order.fulfillmentType,
+                    isService: isService,
                   ),
               ],
             ),
@@ -1380,11 +1395,13 @@ class _TrackingTimeline extends StatelessWidget {
     required this.statuses,
     required this.currentIndex,
     required this.fulfillmentType,
+    required this.isService,
   });
 
   final List<String> statuses;
   final int currentIndex;
   final OrderFulfillmentType fulfillmentType;
+  final bool isService;
 
   @override
   Widget build(BuildContext context) {
@@ -1395,6 +1412,7 @@ class _TrackingTimeline extends StatelessWidget {
             label: OrderStatusPresenter.label(
               statuses[i],
               fulfillmentType: fulfillmentType,
+              isService: isService,
             ),
             isDone: currentIndex >= i,
             isCurrent: currentIndex == i,

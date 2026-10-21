@@ -47,7 +47,15 @@ class _RegressionGeocodingService implements LocationGeocodingService {
 }
 
 class _RecordingOrdersRepository extends FakeOrdersRepository {
-  _RecordingOrdersRepository() : super(artificialDelay: Duration.zero);
+  _RecordingOrdersRepository()
+    : super(
+        artificialDelay: Duration.zero,
+        productTypes: const <String, String>{
+          's_burger_combo': 'SERVICE',
+          's_market_restock': 'SERVICE',
+          's_pizza_class': 'SERVICE',
+        },
+      );
 
   /// Exact bodies sent to the API, one per send of an attempt.
   final List<Map<String, Object?>> submittedPayloads = <Map<String, Object?>>[];
@@ -176,12 +184,20 @@ Future<void> _confirmCheckout(WidgetTester tester) async {
   expect(find.byKey(const ValueKey('order_tracking_content')), findsOneWidget);
 }
 
-Future<void> _showFulfillmentOptions(WidgetTester tester) async {
+Future<void> _scrollCheckoutTo(WidgetTester tester, Finder target) async {
   await tester.scrollUntilVisible(
-    find.byKey(const ValueKey('checkout_fulfillment_delivery')),
+    target,
     180,
     scrollable: _scrollableInside(const ValueKey('checkout_form')),
   );
+  await tester.pumpAndSettle();
+}
+
+/// The merchant arranges every service by phone, so the field is required.
+Future<void> _enterContactPhone(WidgetTester tester) async {
+  final phone = find.byKey(const ValueKey('checkout_contact_phone'));
+  await _scrollCheckoutTo(tester, phone);
+  await tester.enterText(phone, '0981123456');
   await tester.pumpAndSettle();
 }
 
@@ -208,32 +224,40 @@ Finder _scrollableInside(Key key) {
 
 void main() {
   group('regression de modalidades de pedido', () {
-    testWidgets('servicio solo a domicilio no se puede pedir por ahora', (
-      tester,
-    ) async {
-      final orders = _RecordingOrdersRepository();
-      await _pumpLoggedInApp(tester, orders);
-      await _openCommerce(tester, 'c_burger');
-      await _addCatalogItem(tester, 's_burger_combo');
-      await _openCheckout(tester);
-      await _showFulfillmentOptions(tester);
+    testWidgets(
+      'servicio a domicilio sale como retiro con la dirección del cliente',
+      (tester) async {
+        final orders = _RecordingOrdersRepository();
+        await _pumpLoggedInApp(tester, orders);
+        await _openCommerce(tester, 'c_burger');
+        await _addCatalogItem(tester, 's_burger_combo');
+        await _openCheckout(tester);
+        await _scrollCheckoutTo(
+          tester,
+          find.byKey(const ValueKey('checkout_service_place_fixed')),
+        );
 
-      expect(find.text('Modalidad del servicio'), findsOneWidget);
-      expect(
-        find.textContaining('Por ahora no tomamos servicios a domicilio'),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.byKey(const ValueKey('checkout_confirm_button')),
-            )
-            .onPressed,
-        isNull,
-      );
-      expect(orders.submittedPayloads, isEmpty);
-    });
+        expect(find.text('¿Dónde se realiza el servicio?'), findsOneWidget);
+        expect(find.text('En tu domicilio'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('checkout_fulfillment_delivery')),
+          findsNothing,
+        );
+        await _scrollCheckoutTo(
+          tester,
+          find.byKey(const ValueKey('checkout_address')),
+        );
+        await _enterContactPhone(tester);
+
+        await _confirmCheckout(tester);
+
+        expect(orders.submittedFulfillmentType, OrderFulfillmentType.pickup);
+        expect(orders.submittedProductIds, <String>['s_burger_combo']);
+        expect(orders.lastPayload['address'], isNotNull);
+        expect(orders.lastPayload.containsKey('deliveryLocation'), isTrue);
+        expect(find.text('Modalidad: Servicio a domicilio'), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'servicio solo en local no solicita dirección y llega a seguimiento',
@@ -243,16 +267,14 @@ void main() {
         await _openCommerce(tester, 'c_market');
         await _addCatalogItem(tester, 's_market_restock');
         await _openCheckout(tester);
-        await _showFulfillmentOptions(tester);
-
-        expect(find.text('Modalidad del servicio'), findsOneWidget);
-        expect(
-          find.text(
-            'Por ahora los servicios solo están disponibles en el local.',
-          ),
-          findsOneWidget,
+        await _scrollCheckoutTo(
+          tester,
+          find.byKey(const ValueKey('checkout_service_place_fixed')),
         );
+
+        expect(find.text('En el local'), findsOneWidget);
         expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
+        await _enterContactPhone(tester);
 
         await _confirmCheckout(tester);
 
@@ -260,36 +282,42 @@ void main() {
         expect(orders.submittedProductIds, <String>['s_market_restock']);
         expect(orders.lastPayload.containsKey('address'), isFalse);
         expect(orders.lastPayload.containsKey('deliveryLocation'), isFalse);
+        expect(find.text('Modalidad: Servicio en el local'), findsOneWidget);
+        expect(find.textContaining('Retir'), findsNothing);
       },
     );
 
-    testWidgets(
-      'pedido mixto permite retiro local y conserva todos los ítems',
-      (tester) async {
-        final orders = _RecordingOrdersRepository();
-        await _pumpLoggedInApp(tester, orders);
-        await _openCommerce(tester, 'c_pizza');
-        await _addCatalogItem(tester, 'p_marg');
-        await _addCatalogItem(tester, 's_pizza_class');
-        await _openCheckout(tester);
-        await _showFulfillmentOptions(tester);
+    testWidgets('un servicio no se mezcla con productos: se vacía el carrito', (
+      tester,
+    ) async {
+      final orders = _RecordingOrdersRepository();
+      await _pumpLoggedInApp(tester, orders);
+      await _openCommerce(tester, 'c_pizza');
+      await _addCatalogItem(tester, 'p_marg');
+      await _addCatalogItem(tester, 's_pizza_class');
 
-        expect(find.text('Modalidad de entrega y servicio'), findsOneWidget);
-        await tester.tap(
-          find.byKey(const ValueKey('checkout_fulfillment_pickup')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
+      expect(find.text('Los servicios se piden por separado'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('commerce_replace_cart_button')),
+      );
+      await tester.pumpAndSettle();
 
-        await _confirmCheckout(tester);
+      await _openCheckout(tester);
+      await _scrollCheckoutTo(
+        tester,
+        find.byKey(const ValueKey('checkout_service_place_merchant')),
+      );
+      expect(
+        find.byKey(const ValueKey('checkout_service_place_address')),
+        findsOneWidget,
+      );
+      await _enterContactPhone(tester);
 
-        expect(orders.submittedFulfillmentType, OrderFulfillmentType.pickup);
-        expect(orders.submittedProductIds.toSet(), <String>{
-          'p_marg',
-          's_pizza_class',
-        });
-      },
-    );
+      await _confirmCheckout(tester);
+
+      expect(orders.submittedFulfillmentType, OrderFulfillmentType.pickup);
+      expect(orders.submittedProductIds, <String>['s_pizza_class']);
+    });
 
     testWidgets(
       'pedido libre registra origen, destino, contacto y abre seguimiento',

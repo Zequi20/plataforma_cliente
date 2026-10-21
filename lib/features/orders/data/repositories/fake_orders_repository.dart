@@ -20,6 +20,7 @@ class FakeOrdersRepository implements OrdersRepository {
     Map<String, List<OperationalMessage>>? seededOperationalMessages,
     this.productPrices = const <String, num>{},
     this.productNames = const <String, String>{},
+    this.productTypes = const <String, String>{},
     this.merchantDeliveryFees = const <String, num>{},
     this.closedMerchantIds = const <String>{},
   }) : _orders = List<OrderDetail>.from(seededOrders ?? _defaultOrders),
@@ -40,6 +41,9 @@ class FakeOrdersRepository implements OrdersRepository {
   /// sent by the client or 10.000.
   final Map<String, num> productPrices;
   final Map<String, String> productNames;
+
+  /// `PRODUCT`/`SERVICE` snapshot of each line, like the API keeps it.
+  final Map<String, String> productTypes;
   final Map<String, num> merchantDeliveryFees;
   final Set<String> closedMerchantIds;
   final List<OrderDetail> _orders;
@@ -198,6 +202,7 @@ class FakeOrdersRepository implements OrdersRepository {
             unitPrice: unitPrice,
             lineTotal: unitPrice == null ? null : unitPrice * quantity,
             lineId: '${items.length + 1}',
+            itemType: productTypes[productId],
           ),
         );
       }
@@ -624,6 +629,7 @@ class FakeOrdersRepository implements OrdersRepository {
     estimatedDeliveryCost: order.estimatedDeliveryCost,
     estimatedDeliveryAt: order.estimatedDeliveryAt,
     priceStatus: order.priceStatus,
+    hasServiceItems: order.items.any((item) => item.isService),
   );
 
   @override

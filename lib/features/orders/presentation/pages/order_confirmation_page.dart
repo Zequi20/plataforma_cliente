@@ -88,6 +88,7 @@ class _OrderTicket extends StatelessWidget {
                   isDelivered:
                       OrderStatusPresenter.normalize(order.status) ==
                       'DELIVERED',
+                  isService: order.isServiceOrder,
                 ),
                 const _TicketDivider(),
                 _OrderHeadlineSection(order: order),
@@ -107,9 +108,15 @@ class _OrderTicket extends StatelessWidget {
 }
 
 class _SuccessHeader extends StatelessWidget {
-  const _SuccessHeader({required this.isDelivered});
+  const _SuccessHeader({required this.isDelivered, required this.isService});
 
   final bool isDelivered;
+  final bool isService;
+
+  String get _headline {
+    if (!isDelivered) return 'Pedido realizado correctamente';
+    return isService ? 'Servicio realizado' : 'Pedido entregado correctamente';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -117,9 +124,7 @@ class _SuccessHeader extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       header: true,
-      label: isDelivered
-          ? 'Pedido entregado correctamente'
-          : 'Pedido realizado correctamente',
+      label: _headline,
       child: Column(
         children: <Widget>[
           Text(
@@ -149,9 +154,7 @@ class _SuccessHeader extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            isDelivered
-                ? 'Pedido entregado correctamente'
-                : 'Pedido realizado correctamente',
+            _headline,
             textAlign: TextAlign.center,
             style: theme.textTheme.headlineMedium,
           ),
@@ -159,6 +162,8 @@ class _SuccessHeader extends StatelessWidget {
           Text(
             isDelivered
                 ? 'Gracias por confiar en nosotros. ¡Que lo disfrutes!'
+                : isService
+                ? 'El comercio te contactará para coordinar el servicio.'
                 : 'Tu pedido fue registrado con éxito.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyLarge?.copyWith(
@@ -373,6 +378,9 @@ class _FulfillmentSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDelivery = order.fulfillmentType.requiresAddress;
+    final isService = order.isServiceOrder;
+    // A service at the customer's address keeps where the professional goes.
+    final showsAddress = isDelivery || order.isServiceAtCustomerAddress;
     final address = _nonEmpty(order.address);
     final notes = _nonEmpty(order.notes);
     final estimatedDeliveryAt = order.estimatedDeliveryAt;
@@ -391,7 +399,9 @@ class _FulfillmentSection extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadii.small),
               ),
               child: Icon(
-                isDelivery
+                order.isServiceAtCustomerAddress
+                    ? Icons.home_repair_service_rounded
+                    : isDelivery
                     ? Icons.delivery_dining_rounded
                     : Icons.storefront_rounded,
                 size: 20,
@@ -405,7 +415,11 @@ class _FulfillmentSection extends StatelessWidget {
                 children: <Widget>[
                   Text('Modalidad', style: theme.textTheme.bodySmall),
                   Text(
-                    order.fulfillmentType.label,
+                    orderModalityLabel(
+                      order.fulfillmentType,
+                      isServiceOrder: isService,
+                      atCustomerAddress: order.isServiceAtCustomerAddress,
+                    ),
                     key: const ValueKey('order_confirmation_fulfillment_type'),
                     style: theme.textTheme.titleMedium,
                   ),
@@ -420,15 +434,25 @@ class _FulfillmentSection extends StatelessWidget {
           label: 'Comercio',
           value: order.merchantName,
         ),
-        if (isDelivery && address != null) ...[
+        if (showsAddress && address != null) ...[
           const SizedBox(height: AppSpacing.md),
           _DetailRow(
             icon: Icons.location_on_outlined,
-            label: 'Dirección de entrega',
+            label: isService
+                ? 'Dirección del servicio'
+                : 'Dirección de entrega',
             value: address,
           ),
         ],
-        if (estimatedDeliveryAt != null) ...[
+        // Services have no ETA: the merchant agrees the time by phone.
+        if (isService) ...[
+          const SizedBox(height: AppSpacing.md),
+          const _DetailRow(
+            icon: Icons.phone_in_talk_outlined,
+            label: 'Coordinación',
+            value: 'El comercio te contactará para acordar el día y la hora.',
+          ),
+        ] else if (estimatedDeliveryAt != null) ...[
           const SizedBox(height: AppSpacing.md),
           _DetailRow(
             icon: Icons.schedule_rounded,
@@ -445,7 +469,7 @@ class _FulfillmentSection extends StatelessWidget {
             value: '~$estimatedMinutes min',
           ),
         ],
-        if (!isDelivery) ...[
+        if (!isDelivery && !isService) ...[
           const SizedBox(height: AppSpacing.md),
           _DetailRow(
             icon: Icons.shopping_bag_outlined,
@@ -453,7 +477,7 @@ class _FulfillmentSection extends StatelessWidget {
             value: 'Retira tu pedido en ${order.merchantName}.',
           ),
         ],
-        if (isDelivery && _nonEmpty(order.addressReference) != null) ...[
+        if (showsAddress && _nonEmpty(order.addressReference) != null) ...[
           const SizedBox(height: AppSpacing.md),
           _DetailRow(
             icon: Icons.signpost_outlined,
@@ -529,6 +553,7 @@ class _StatusSection extends StatelessWidget {
     final presentation = OrderStatusPresenter.presentation(
       order.status,
       fulfillmentType: order.fulfillmentType,
+      isService: order.isServiceOrder,
     );
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),

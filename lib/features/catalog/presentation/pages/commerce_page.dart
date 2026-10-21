@@ -174,8 +174,53 @@ class _CommercePageState extends ConsumerState<CommercePage> {
     });
   }
 
-  void _addProduct(Product product) {
+  /// Services are ordered on their own: the professional arranges the visit
+  /// and cannot be counted on to carry products.
+  bool _cartMixesWith(Product product) {
+    return _selectedQuantities.entries.any((entry) {
+      if (entry.value <= 0) return false;
+      final selected = _selectedProductSnapshots[entry.key];
+      return selected != null && selected.type != product.type;
+    });
+  }
+
+  Future<bool> _confirmStartSeparateOrder(Product product) async {
+    final adding = product.type.isService ? 'este servicio' : 'este producto';
+    final inCart = product.type.isService ? 'productos' : 'servicios';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Los servicios se piden por separado'),
+        content: Text(
+          'Tu carrito tiene $inCart. Para agregar $adding, vacía el carrito '
+          'o finaliza primero ese pedido.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Volver'),
+          ),
+          TextButton(
+            key: const ValueKey('commerce_replace_cart_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Vaciar y agregar'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _addProduct(Product product) async {
     if (!product.isPurchasable) return;
+    if (_cartMixesWith(product)) {
+      final replace = await _confirmStartSeparateOrder(product);
+      if (!replace || !mounted) return;
+      setState(() {
+        _selectedQuantities.clear();
+        _selectedProductSnapshots.clear();
+      });
+    }
     setState(() {
       _selectedProductSnapshots[product.id] = product;
       final currentQuantity = _selectedQuantities[product.id] ?? 0;
@@ -1015,7 +1060,7 @@ class _ProductDetailsDialog extends StatelessWidget {
     final imageUrl = product.imageUrl?.trim();
     final category = product.category?.trim();
     final serviceMode = product.hasExplicitServiceMode
-        ? product.serviceMode.label
+        ? product.serviceModeLabel
         : '-';
 
     return AlertDialog(
@@ -1047,7 +1092,9 @@ class _ProductDetailsDialog extends StatelessWidget {
                 value: category == null || category.isEmpty ? '-' : category,
               ),
               _ProductDetailField(
-                label: 'Modalidad del servicio',
+                label: product.type.isService
+                    ? 'Dónde se realiza'
+                    : 'Modalidad',
                 value: serviceMode,
               ),
               _ProductDetailField(label: 'Descripción', value: description),
@@ -1199,12 +1246,12 @@ class _ServiceModePill extends StatelessWidget {
   Widget build(BuildContext context) {
     return _ServiceInfoPill(
       icon: switch (mode) {
-        ServiceMode.delivery => Icons.delivery_dining_rounded,
+        ServiceMode.delivery => Icons.home_repair_service_rounded,
         ServiceMode.local => Icons.storefront_rounded,
         ServiceMode.both => Icons.compare_arrows_rounded,
         ServiceMode.invalid => Icons.block_rounded,
       },
-      label: mode.label,
+      label: mode.serviceLabel,
     );
   }
 }

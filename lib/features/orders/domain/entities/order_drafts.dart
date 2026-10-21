@@ -19,6 +19,7 @@ class CatalogOrderDraft {
     this.contactPhone,
     this.payment,
     this.notes,
+    this.serviceAtCustomerAddress = false,
   });
 
   final String merchantId;
@@ -29,6 +30,10 @@ class CatalogOrderDraft {
   final String? contactPhone;
   final OrderPaymentSelection? payment;
   final String? notes;
+
+  /// A service the professional performs at [address]: the order is PICKUP
+  /// but still carries the address for the visit.
+  final bool serviceAtCustomerAddress;
 
   OrderFulfillmentType get fulfillmentType => quote.fulfillmentType;
 }

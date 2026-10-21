@@ -48,6 +48,19 @@ void main() {
         ServiceMode.invalid,
       );
     });
+
+    // A service is always ordered as PICKUP; its mode says where it happens.
+    test('reads where a service happens from mode, not fulfillmentTypes', () {
+      expect(
+        serviceModeFromFulfillment(<String, dynamic>{
+          'mode': 'DELIVERY',
+          'source': 'EXPLICIT',
+          'fulfillmentTypes': <String>['PICKUP'],
+        }),
+        ServiceMode.delivery,
+      );
+      expect(ServiceMode.delivery.serviceLabel, 'En tu domicilio');
+    });
   });
 
   test(

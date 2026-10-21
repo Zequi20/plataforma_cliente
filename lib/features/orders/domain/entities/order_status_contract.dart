@@ -38,72 +38,113 @@ const Map<String, String> orderStatusAliases = <String, String>{
   'VOIDED': 'CANCELED',
 };
 const Map<String, List<String>> orderStatusWorkflows = <String, List<String>>{
-  'DELIVERY': <String>['PLACED', 'CONFIRMED', 'ASSIGNED', 'PICKED_UP', 'DELIVERED'],
+  'DELIVERY': <String>[
+    'PLACED',
+    'CONFIRMED',
+    'ASSIGNED',
+    'PICKED_UP',
+    'DELIVERED',
+  ],
   'PICKUP': <String>['PLACED', 'CONFIRMED', 'DELIVERED'],
 };
-const Map<String, List<String>> orderStatusVisualTimelines = <String, List<String>>{
-  'DELIVERY': <String>['CREATED', 'CONFIRMED', 'ASSIGNED', 'IN_TRANSIT', 'DELIVERED'],
-  'PICKUP': <String>['CREATED', 'CONFIRMED', 'DELIVERED'],
-};
+const Map<String, List<String>> orderStatusVisualTimelines =
+    <String, List<String>>{
+      'DELIVERY': <String>[
+        'CREATED',
+        'CONFIRMED',
+        'ASSIGNED',
+        'IN_TRANSIT',
+        'DELIVERED',
+      ],
+      'PICKUP': <String>['CREATED', 'CONFIRMED', 'DELIVERED'],
+      'SERVICE': <String>['CREATED', 'CONFIRMED', 'DELIVERED'],
+    };
 const Map<String, Map<String, Map<String, String>>> orderStatusLabels =
     <String, Map<String, Map<String, String>>>{
-  'customer': <String, Map<String, String>>{
-      'DELIVERY': <String, String>{
-        'PLACED': 'Recibido',
-        'CONFIRMED': 'Buscando repartidor',
-        'ASSIGNED': 'Repartidor asignado',
-        'PICKED_UP': 'En camino',
-        'DELIVERED': 'Entregado',
-        'CANCELED': 'Cancelado',
+      'customer': <String, Map<String, String>>{
+        'DELIVERY': <String, String>{
+          'PLACED': 'Recibido',
+          'CONFIRMED': 'Buscando repartidor',
+          'ASSIGNED': 'Repartidor asignado',
+          'PICKED_UP': 'En camino',
+          'DELIVERED': 'Entregado',
+          'CANCELED': 'Cancelado',
+        },
+        'PICKUP': <String, String>{
+          'PLACED': 'Recibido',
+          'CONFIRMED': 'En preparación',
+          'ASSIGNED': 'En preparación',
+          'PICKED_UP': 'Listo para retirar',
+          'DELIVERED': 'Retirado',
+          'CANCELED': 'Cancelado',
+        },
+        'SERVICE': <String, String>{
+          'PLACED': 'Recibido',
+          'CONFIRMED': 'Confirmado',
+          'ASSIGNED': 'Confirmado',
+          'PICKED_UP': 'Confirmado',
+          'DELIVERED': 'Realizado',
+          'CANCELED': 'Cancelado',
+        },
       },
-      'PICKUP': <String, String>{
-        'PLACED': 'Recibido',
-        'CONFIRMED': 'En preparación',
-        'ASSIGNED': 'En preparación',
-        'PICKED_UP': 'Listo para retirar',
-        'DELIVERED': 'Retirado',
-        'CANCELED': 'Cancelado',
+      'merchant': <String, Map<String, String>>{
+        'DELIVERY': <String, String>{
+          'PLACED': 'Creado',
+          'CONFIRMED': 'Confirmado',
+          'ASSIGNED': 'Repartidor asignado',
+          'PICKED_UP': 'En camino',
+          'DELIVERED': 'Entregado',
+          'CANCELED': 'Cancelado',
+        },
+        'PICKUP': <String, String>{
+          'PLACED': 'Creado',
+          'CONFIRMED': 'En preparación',
+          'ASSIGNED': 'En preparación',
+          'PICKED_UP': 'Retirado',
+          'DELIVERED': 'Retirado',
+          'CANCELED': 'Cancelado',
+        },
+        'SERVICE': <String, String>{
+          'PLACED': 'Creado',
+          'CONFIRMED': 'Confirmado',
+          'ASSIGNED': 'Confirmado',
+          'PICKED_UP': 'Confirmado',
+          'DELIVERED': 'Realizado',
+          'CANCELED': 'Cancelado',
+        },
       },
-  },
-  'merchant': <String, Map<String, String>>{
-      'DELIVERY': <String, String>{
-        'PLACED': 'Creado',
-        'CONFIRMED': 'Confirmado',
-        'ASSIGNED': 'Repartidor asignado',
-        'PICKED_UP': 'En camino',
-        'DELIVERED': 'Entregado',
-        'CANCELED': 'Cancelado',
+      'courier': <String, Map<String, String>>{
+        'DELIVERY': <String, String>{
+          'PLACED': 'Recibido',
+          'CONFIRMED': 'Listo para retirar en local',
+          'ASSIGNED': 'Repartidor asignado',
+          'PICKED_UP': 'En camino',
+          'DELIVERED': 'Entregado',
+          'CANCELED': 'Cancelado',
+        },
+        'PICKUP': <String, String>{
+          'PLACED': 'Recibido',
+          'CONFIRMED': 'Listo para retirar en local',
+          'ASSIGNED': 'Repartidor asignado',
+          'PICKED_UP': 'En camino',
+          'DELIVERED': 'Entregado',
+          'CANCELED': 'Cancelado',
+        },
+        'SERVICE': <String, String>{
+          'PLACED': 'Recibido',
+          'CONFIRMED': 'Listo para retirar en local',
+          'ASSIGNED': 'Repartidor asignado',
+          'PICKED_UP': 'En camino',
+          'DELIVERED': 'Entregado',
+          'CANCELED': 'Cancelado',
+        },
       },
-      'PICKUP': <String, String>{
-        'PLACED': 'Creado',
-        'CONFIRMED': 'En preparación',
-        'ASSIGNED': 'En preparación',
-        'PICKED_UP': 'Retirado',
-        'DELIVERED': 'Retirado',
-        'CANCELED': 'Cancelado',
-      },
-  },
-  'courier': <String, Map<String, String>>{
-      'DELIVERY': <String, String>{
-        'PLACED': 'Recibido',
-        'CONFIRMED': 'Listo para retirar en local',
-        'ASSIGNED': 'Repartidor asignado',
-        'PICKED_UP': 'En camino',
-        'DELIVERED': 'Entregado',
-        'CANCELED': 'Cancelado',
-      },
-      'PICKUP': <String, String>{
-        'PLACED': 'Recibido',
-        'CONFIRMED': 'Listo para retirar en local',
-        'ASSIGNED': 'Repartidor asignado',
-        'PICKED_UP': 'En camino',
-        'DELIVERED': 'Entregado',
-        'CANCELED': 'Cancelado',
-      },
-  },
-};
+    };
 const Set<String> orderStatusTerminalValues = <String>{'DELIVERED', 'CANCELED'};
-const Set<String> orderStatusCourierTrackingValues = <String>{'ASSIGNED', 'PICKED_UP'};
+const Set<String> orderStatusCourierTrackingValues = <String>{
+  'ASSIGNED',
+  'PICKED_UP',
+};
 
 String? normalizeCanonicalOrderStatus(String? rawValue) {
   final raw = rawValue?.trim();
@@ -124,7 +165,8 @@ String orderStatusContractLabel({
   String fulfillmentType = 'DELIVERY',
 }) {
   final canonical = normalizeCanonicalOrderStatus(status) ?? 'PLACED';
-  return orderStatusLabels[audience]?[fulfillmentType.toUpperCase()]?[canonical] ??
+  return orderStatusLabels[audience]?[fulfillmentType
+          .toUpperCase()]?[canonical] ??
       orderStatusLabels['customer']!['DELIVERY']!['PLACED']!;
 }
 

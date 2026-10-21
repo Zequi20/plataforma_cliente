@@ -660,6 +660,11 @@ class ApiOrdersRepository implements OrdersRepository {
           (merchant == null
               ? null
               : _readString(merchant, const ['id', 'merchantId'])),
+      hasServiceItems: items.any((item) {
+        final line = _asMap(item);
+        return line != null &&
+            _readString(line, const ['type'])?.toUpperCase() == 'SERVICE';
+      }),
     );
   }
 

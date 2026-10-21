@@ -83,7 +83,7 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
   }) {
     final haystack = _normalizeSearchText(
       '${_summaryTitle(order)} ${_summarySubtitle(order)} '
-      '${OrderStatusPresenter.label(order.status, fulfillmentType: order.fulfillmentType)} '
+      '${OrderStatusPresenter.label(order.status, fulfillmentType: order.fulfillmentType, isService: order.isServiceOrder)} '
       '${order.id}',
     );
     if (haystack.contains(normalizedQuery)) return true;
@@ -298,6 +298,7 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                                 OrderStatusChip(
                                   status: order.status,
                                   fulfillmentType: order.fulfillmentType,
+                                  isService: order.isServiceOrder,
                                 ),
                               ],
                             ),
@@ -306,7 +307,10 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                             // the progress track would show it as packed.
                             if (OrderStatusPresenter.normalize(order.status) !=
                                 'CANCELLED') ...[
-                              _OrderProgressTrack(status: order.status),
+                              _OrderProgressTrack(
+                                status: order.status,
+                                isService: order.isServiceOrder,
+                              ),
                               const SizedBox(height: 12),
                             ],
                             Wrap(
@@ -314,8 +318,8 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                               runSpacing: 8,
                               children: [
                                 AppIconLabelPill(
-                                  icon: _fulfillmentIcon(order.fulfillmentType),
-                                  label: order.fulfillmentType.label,
+                                  icon: _fulfillmentIcon(order),
+                                  label: _modalityLabel(order),
                                 ),
                                 AppIconLabelPill(
                                   icon: order.isCustom
@@ -330,7 +334,10 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
                                     icon: Icons.schedule_outlined,
                                     label: _formatCompactDate(order.createdAt!),
                                   ),
-                                if (order.estimatedDeliveryAt != null)
+                                // Services have no ETA: the merchant
+                                // agrees the time by phone.
+                                if (order.estimatedDeliveryAt != null &&
+                                    !order.isServiceOrder)
                                   AppIconLabelPill(
                                     icon: Icons.event_available_outlined,
                                     label:
@@ -519,7 +526,7 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
 
   String _summarySubtitle(OrderSummary order) {
     final values = <String>['Pedido #${order.id}'];
-    values.add(order.fulfillmentType.label);
+    values.add(_modalityLabel(order));
 
     values.add(
       order.isCustom
@@ -559,8 +566,13 @@ class _OrderHistoryPageState extends ConsumerState<OrderHistoryPage> {
     return '$day/$month $hour:$minute';
   }
 
-  IconData _fulfillmentIcon(OrderFulfillmentType type) {
-    return switch (type) {
+  // The summary has no address, so a service only reads as "Servicio".
+  String _modalityLabel(OrderSummary order) =>
+      order.isServiceOrder ? 'Servicio' : order.fulfillmentType.label;
+
+  IconData _fulfillmentIcon(OrderSummary order) {
+    if (order.isServiceOrder) return Icons.home_repair_service_outlined;
+    return switch (order.fulfillmentType) {
       OrderFulfillmentType.delivery => Icons.delivery_dining_outlined,
       OrderFulfillmentType.pickup => Icons.storefront_outlined,
     };
@@ -620,11 +632,19 @@ class _OrderMerchantAvatar extends StatefulWidget {
 }
 
 class _OrderProgressTrack extends StatelessWidget {
-  const _OrderProgressTrack({required this.status});
+  const _OrderProgressTrack({required this.status, this.isService = false});
 
   final String status;
+  final bool isService;
 
   int get _completedStep {
+    if (isService) {
+      return switch (OrderStatusPresenter.normalize(status)) {
+        'DELIVERED' => 2,
+        'PENDING' || 'CREATED' => 0,
+        _ => 1,
+      };
+    }
     final normalized = status.trim().toUpperCase();
     if (normalized.contains('DELIVER') ||
         normalized.contains('COMPLET') ||
@@ -648,12 +668,20 @@ class _OrderProgressTrack extends StatelessWidget {
     final completedColor = completedStep == 2
         ? scheme.tertiary
         : scheme.primary;
-    const labels = <String>['Empaquetado', 'En camino', 'Entregado'];
-    const icons = <IconData>[
-      Icons.inventory_2_outlined,
-      Icons.delivery_dining_outlined,
-      Icons.check_box_outlined,
-    ];
+    final labels = isService
+        ? const <String>['Recibido', 'Confirmado', 'Realizado']
+        : const <String>['Empaquetado', 'En camino', 'Entregado'];
+    final icons = isService
+        ? const <IconData>[
+            Icons.inbox_outlined,
+            Icons.event_available_outlined,
+            Icons.check_box_outlined,
+          ]
+        : const <IconData>[
+            Icons.inventory_2_outlined,
+            Icons.delivery_dining_outlined,
+            Icons.check_box_outlined,
+          ];
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),

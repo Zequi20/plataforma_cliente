@@ -8,7 +8,8 @@ import '../domain/repositories/orders_repository.dart';
 /// serialized body). Keep the key order stable when editing these builders.
 Map<String, Object?> buildCatalogOrderPayload(CatalogOrderDraft draft) {
   final quote = draft.quote;
-  final requiresAddress = draft.fulfillmentType.requiresAddress;
+  final requiresAddress =
+      draft.fulfillmentType.requiresAddress || draft.serviceAtCustomerAddress;
   final location = requiresAddress ? draft.deliveryLocation : null;
   if (location != null &&
       (!_isValidCoordinate(location.latitude, min: -90, max: 90) ||
