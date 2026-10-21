@@ -35,6 +35,15 @@ const _empanada = Product(
   price: 8000,
 );
 
+const _manicure = Product(
+  id: '3001',
+  commerceId: '104',
+  name: 'Manicura',
+  description: 'Servicio de prueba',
+  price: 50000,
+  type: CatalogItemType.service,
+);
+
 class _Catalog implements CatalogRepository {
   const _Catalog();
 
@@ -44,7 +53,10 @@ class _Catalog implements CatalogRepository {
     required Iterable<String> productIds,
   }) async => <ProductAvailabilityCheck>[
     for (final id in productIds.toSet())
-      ProductAvailabilityCheck(productId: id, currentProduct: _empanada),
+      ProductAvailabilityCheck(
+        productId: id,
+        currentProduct: id == _manicure.id ? _manicure : _empanada,
+      ),
   ];
 
   @override
@@ -215,6 +227,44 @@ void main() {
       expect(updated.totalAmount, 25000);
     },
   );
+
+  testWidgets('a service cannot join a delivery order', (tester) async {
+    final orders = _RecordingOrders(<OrderDetail>[_order()]);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(orders),
+        child: const MaterialApp(
+          home: CheckoutPage(
+            commerce: _commerce,
+            lines: <CheckoutLine>[
+              CheckoutLine(product: _manicure, quantity: 1),
+            ],
+            orderIdToUpdate: 'o_9001',
+            orderVersionToUpdate: 1,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('checkout_fixed_fulfillment')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(
+      find.textContaining('Los servicios no se pueden agregar'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const ValueKey('checkout_confirm_button')),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
 
   testWidgets(
     'H07/H08 · tracking shows each historical line and the pending cash',

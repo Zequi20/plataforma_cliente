@@ -208,34 +208,32 @@ Finder _scrollableInside(Key key) {
 
 void main() {
   group('regression de modalidades de pedido', () {
-    testWidgets(
-      'servicio solo a domicilio conserva GPS y llega a seguimiento',
-      (tester) async {
-        final orders = _RecordingOrdersRepository();
-        await _pumpLoggedInApp(tester, orders);
-        await _openCommerce(tester, 'c_burger');
-        await _addCatalogItem(tester, 's_burger_combo');
-        await _openCheckout(tester);
-        await _showFulfillmentOptions(tester);
+    testWidgets('servicio solo a domicilio no se puede pedir por ahora', (
+      tester,
+    ) async {
+      final orders = _RecordingOrdersRepository();
+      await _pumpLoggedInApp(tester, orders);
+      await _openCommerce(tester, 'c_burger');
+      await _addCatalogItem(tester, 's_burger_combo');
+      await _openCheckout(tester);
+      await _showFulfillmentOptions(tester);
 
-        expect(find.text('Modalidad del servicio'), findsOneWidget);
-        expect(
-          find.text(
-            'Algunos ítems solo están disponibles con entrega a domicilio.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.byKey(const ValueKey('checkout_address')), findsOneWidget);
-
-        await _confirmCheckout(tester);
-
-        expect(orders.submittedFulfillmentType, OrderFulfillmentType.delivery);
-        expect(orders.submittedProductIds, <String>['s_burger_combo']);
-        expect(orders.lastPayload['address'], contains('GPS'));
-        expect(orders.lastPayload['deliveryLocation'], isNotNull);
-        expect(orders.lastPayload['paymentMethod'], 'CASH');
-      },
-    );
+      expect(find.text('Modalidad del servicio'), findsOneWidget);
+      expect(
+        find.textContaining('Por ahora no tomamos servicios a domicilio'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const ValueKey('checkout_confirm_button')),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(orders.submittedPayloads, isEmpty);
+    });
 
     testWidgets(
       'servicio solo en local no solicita dirección y llega a seguimiento',
@@ -250,7 +248,7 @@ void main() {
         expect(find.text('Modalidad del servicio'), findsOneWidget);
         expect(
           find.text(
-            'Algunos ítems solo están disponibles con retiro en local.',
+            'Por ahora los servicios solo están disponibles en el local.',
           ),
           findsOneWidget,
         );

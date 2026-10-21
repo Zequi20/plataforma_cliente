@@ -79,6 +79,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   String? _availabilityError;
   DeliveryLocation? _deliveryLocation;
   OrderFulfillmentType _fulfillmentType = OrderFulfillmentType.delivery;
+  String _serviceTimePreference = 'Lo antes posible';
 
   /// Server amounts shown to the customer. Confirming accepts exactly these.
   CatalogQuote? _quote;
@@ -218,8 +219,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
   }
 
-  /// Every line counts, products and services alike (H05).
+  /// Every line counts, products and services alike (H05). A delivery order
+  /// starts a courier search, so for now any cart with services goes as
+  /// pickup: the merchant confirms the time and closes the order.
   bool _supportsFulfillmentType(OrderFulfillmentType type) {
+    if (type == OrderFulfillmentType.delivery && _itemProfile.hasServices) {
+      return false;
+    }
     for (final line in _lines) {
       final mode = line.product.serviceMode;
       final supportsMode = switch (type) {
@@ -242,6 +248,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       return 'Un ítem tiene una modalidad que el comercio debe corregir. '
           'Quítalo del carrito para continuar.';
     }
+    if (_itemProfile.hasServices) return _serviceRestrictionMessage;
     if (_supportsDeliveryFulfillment && _supportsPickupFulfillment) return null;
     if (_supportsDeliveryFulfillment) {
       return 'Algunos ítems solo están disponibles con entrega a domicilio.';
@@ -251,6 +258,32 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
     return 'Tu carrito combina ítems solo a domicilio y solo con retiro en '
         'local. Haz un pedido por cada modalidad.';
+  }
+
+  String get _serviceRestrictionMessage {
+    if (_supportsPickupFulfillment) {
+      return 'Por ahora los servicios solo están disponibles en el local.';
+    }
+    final hasDeliveryOnlyService = _lines.any(
+      (line) =>
+          line.product.type.isService &&
+          !line.product.serviceMode.supportsLocal,
+    );
+    if (hasDeliveryOnlyService) {
+      return 'Por ahora no tomamos servicios a domicilio. Quita del carrito '
+          'los que solo se realizan en tu dirección.';
+    }
+    return 'Los servicios solo están disponibles en el local y algunos '
+        'productos solo a domicilio. Haz un pedido por cada modalidad.';
+  }
+
+  /// A service cannot join a delivery order: it would wait on the courier.
+  String? get _additionRestrictionMessage {
+    final order = _orderToUpdate;
+    if (order == null || !_itemProfile.hasServices) return null;
+    if (order.fulfillmentType != OrderFulfillmentType.delivery) return null;
+    return 'Los servicios no se pueden agregar a un pedido con entrega a '
+        'domicilio. Haz un pedido aparte para el servicio.';
   }
 
   String? _validateAddress(String? value) {
@@ -779,7 +812,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           method: paymentMethod,
           cashAmount: cashAmount,
         ),
-        notes: _notesController.text,
+        notes: _serviceNotes,
       ),
     );
 
@@ -798,6 +831,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         );
     if (!mounted) return;
     await _handleCreationOutcome(outcome, quote: quote);
+  }
+
+  String? get _serviceNotes {
+    final notes = _notesController.text.trim();
+    if (!_itemProfile.hasServices) return notes.isEmpty ? null : notes;
+    final preference = 'Preferencia horaria: $_serviceTimePreference.';
+    if (notes.isEmpty) return preference;
+    return '$preference $notes';
   }
 
   Future<void> _handleCreationOutcome(
@@ -1095,7 +1136,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         !_isQuoting &&
         !blockedByAttempt &&
         (_isUpdatingOrder
-            ? _canUpdateOrderVersion()
+            ? _canUpdateOrderVersion() && _additionRestrictionMessage == null
             : _hasCompatibleFulfillmentType);
     final busy = _isSubmitting || _isCheckingAvailability || _isQuoting;
 
@@ -1154,7 +1195,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 const SizedBox(height: 12),
                 _FixedFulfillmentCard(
                   order: _orderToUpdate,
-                  errorMessage: _orderToUpdateError,
+                  errorMessage:
+                      _orderToUpdateError ?? _additionRestrictionMessage,
                 ),
                 if (_additionNeedsNewCash) ...[
                   const SizedBox(height: 12),
@@ -1192,6 +1234,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     validator: _validateAddress,
                     onCaptureLocation: _captureCurrentLocation,
                     onClearLocation: _clearCapturedLocation,
+                  ),
+                ],
+                if (_itemProfile.hasServices) ...[
+                  const SizedBox(height: 12),
+                  _ServiceTimePreferenceCard(
+                    value: _serviceTimePreference,
+                    enabled: !_isSubmitting,
+                    onChanged: (value) =>
+                        setState(() => _serviceTimePreference = value),
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -1492,8 +1543,8 @@ class _FulfillmentPresentation {
       ),
       _CheckoutItemProfile.services => const _FulfillmentPresentation(
         title: 'Modalidad del servicio',
-        deliveryLabel: 'Entrega a domicilio',
-        pickupLabel: 'Retiro en local',
+        deliveryLabel: 'En tu dirección',
+        pickupLabel: 'En el local',
         deliveryTagline: 'Vamos hasta tu dirección',
         pickupTagline: 'Asistes al comercio',
         deliveryDescription:
@@ -1611,6 +1662,50 @@ class _CheckoutNotesCard extends StatelessWidget {
     return fulfillmentType == OrderFulfillmentType.delivery
         ? 'Ej: tocar timbre, dejar en portería'
         : 'Ej: pasaré a retirar después de las 19:00';
+  }
+}
+
+class _ServiceTimePreferenceCard extends StatelessWidget {
+  const _ServiceTimePreferenceCard({
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final String value;
+  final bool enabled;
+  final ValueChanged<String> onChanged;
+
+  static const options = <String>[
+    'Lo antes posible',
+    'Hoy por la tarde',
+    'Hoy por la noche',
+    'Coordinar con el comercio',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: AppInsets.card,
+        child: DropdownButtonFormField<String>(
+          key: const ValueKey('checkout_service_time_preference'),
+          initialValue: value,
+          decoration: const InputDecoration(
+            labelText: '¿Cuándo preferís el servicio?',
+            helperText: 'El comercio confirmará la disponibilidad.',
+            prefixIcon: Icon(Icons.schedule_outlined),
+          ),
+          items: [
+            for (final option in options)
+              DropdownMenuItem<String>(value: option, child: Text(option)),
+          ],
+          onChanged: enabled
+              ? (next) => next == null ? null : onChanged(next)
+              : null,
+        ),
+      ),
+    );
   }
 }
 

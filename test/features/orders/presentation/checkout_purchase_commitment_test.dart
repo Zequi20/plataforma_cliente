@@ -58,6 +58,15 @@ const _deliveryOnlyService = Product(
   serviceMode: ServiceMode.delivery,
 );
 
+const _haircut = Product(
+  id: '2003',
+  commerceId: '104',
+  name: 'Corte de cabello',
+  description: 'En el local o a domicilio',
+  price: 50000,
+  type: CatalogItemType.service,
+);
+
 class _Catalog implements CatalogRepository {
   const _Catalog(this.products);
 
@@ -213,6 +222,7 @@ Future<void> _pump(
             _burger,
             _pickupOnlyProduct,
             _deliveryOnlyService,
+            _haircut,
           ]),
         ),
         ordersRepositoryProvider.overrideWithValue(orders),
@@ -382,7 +392,39 @@ void main() {
     expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
   });
 
-  testWidgets('H05 · an incompatible mixed cart asks to split the order', (
+  testWidgets('H05 · services go as pickup, so no courier is searched', (
+    tester,
+  ) async {
+    final orders = _ScriptedOrders();
+    await _pump(
+      tester,
+      orders: orders,
+      lines: const <CheckoutLine>[CheckoutLine(product: _haircut, quantity: 1)],
+    );
+    await _scrollTo(
+      tester,
+      find.byKey(const ValueKey('checkout_fulfillment_delivery')),
+    );
+
+    expect(
+      find.text('Por ahora los servicios solo están disponibles en el local.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('checkout_address')), findsNothing);
+
+    await _choose(tester, OrderPaymentMethod.transfer);
+    await _confirm(tester);
+    await tester.pumpAndSettle();
+
+    expect(orders.lastPayload['fulfillmentType'], 'PICKUP');
+    expect(orders.lastPayload.containsKey('address'), isFalse);
+    expect(
+      orders.lastPayload['notes'],
+      'Preferencia horaria: Lo antes posible.',
+    );
+  });
+
+  testWidgets('H05 · a delivery-only service cannot be ordered for now', (
     tester,
   ) async {
     await _pump(
@@ -399,7 +441,7 @@ void main() {
     );
 
     expect(
-      find.textContaining('Haz un pedido por cada modalidad'),
+      find.textContaining('Por ahora no tomamos servicios a domicilio'),
       findsOneWidget,
     );
     expect(
